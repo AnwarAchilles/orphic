@@ -355,6 +355,22 @@ class Composition
     return $tracks;
   }
 
+  /** When each generated voice is heard: [['from' => s, 'to' => s]] (mirror of narrationSpans() in cineva.js). */
+  public static function narrationSpans(array $c): array
+  {
+    $spans = [];
+    $at = 0.0;
+    foreach ($c['scenes'] ?? [] as $scene) {
+      $n = $scene['narration'] ?? null;
+      if ($n && !empty($n['src']) && !empty($n['length'])) {
+        $delay = self::voiceOf($n, $c['narrator'] ?? self::NARRATOR)['delay'];
+        $spans[] = ['from' => $at + $delay, 'to' => $at + $delay + (float) $n['length']];
+      }
+      $at += (float) ($scene['duration'] ?? 0);
+    }
+    return $spans;
+  }
+
   /** Things worth fixing that do not block saving (e.g. a voice longer than its scene). */
   public static function warnings(array $c): array
   {
@@ -432,7 +448,7 @@ class Composition
         'overlay' => '{grain: 0-1, vignette: 0-1, scanlines: 0-1, letterbox: 0-0.4 (bar height), tint: color} over every frame; a scene may override',
         'fonts' => 'list of {family, src} font files or {google: "Family:wght@400;800"}, optional',
         'scenes' => 'list of scenes (required)',
-        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim}, optional; src relative to public/',
+        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to public/. For background music use cineva_search_music + cineva_add_music (looped, ducked under the narration)',
         'narrator' => 'defaults for every scene narration: {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
           . 'or "browser" (a browser voice, recorded by the user), lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3}',
       ],

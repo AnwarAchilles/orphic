@@ -14,20 +14,23 @@ cast                      Rune runite: every command (casts below)
 core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normalize/validate/warnings/narration*),
                           Store (storage/compositions/*.json), Render (jobs, FFmpeg via proc_open args, run()),
                           Narration (save/generate/preview voice files), EdgeTts (python -m edge_tts),
-                          Liberation (find kept binaries, shallowest), Mcp/{Server,Tools,Resources,Prompts,RpcException}
+                          Liberation (find kept binaries, shallowest), Music (Openverse search/download, library public/assets/music + library.json, use()), Mcp/{Server,Tools,Resources,Prompts,RpcException}
 api/routes.php            ExuraPHP routes (status, compositions, validate, render/*, narration*, mcp)
-public/index.php          router: /api → routes, files, /narrator → narrator.html, else index.html (Studio)
+public/index.php          router: /api → routes, files, /narrator → narrator.html, /music → music.html, else index.html (Studio)
 public/assets/cineva/cineva.js   engine: Easing/easingOf, THEMES, PRESETS, LOOPS, Engine (prepare → tokens/styles/fx, draw), Player, Exporter, Narrator, normalize, narrationHash
-public/assets/studio/     studio.js (Studio modules), narrator.js (Narrator page), studio.css (tokens, primary #5DA6E0)
+public/assets/studio/     studio.js (Studio modules), narrator.js (Narrator page), music.js (Music page), studio.css (tokens, primary #5DA6E0)
 examples/                 cineva-intro.json (with narration), hello-cineva.json
 storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
 ```
 
 ## Casts
-`setup` (wizard: FFmpeg, examples, hostname, cloudflared login) · `start` (serve + tunnel in Specter windows; `--hostname` remembered via `Specter::soul('cineva-start')`, `--quick`, `--local`, `--forget`) · `check` (machine + MCP endpoint diagnosis, `--url`) · `serve` (`--port --url --public`) · `tunnel` (`--install --login --name --hostname --token`) · `ffmpeg` (`--install`, Windows via Liberation; brew/apt hint otherwise) · `voice` (`--install` portable Python + `pip install edge-tts`, `--test`) · `narrate --id [--all]` · `mcp` (stdio) · `mcp-config` · `new` · `seed [--force]` · `list` · `validate --file` · `lint` (php -l + node --check all files — run after edits).
+`setup` (wizard: FFmpeg, examples, hostname, cloudflared login) · `start` (serve + tunnel in Specter windows; `--hostname` remembered via `Specter::soul('cineva-start')`, `--quick`, `--local`, `--forget`) · `check` (machine + MCP endpoint diagnosis, `--url`) · `serve` (`--port --url --public`) · `tunnel` (`--install --login --name --hostname --token`) · `ffmpeg` (`--install`, Windows via Liberation; brew/apt hint otherwise) · `voice` (`--install` portable Python + `pip install edge-tts`, `--test`) · `narrate --id [--all]` · `music` (`--search --get --use --id`) · `mcp` (stdio) · `mcp-config` · `new` · `seed [--force]` · `list` · `validate --file` · `lint` (php -l + node --check all files — run after edits).
 
 ## Style system (composition)
 Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved in `Engine.prepare`, never in `content`) → `styles` (named, merged under the element; PHP `Composition::styled`) → `in`/`out`/`loop` presets (`effectOf` + `effectAt`; text `split` letter/word/line + `stagger`; `mask-*` clips, `wipe*` reveal, `typewriter`) → scene `background` (gradient+spin, radial, blobs, image, grid/dots), `camera`, `overlay` (grain/vignette/scanlines/letterbox/tint), transitions (16) → raw `animation`. Elements: text (box, counter, gradient color), rect, circle (progress ring), polygon, star, line, path (SVG d, progress draw-on), image, particles (seeded modes). Preset/theme/transition names exist in BOTH `cineva.js` and `Composition.php` constants — keep in sync, plus `describe()` and docs/COMPOSITION.md.
+
+## Audio
+Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `duck` uses narration spans (`Composition::narrationSpans` / JS `narrationSpans`, needs `length`) → FFmpeg `volume='expr':eval=frame` (`Render::duckExpression`), JS `duckAt` (Player + browser export gain curve) — same curve. `loop` → `-stream_loop -1`. Browser WebM export mixes audio via Web Audio → MediaStreamDestination. Frames upload as raw PNG body (`/api/render/frame?job=&index=`), retried 4×, `.part` then rename; finish lists missing frames. Openverse licenses filtered to cc0,pdm,by (CC BY needs `credit`).
 
 ## Key decisions / gotchas
 - **Determinism**: engine draws frame N on canvas; export = Studio sends PNG frames → `/api/render/frame` → FFmpeg (`/api/render/finish`). Formats mp4/webm/mov/gif/png(zip). Audio + narration tracks mixed by FFmpeg (`Composition::narrationTracks`).
@@ -36,7 +39,7 @@ Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved 
 - `Composition::validate` blocks saving; non-blocking issues go to `Composition::warnings` (e.g. voice longer than scene).
 - **Narration engines**: `edge` (default) = Microsoft neural voices via **edge-tts in Python** on the server (direct browser/PHP WebSocket to Microsoft → HTTP 403, dead end); `browser` = speechSynthesis + `getDisplayMedia` tab-audio Record (OS/“Online (Natural)” voices are NOT captured; Google voices in Chrome are). Piper has no Indonesian.
 - ExuraJS templates: no placeholders inside `<select>` or as bare attributes (parser mangles them) — render whole `<select>` via `{{{select}}}`, use `data-busy="{{busy}}"`. Don't name modules after window builtins (`status` broke → `health`). Re-render replaces innerHTML: keep textareas/sliders out of re-rendered templates or update labels only (`voice.live`).
-- MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 9 tools incl. `cineva_generate_narration`. No auth yet — public tunnel = open server (warn the owner).
+- MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 11 tools incl. `cineva_generate_narration`, `cineva_search_music`, `cineva_add_music`. No auth yet — public tunnel = open server (warn the owner).
 - Users fixed PHP SSL with `curl.cainfo`/`openssl.cafile` → existing `cacert.pem` in their PHP folder; Sentinel downloads need `-d memory_limit=-1` (big zips) — `cineva_liberate()` does it.
 
 ## Workflow

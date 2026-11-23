@@ -77,12 +77,14 @@ Keeper::begin();
  *   php cast ffmpeg --install          fetch FFmpeg into @liberation/ (Rune Liberation)
  *   php cast voice --install           neural narration voices (portable Python + edge-tts)
  *   php cast narrate --id=…            make the narration voices of a composition
+ *   php cast music --search="lofi"     free background music (Openverse), --get=, --use= --id=
  *   php cast tunnel                    expose Studio + MCP through Cloudflare Tunnel (cloudflared via Rune Liberation)
  */
 use Cineva\Cineva;
 use Cineva\Composition;
 use Cineva\Liberation;
 use Cineva\EdgeTts;
+use Cineva\Music;
 use Cineva\Narration;
 use Cineva\Render;
 use Cineva\Mcp\Server as McpServer;
@@ -751,6 +753,54 @@ Chanter::cast('voice --install --test', function () {
     }
   }
 }, 'Neural voices: show, --install (portable Python + edge-tts), --test');
+
+/**
+ * M U S I C  —  free background music (Openverse: CC0 / Public Domain / CC BY)
+ *   php cast music                                  the local library (public/assets/music)
+ *   php cast music --search="calm piano"            search Openverse (--page= --length=short|medium|long)
+ *   php cast music --get=<openverse-id>             download into the library
+ *   php cast music --use=<file|id> --id=<comp>      set it as the background music of a composition
+ */
+Chanter::cast('music --search --page --length --get --use --id --volume --duck', function () {
+  $spell = fn($k) => Chanter::spell($k) ?: null;
+  try {
+    if ($q = $spell('search')) {
+      $found = Music::search((string) $q, (int) ($spell('page') ?? 1), $spell('length'));
+      Whisper::echo("{{nl}} {{color-primary}}Openverse{{color-end}} \"{$found['query']}\" — page {$found['page']}/{$found['pages']} ({$found['total']} tracks){{nl}}{{nl}}");
+      foreach ($found['results'] as $r) {
+        $mark = $r['file'] ? '{{color-success}}●{{color-end}}' : ' ';
+        Whisper::echo(" $mark {{color-secondary}}{$r['id']}{{color-end}}{{nl}}   {$r['title']} — {$r['creator']} {{color-secondary}}· {$r['duration']}s · {$r['license']}{{color-end}}{{nl}}");
+      }
+      Whisper::echo("{{nl}} Download: {{color-primary}}php cast music --get=<id>{{color-end}}{{nl}}");
+      return;
+    }
+    if ($id = $spell('get')) {
+      $e = Music::download((string) $id);
+      Whisper::echo("{{nl}} {{color-success}}✓{{color-end}} {$e['file']} {{color-secondary}}({$e['license']}){{color-end}}{{nl}}");
+      if (!empty($e['credit'])) {
+        Whisper::echo(" {{color-warning}}Credit (CC BY):{{color-end}} {$e['credit']}{{nl}}");
+      }
+      return;
+    }
+    if ($use = $spell('use')) {
+      $comp = $spell('id') ?? throw new InvalidArgumentException('--id=<composition> is required');
+      $file = preg_match('/^[0-9a-f-]{36}$/i', (string) $use) ? Music::download((string) $use)['file'] : (string) $use;
+      $done = Music::use((string) $comp, $file, array_filter(['volume' => $spell('volume'), 'duck' => $spell('duck')], fn($v) => $v !== null));
+      Whisper::echo("{{nl}} {{color-success}}✓{{color-end}} $comp ← {$done['track']['title']} {{color-secondary}}(volume {$done['track']['volume']}, duck {$done['track']['duck']}){{color-end}}{{nl}}");
+      return;
+    }
+    $list = Music::library();
+    Whisper::echo("{{nl}} {{color-primary}}Music library{{color-end}} {{color-secondary}}public/assets/music{{color-end}}{{nl}}{{nl}}");
+    foreach ($list as $e) {
+      Whisper::echo(" · {$e['file']} {{color-secondary}}— {$e['creator']} · {$e['license']}{{color-end}}{{nl}}");
+    }
+    if (!$list) {
+      Whisper::echo(" (empty) — try {{color-primary}}php cast music --search=\"calm piano\"{{color-end}} or open the Music page{{nl}}");
+    }
+  } catch (Throwable $e) {
+    Whisper::echo("{{nl}} {{color-danger}}✕{{color-end}} " . $e->getMessage() . "{{nl}}");
+  }
+}, 'Free background music: library, --search=, --get=<id>, --use=<file|id> --id=<composition>');
 
 /**
  * N A R R A T E  —  neural voices for the narration of a composition (Microsoft, through edge-tts)

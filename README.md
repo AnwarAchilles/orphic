@@ -187,10 +187,24 @@ In the JSON it looks like this (the Narrator page writes it for you):
 | Button | Result | Needs |
 |---|---|---|
 | **Render video** | Exact frames encoded by FFmpeg, audio mixed in: MP4 · WebM · MOV (ProRes) · GIF · PNG sequence (zip) | FFmpeg |
-| **Record WebM** | Records the canvas in real time in the browser (no audio) | nothing |
+| **Record WebM** | Records the canvas in real time in the browser, music + narration mixed in | nothing |
 | **Snapshot** | The current frame as PNG | nothing |
 
-Files are saved in `storage/renders/<job>/`.
+Files are saved in `storage/renders/<job>/`. Frames are uploaded as raw PNG and retried; if one is still lost, the error names the missing frames.
+
+### Background music
+
+Open the **Music** tab (`/music`): search free music on [Openverse](https://openverse.org) — only **CC0**, **Public Domain** and **CC BY** licenses, all usable in videos — preview it with ▶, press **Use**. The track is downloaded into `public/assets/music/` (your library, reused offline) and set as the composition's music:
+
+```json
+"audio": [{ "src": "assets/music/artist-title-1a2b3c4d.mp3", "music": true, "volume": 0.35, "loop": true,
+            "fadeIn": 1.5, "fadeOut": 2.5, "duck": 0.35, "title": "…", "creator": "…", "license": "CC BY 4.0", "credit": "…" }]
+```
+
+- `loop` repeats it until the video ends, `duck` lowers it while a narration voice speaks (0.35 = 35 %), with smooth 0.3 s ramps — the same in the preview, the browser recording and the FFmpeg render.
+- **CC BY** tracks need the artist credited: the Music page shows the credit line with a **Copy** button — put it in the video description or an end card.
+- Your own files: drop MP3/OGG/WAV files into `public/assets/music/`.
+- From the terminal: `php cast music --search="calm piano"`, `php cast music --use=<id> --id=<composition>`; from an AI: `cineva_search_music`, `cineva_add_music`.
 
 ### 8. Connect an AI (MCP)
 
@@ -323,6 +337,9 @@ Checks a composition file and prints every problem, or its duration and frame co
 #### `php cast seed`
 Copies `examples/*.json` into `storage/compositions/`. `--force` overwrites existing ones.
 
+#### `php cast music`
+Free background music. No option: lists the library (`public/assets/music`). `--search="calm piano"` searches Openverse (CC0 / Public Domain / CC BY; `--page=`, `--length=short|medium|long`). `--get=<id>` downloads a track into the library. `--use=<file|id> --id=<composition>` sets it as the composition's music (`--volume=`, `--duck=`).
+
 ### Tools
 
 #### `php cast ffmpeg`
@@ -390,6 +407,8 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | `cineva_add_scene` | Appends or inserts a scene |
 | `cineva_delete_composition` | Deletes a composition |
 | `cineva_generate_narration` | Makes the narration voices with edge-tts neural voices |
+| `cineva_search_music` | Searches free music on Openverse (CC0 / Public Domain / CC BY) and lists the library |
+| `cineva_add_music` | Downloads a track and sets it as a composition's background music (looped, faded, ducked) |
 | `cineva_list_renders` | Recent render jobs |
 
 Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard` (topic, duration, format).
@@ -410,6 +429,11 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | POST | `/api/narration` | Save a voice file recorded in the browser |
 | POST | `/api/narration/generate` | Make the neural voices of a saved composition (`id`, `only`, `all`) |
 | POST | `/api/narration/preview` | Hear a neural voice (answers `audio/mpeg`) |
+| GET | `/api/music/search?q=&page=&length=` | Search free music on Openverse |
+| GET | `/api/music` | The local music library |
+| POST | `/api/music/download` | Download an Openverse track into the library (`id`) |
+| POST | `/api/music/use` | Set a library track as a composition's music (`composition`, `file`, `volume`, `duck`, …) |
+| DELETE | `/api/music?file=` | Delete a library file |
 | POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
 | GET | `/api/render/job?job=` · `/api/render/file?job=` · `/api/renders` | Job status · output file · history |
 | POST | `/api/mcp` | MCP (JSON-RPC 2.0) |

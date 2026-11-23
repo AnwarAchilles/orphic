@@ -55,7 +55,7 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `overlay` | — | film look over every frame, see [Overlay](#overlay) |
 | `fonts` | `[]` | `{ family, src }` font files, or `{ google: "Family:wght@400;800" }` |
 | `scenes` | — | required |
-| `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim }`, `src` relative to `public/`; mixed by FFmpeg on export |
+| `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `public/`; mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
 | `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every scene narration, see [Narration](#narration) |
 
 ## Theme

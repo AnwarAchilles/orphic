@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cineva Music</title>
+  <meta name="description" content="Cineva — free background music for your video (Openverse: CC0, Public Domain, CC BY).">
+  <link rel="stylesheet" href="assets/vendor/exura/exura.css">
+  <link rel="stylesheet" href="assets/studio/studio.css">
+</head>
+<body dark>
+
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="./" id="tab-studio">Studio</a>
+        <a href="narrator" id="tab-narrator">Narrator</a>
+        <a href="music" class="active">Music</a>
+      </nav>
+    </div>
+    <div class="library"><select id="picker" aria-label="Composition"></select></div>
+    <div class="status">
+      <span class="dot" id="dot-api"></span><span class="muted">API</span>
+    </div>
+  </header>
+
+  <main class="narrator-page music-page">
+
+    <!-- C U R R E N T   M U S I C -->
+    <aside class="panel">
+      <div class="panel-head"><span text="bold">Background music</span></div>
+      <div class="export" id="current">
+        <div class="note small">Loading…</div>
+      </div>
+    </aside>
+
+    <!-- S E A R C H  +  L I B R A R Y -->
+    <section class="panel scenes-panel">
+      <div class="panel-head">
+        <form class="music-search" id="search">
+          <input type="search" id="q" placeholder="Search free music: calm piano, upbeat, lofi, cinematic…" autocomplete="off">
+          <select id="length" aria-label="Length">
+            <option value="">Any length</option>
+            <option value="short">Short (&lt; 30 s)</option>
+            <option value="medium">Medium</option>
+            <option value="long">Long</option>
+          </select>
+          <button button="primary sm" type="submit">Search</button>
+        </form>
+      </div>
+      <div class="moods" id="moods"></div>
+      <div class="note small summary-note" id="note">Free music from <a href="https://openverse.org" target="_blank" rel="noopener">Openverse</a> — only CC0, Public Domain and CC BY (credit the artist), so it can be used in your videos.</div>
+      <div class="scene-list" id="list"></div>
+    </section>
+  </main>
+
+  <script src="assets/vendor/exura/exura.js"></script>
+  <script src="assets/cineva/cineva.js"></script>
+  <script src="assets/studio/music.js"></script>
+</body>
+</html>

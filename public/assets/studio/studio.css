@@ -448,3 +448,30 @@ exura-library { flex: 1; min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ── music page ──────────────────────────────────── */
+.music-search { display: flex; gap: 8px; flex: 1; }
+.music-search input[type="search"] { flex: 1; min-width: 0; padding: 7px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--bg); }
+.music-search select { width: auto; }
+.moods { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; }
+.moods button { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); font-size: .78rem; cursor: pointer; }
+.moods button:hover { color: var(--primary); border-color: var(--primary-line); }
+.list-title { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 6px 2px 0; }
+.track {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
+}
+.track.current { border-color: var(--primary-line); }
+.track .play {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--primary-line); background: var(--primary-soft);
+  color: var(--primary); cursor: pointer; font-size: .8rem;
+}
+.track .play.on { background: var(--primary); color: var(--on-primary); }
+.track .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track .meta { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track .actions { display: flex; gap: 6px; }
+.license { padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: .7rem; margin-left: 4px; }
+.license.free { color: var(--ok); border-color: rgba(76, 201, 160, .4); }
+.license.credit { color: #F2B866; border-color: rgba(242, 184, 102, .4); }
+.credit-box { font-size: .78rem; line-height: 1.5; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg); border: 1px dashed var(--line-strong); word-break: break-word; }
+.pager { display: flex; justify-content: center; gap: 8px; align-items: center; padding: 4px 0 8px; }

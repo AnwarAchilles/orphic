@@ -264,6 +264,35 @@
     return tracks;
   }
 
+  /** When each generated voice is heard: [{ from, to }] in seconds (mirror Composition::narrationSpans). */
+  function narrationSpans(c) {
+    const spans = [];
+    let at = 0;
+    for (const scene of c.scenes) {
+      const n = scene.narration;
+      if (n && n.src && n.length) {
+        const v = voiceOf(n, c.narrator);
+        spans.push({ from: at + v.delay, to: at + v.delay + Number(n.length) });
+      }
+      at += scene.duration;
+    }
+    return spans;
+  }
+
+  /** Music ducking: 1 normally, `duck` while a voice speaks, with 0.3 s ramps (mirror Render::duckExpression). */
+  function duckAt(time, spans, duck, ramp = 0.3) {
+    let m = 0;
+    for (const s of spans) {
+      m = Math.max(m, clamp01((time - (s.from - ramp)) / ramp) * clamp01((s.to + ramp - time) / ramp));
+    }
+    return 1 - (1 - duck) * m;
+  }
+
+  /** Every audio track of a composition: music/sounds + generated narrations. */
+  function audioTracks(c) {
+    return [...(c.audio || []), ...narrationTracks(c)].filter((t) => t.src);
+  }
+
   /**
    * Narrator — two engines:
    *   edge     the server makes the MP3 with edge-tts (POST /api/narration/generate)
@@ -669,6 +698,7 @@
 
     /** Load a composition: normalize it, apply theme + styles + presets, build the timeline, wait for assets. */
     async load(input) {
+      this.source = normalize(input); // the document as written (sent to the server)
       const c = this.prepare(normalize(input));
       this.composition = c;
       this.canvas.width = c.width;
@@ -1643,10 +1673,12 @@
       this.audio.forEach(({ el }) => el.pause());
       const c = this.engine.composition;
       this.spoken = new Set();
-      this.audio = (c ? [...c.audio, ...narrationTracks(c)] : []).map((track) => {
+      this.spans = c ? narrationSpans(c) : [];
+      this.audio = (c ? audioTracks(c) : []).map((track) => {
         const el = new Audio(track.src);
         el.preload = 'auto';
-        el.volume = Math.min(Math.max(track.volume ?? 1, 0), 1);
+        el.loop = !!track.loop;
+        el.volume = clamp01(track.volume ?? 1);
         return { track, el };
       });
     }
@@ -1667,15 +1699,27 @@
     syncAudio(time, play) {
       this.liveNarration(time, play);
       for (const { track, el } of this.audio) {
-        const at = time - track.start + (track.trim ?? 0);
+        let at = time - track.start + (track.trim ?? 0);
+        if (track.loop && el.duration > 0) at %= el.duration;
         if (play && at >= 0 && (Number.isNaN(el.duration) || at < el.duration)) {
-          if (Math.abs(el.currentTime - at) > 0.15) el.currentTime = at;
+          el.volume = clamp01(this.levelAt(track, time));
+          if (Math.abs(el.currentTime - at) > 0.25) el.currentTime = at;
           if (el.paused) el.play().catch(() => {});
         } else if (!el.paused) {
           el.pause();
         }
       }
       if (!play) Narrator.stop();
+    }
+
+    /** Track volume at a time: fades and ducking under the narration. */
+    levelAt(track, time) {
+      const total = this.engine.duration;
+      let v = track.volume ?? 1;
+      if (track.fadeIn) v *= clamp01((time - track.start) / track.fadeIn);
+      if (track.fadeOut) v *= clamp01((total - time) / track.fadeOut);
+      if (track.duck != null && track.duck < 1) v *= duckAt(time, this.spans || [], Number(track.duck));
+      return v;
     }
 
     seek(frame) {
@@ -1765,28 +1809,45 @@
      * Deterministic export: draw every frame, send it to the render API, let FFmpeg encode.
      * onProgress({ phase, frame, total, ratio })
      */
-    async server(engine, { format = 'mp4', base = '', onProgress = () => {}, signal, concurrency = 4 } = {}) {
+    async server(engine, { format = 'mp4', base = '', onProgress = () => {}, signal, concurrency = 3 } = {}) {
       const total = engine.totalFrames;
       onProgress({ phase: 'start', frame: 0, total, ratio: 0 });
-      const job = await api(base, 'render/start', { composition: engine.composition, format });
+      const job = await api(base, 'render/start', { composition: engine.source || engine.composition, format });
+
+      // one frame: upload as raw PNG bytes, retried — a lost frame must never pass silently
+      const upload = async (frame, blob) => {
+        for (let attempt = 1; ; attempt++) {
+          try {
+            const res = await fetch(`${base}api/render/frame?job=${encodeURIComponent(job.job)}&index=${frame}`, {
+              method: 'POST', headers: { 'Content-Type': blob.type || 'image/png' }, body: blob, signal,
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || json.error || !(json.data && json.data.saved)) throw new Error((json.error && json.error.message) || `HTTP ${res.status}`);
+            return;
+          } catch (e) {
+            if (e.name === 'AbortError' || attempt >= 4) throw new Error(`Frame ${frame} could not be sent: ${e.message}`);
+            await sleep(400 * attempt);
+          }
+        }
+      };
 
       const inflight = new Set();
-      let sent = 0;
+      let sent = 0, failure = null;
       for (let frame = 0; frame < total; frame++) {
         if (signal && signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
+        if (failure) throw failure;
         engine.renderFrame(frame);
         const blob = await canvasBlob(engine.canvas, 'image/png'); // the bitmap is copied now
-        const upload = blobToDataURL(blob)
-          .then((image) => api(base, 'render/frame', { job: job.job, index: frame, image }))
-          .then(() => {
-            sent++;
-            onProgress({ phase: 'frames', frame: sent, total, ratio: (sent / total) * 0.9 });
-          });
-        inflight.add(upload);
-        upload.finally(() => inflight.delete(upload));
+        const task = upload(frame, blob).then(() => {
+          sent++;
+          onProgress({ phase: 'frames', frame: sent, total, ratio: (sent / total) * 0.9 });
+        }, (e) => { failure = failure || e; });
+        inflight.add(task);
+        task.finally(() => inflight.delete(task));
         if (inflight.size >= concurrency) await Promise.race(inflight);
       }
       await Promise.all(inflight);
+      if (failure) throw failure;
 
       onProgress({ phase: 'encode', frame: total, total, ratio: 0.92 });
       const done = await api(base, 'render/finish', { job: job.job, format });
@@ -1795,24 +1856,68 @@
     },
 
     /**
-     * Browser-only export (no server): records the canvas in real time with MediaRecorder.
-     * WebM, video only. Faithful timing needs the tab to stay in the foreground.
+     * Browser-only export (no server): records the canvas in real time with MediaRecorder,
+     * with the music and narration mixed in through Web Audio. WebM (VP9/VP8 + Opus).
+     * Faithful timing needs the tab to stay in the foreground.
      */
     async browser(engine, { onProgress = () => {}, signal, bitrate = 12_000_000 } = {}) {
       if (!global.MediaRecorder || !engine.canvas.captureStream) throw new Error('MediaRecorder is not supported in this browser');
-      const fps = engine.fps, total = engine.totalFrames;
+      const c = engine.composition;
+      const fps = engine.fps, total = engine.totalFrames, duration = engine.duration;
       const stream = engine.canvas.captureStream(0);
       const track = stream.getVideoTracks()[0];
-      const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
+
+      // audio: decode every track, play it into a MediaStream that is recorded with the canvas
+      const tracks = audioTracks(c);
+      let ac = null, sources = [];
+      if (tracks.length && (global.AudioContext || global.webkitAudioContext)) {
+        onProgress({ phase: 'audio', frame: 0, total, ratio: 0 });
+        ac = new (global.AudioContext || global.webkitAudioContext)();
+        await ac.resume();
+        const dest = ac.createMediaStreamDestination();
+        const buffers = await Promise.all(tracks.map(async (t) => {
+          try { return await ac.decodeAudioData(await (await fetch(t.src)).arrayBuffer()); } catch (e) {
+            console.warn(`Cineva: audio "${t.src}" could not load`, e);
+            return null;
+          }
+        }));
+        dest.stream.getAudioTracks().forEach((a) => stream.addTrack(a));
+        sources = tracks.map((t, i) => ({ t, buffer: buffers[i], dest })).filter((x) => x.buffer);
+      }
+
+      const types = ac
+        ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+        : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      const mime = types.find((m) => MediaRecorder.isTypeSupported(m));
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate, audioBitsPerSecond: 160_000 });
       const chunks = [];
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       const stopped = new Promise((done) => { recorder.onstop = done; });
 
+      engine.renderFrame(0);
       recorder.start();
       const origin = performance.now();
+      if (ac) {
+        const t0 = ac.currentTime;
+        const spans = narrationSpans(c);
+        for (const { t, buffer, dest } of sources) {
+          const src = ac.createBufferSource();
+          src.buffer = buffer;
+          src.loop = !!t.loop;
+          const gain = ac.createGain();
+          // volume curve sampled every 50 ms: fades + ducking, the same as the preview and FFmpeg
+          const steps = Math.ceil(duration / 0.05) + 1;
+          const curve = new Float32Array(steps);
+          const level = Player.prototype.levelAt.bind({ engine, spans });
+          for (let i = 0; i < steps; i++) curve[i] = Math.max(0, level(t, Math.max(i * 0.05, t.start)));
+          gain.gain.setValueCurveAtTime(curve, t0, duration);
+          src.connect(gain).connect(dest);
+          src.start(t0 + (t.start ?? 0), t.trim ?? 0);
+          src.stop(t0 + duration);
+        }
+      }
       for (let frame = 0; frame < total; frame++) {
-        if (signal && signal.aborted) { recorder.stop(); throw new DOMException('Export cancelled', 'AbortError'); }
+        if (signal && signal.aborted) { recorder.stop(); if (ac) ac.close(); throw new DOMException('Export cancelled', 'AbortError'); }
         engine.renderFrame(frame);
         track.requestFrame ? track.requestFrame() : null;
         onProgress({ phase: 'frames', frame: frame + 1, total, ratio: (frame + 1) / total });
@@ -1821,9 +1926,10 @@
       }
       recorder.stop();
       await stopped;
+      if (ac) ac.close();
       const blob = new Blob(chunks, { type: 'video/webm' });
       onProgress({ phase: 'done', frame: total, total, ratio: 1 });
-      return { blob, url: URL.createObjectURL(blob), bytes: blob.size, format: 'webm' };
+      return { blob, url: URL.createObjectURL(blob), bytes: blob.size, format: 'webm', audio: sources.length };
     },
 
     /** One frame as a PNG blob. */
@@ -1855,6 +1961,8 @@
     voiceOf,
     narrationHash,
     narrationTracks,
+    narrationSpans,
+    audioTracks,
     api,
     /** Cineva.create(composition, canvas?) → a loaded Engine (the README's entry point). */
     async create(composition, canvas = document.createElement('canvas')) {

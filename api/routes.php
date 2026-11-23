@@ -9,6 +9,7 @@
 use Cineva\Cineva;
 use Cineva\Composition;
 use Cineva\Mcp\Server;
+use Cineva\Music;
 use Cineva\Narration;
 use Cineva\Render;
 use Cineva\Store;
@@ -21,6 +22,10 @@ Exura::configure(['mode' => getenv('CINEVA_MODE') ?: 'development']);
 // a frame upload carries megabytes of base64; answer it first and without echoing the request back
 Exura::module('POST', 'api/render/frame', function () {
   Exura::configure(['mode' => 'production']);
+  // raw image bytes (?job=&index=, Content-Type: image/png) — or the older JSON {job, index, image: data URL}
+  if (isset($_GET['job']) && str_starts_with((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'image/')) {
+    return ['data' => Render::frameBytes((string) $_GET['job'], (int) ($_GET['index'] ?? -1), (string) file_get_contents('php://input'))];
+  }
   return ['data' => Render::frame((string) Exura::method('job', ''), (int) Exura::method('index', -1), (string) Exura::method('image', ''))];
 });
 
@@ -131,6 +136,24 @@ Exura::module('POST', 'api/narration', function () {
     (string) Exura::method('audio', '')
   )];
 });
+
+/*
+ * M U S I C  —  free background music (Openverse: CC0 / Public Domain / CC BY) and the local library
+ */
+Exura::module('GET', 'api/music/search', fn() => ['data' => Music::search(
+  (string) Exura::method('q', ''), (int) Exura::method('page', 1), Exura::method('length', null) ?: null)]);
+
+Exura::module('GET', 'api/music', fn() => ['data' => Music::library()]);
+
+Exura::module('POST', 'api/music/download', fn() => ['data' => Music::download((string) Exura::method('id', ''))]);
+
+// put a library track on a composition as its background music: {composition, file, volume, duck, fadeIn, fadeOut, loop}
+Exura::module('POST', 'api/music/use', function () {
+  $args = (array) Exura::method();
+  return ['data' => Music::use((string) ($args['composition'] ?? ''), (string) ($args['file'] ?? ''), $args)];
+});
+
+Exura::module('DELETE', 'api/music', fn() => ['data' => ['removed' => Music::remove((string) Exura::method('file', ''))]]);
 
 /*
  * R E N D E R  —  the browser draws, FFmpeg encodes

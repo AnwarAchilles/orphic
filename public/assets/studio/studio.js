@@ -259,6 +259,8 @@
       narrator.pending = pending.length;
       const link = document.getElementById('tab-narrator');
       if (link) link.href = `narrator?composition=${encodeURIComponent(c.id)}`;
+      const music = document.getElementById('tab-music');
+      if (music) music.href = `music?composition=${encodeURIComponent(c.id)}`;
       narrator.state.set('count', scenes.length ? `${scenes.length} scene(s)` : '');
       narrator.state.set('note', !scenes.length
         ? 'No voice-over yet. Write it on the Narrator page.'

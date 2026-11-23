@@ -66,8 +66,23 @@ class Render
     if ($binary === false || strlen($binary) < 8) {
       throw new \InvalidArgumentException('Frame image is not valid base64 data');
     }
-    $ext = self::sniff($binary);
-    file_put_contents(sprintf('%s/frames/frame_%06d.%s', self::dir($job), $index, $ext), $binary);
+    return self::frameBytes($job, $index, $binary);
+  }
+
+  /** Save one frame from its raw bytes (png, jpeg or webp). Written to a temp file first, then renamed. */
+  public static function frameBytes(string $job, int $index, string $binary): array
+  {
+    $meta = self::meta($job);
+    if ($index < 0 || $index >= $meta['totalFrames']) {
+      throw new \OutOfRangeException("Frame $index is outside 0.." . ($meta['totalFrames'] - 1));
+    }
+    if (strlen($binary) < 8) {
+      throw new \InvalidArgumentException("Frame $index arrived empty (request too large for the server?)");
+    }
+    $file = sprintf('%s/frames/frame_%06d.%s', self::dir($job), $index, self::sniff($binary));
+    if (file_put_contents("$file.part", $binary) !== strlen($binary) || !rename("$file.part", $file)) {
+      throw new \RuntimeException("Frame $index could not be written (disk full?)");
+    }
     return ['job' => $job, 'index' => $index, 'saved' => true];
   }
 
@@ -77,11 +92,14 @@ class Render
     $meta = self::meta($job);
     $format = self::format($format ?? $meta['format']);
     $dir = self::dir($job);
-    $frames = glob($dir . '/frames/frame_*.*') ?: [];
+    $frames = array_values(array_filter(glob($dir . '/frames/frame_*.*') ?: [], fn($f) => !str_ends_with($f, '.part')));
     sort($frames);
 
     if (count($frames) < $meta['totalFrames']) {
-      throw new \RuntimeException(sprintf('Only %d of %d frames were received', count($frames), $meta['totalFrames']));
+      $have = array_flip(array_map(fn($f) => (int) substr(basename($f), 6, 6), $frames));
+      $missing = array_values(array_filter(range(0, $meta['totalFrames'] - 1), fn($i) => !isset($have[$i])));
+      throw new \RuntimeException(sprintf('Only %d of %d frames were received (missing: %s) — export again',
+        count($frames), $meta['totalFrames'], implode(', ', array_slice($missing, 0, 10)) . (count($missing) > 10 ? ', …' : '')));
     }
     $ext = pathinfo($frames[0], PATHINFO_EXTENSION);
 
@@ -136,6 +154,9 @@ class Render
         if (!$src) {
           continue;
         }
+        if (!empty($track['loop'])) {
+          array_push($args, '-stream_loop', '-1');
+        }
         $args[] = '-i';
         $args[] = $src;
         $chain = [];
@@ -148,6 +169,9 @@ class Render
           $chain[] = "adelay=$ms:all=1";
         }
         $chain[] = 'volume=' . (float) ($track['volume'] ?? 1);
+        if (isset($track['duck']) && (float) $track['duck'] < 1 && ($duck = self::duckExpression(Composition::narrationSpans($c), (float) $track['duck']))) {
+          $chain[] = "volume='$duck':eval=frame";
+        }
         if (!empty($track['fadeIn'])) {
           $chain[] = 'afade=t=in:st=' . (float) ($track['start'] ?? 0) . ':d=' . (float) $track['fadeIn'];
         }
@@ -187,6 +211,25 @@ class Render
     }
     array_push($args, '-t', (string) $duration, $output);
     return $args;
+  }
+
+  /**
+   * Music ducking as an FFmpeg expression: 1, or `duck` while a voice speaks (0.3 s ramps).
+   * Same curve as Cineva duckAt() in the browser.
+   */
+  public static function duckExpression(array $spans, float $duck, float $ramp = 0.3): ?string
+  {
+    if (!$spans) {
+      return null;
+    }
+    $f = fn($v) => rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
+    $parts = array_map(fn($s) => sprintf('clip((t-%s)/%s,0,1)*clip((%s-t)/%s,0,1)',
+      $f($s['from'] - $ramp), $f($ramp), $f($s['to'] + $ramp), $f($ramp)), $spans);
+    $max = array_shift($parts);
+    foreach ($parts as $p) {
+      $max = "max($max,$p)";
+    }
+    return sprintf('1-%s*%s', $f(1 - $duck), $max);
   }
 
   /** Run a command given as a list of arguments, without a shell. Returns [exit code, output lines]. */

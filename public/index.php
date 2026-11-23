@@ -4,6 +4,7 @@
  *
  *   /api/...   → api/routes.php (ExuraPHP)
  *   files      → served as they are
+ *   /narrator  → narrator.html, /music → music.html
  *   anything   → the Studio (index.html)
  */
 
@@ -19,4 +20,5 @@ if (PHP_SAPI === 'cli-server' && $path !== '/' && is_file(__DIR__ . $path)) {
 }
 
 header('Content-Type: text/html; charset=utf-8');
-readfile(__DIR__ . (rtrim($path, '/') === '/narrator' ? '/narrator.html' : '/index.html'));
+$page = ['/narrator' => '/narrator.html', '/music' => '/music.html'][rtrim($path, '/')] ?? '/index.html';
+readfile(__DIR__ . $page);

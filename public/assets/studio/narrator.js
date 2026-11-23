@@ -40,6 +40,7 @@
     setDirty(false);
     history.replaceState(null, '', `?composition=${encodeURIComponent(c.id)}`);
     $('#tab-studio').href = `./?composition=${encodeURIComponent(c.id)}`;
+    $('#tab-music').href = `music?composition=${encodeURIComponent(c.id)}`;
     picker.paint();
     voice.show();
     cards();

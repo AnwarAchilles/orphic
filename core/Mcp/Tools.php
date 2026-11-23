@@ -4,6 +4,7 @@ namespace Cineva\Mcp;
 
 use Cineva\Cineva;
 use Cineva\Composition;
+use Cineva\Music;
 use Cineva\Render;
 use Cineva\Store;
 
@@ -63,6 +64,19 @@ class Tools
         . 'the default; Indonesian voice id-ID-GadisNeural). Write the narration text first; then the user can render the video in the Studio.',
         ['id' => $id, 'all' => ['type' => 'boolean', 'default' => false, 'description' => 'Also regenerate voices that are up to date']],
         ['id']),
+      self::tool('cineva_search_music', 'Search free music',
+        'Search free background music on Openverse (CC0, Public Domain or CC BY — usable in videos). Query with a mood or genre in English, '
+        . 'e.g. "calm piano", "upbeat corporate", "lofi", "cinematic". Also lists the local music library.',
+        ['query' => ['type' => 'string'], 'page' => ['type' => 'integer', 'default' => 1],
+          'length' => ['type' => 'string', 'enum' => ['short', 'medium', 'long'], 'description' => 'short < 30 s, medium, long > 10 min']],
+        [], true),
+      self::tool('cineva_add_music', 'Add background music',
+        'Download a track (Openverse id from cineva_search_music, or a library file name) and set it as the background music of a saved '
+        . 'composition: looped, faded, quiet (volume 0.35) and ducked under the narration (duck 0.35). Replaces the previous music.',
+        ['id' => $id, 'track' => ['type' => 'string', 'description' => 'Openverse audio id, or a file in the music library'],
+          'volume' => ['type' => 'number', 'default' => 0.35], 'duck' => ['type' => 'number', 'default' => 0.35, 'description' => 'Volume factor while a voice speaks (1 = no ducking)'],
+          'fadeIn' => ['type' => 'number', 'default' => 1.5], 'fadeOut' => ['type' => 'number', 'default' => 2.5], 'loop' => ['type' => 'boolean', 'default' => true]],
+        ['id', 'track']),
       self::tool('cineva_list_renders', 'List renders',
         'List recent render jobs and their output files.',
         ['limit' => ['type' => 'integer', 'default' => 10]], [], true),
@@ -154,6 +168,31 @@ class Tools
             . "\nRender it in the Studio: " . self::studio($c['id']),
           ['generated' => $done, 'warnings' => $errors, 'studio' => self::studio($c['id'])]
         );
+      })(),
+
+      'cineva_search_music' => (function () use ($args) {
+        $library = Music::library();
+        $found = isset($args['query']) || isset($args['length']) ? Music::search((string) ($args['query'] ?? ''), (int) ($args['page'] ?? 1), $args['length'] ?? null) : null;
+        $lines = [];
+        if ($found) {
+          $lines[] = "Openverse — \"{$found['query']}\", page {$found['page']}/{$found['pages']}:";
+          foreach ($found['results'] as $r) {
+            $lines[] = "- {$r['id']} · {$r['title']} — {$r['creator']} · {$r['duration']}s · {$r['license']}" . ($r['genres'] ? ' · ' . implode(', ', $r['genres']) : '');
+          }
+        }
+        $lines[] = $library ? 'Library: ' . implode(', ', array_column($library, 'file')) : 'Library: empty';
+        return self::ok(implode("\n", $lines), ['results' => $found['results'] ?? [], 'library' => $library]);
+      })(),
+
+      'cineva_add_music' => (function () use ($args) {
+        $id = self::need($args, 'id');
+        $track = self::need($args, 'track');
+        $file = preg_match('/^[0-9a-f-]{36}$/i', $track) ? Music::download($track)['file'] : $track;
+        $done = Music::use($id, $file, $args);
+        $t = $done['track'];
+        $credit = !empty($t['credit']) ? "\nCredit required (CC BY) — put it in the video description or an end card:\n{$t['credit']}" : '';
+        return self::ok("Music set on \"$id\": {$t['title']} — {$t['creator']} ({$t['license']}), volume {$t['volume']}, duck {$t['duck']}.$credit\nStudio: " . self::studio($id),
+          ['track' => $t, 'studio' => self::studio($id)]);
       })(),
 
       'cineva_list_renders' => (function () use ($args) {
