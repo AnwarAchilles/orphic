@@ -20,3 +20,5 @@ dist/assets/narration/
 storage/voice-test.mp3
 
 dist/assets/music/
+dist/api.php
+dist/index.php
