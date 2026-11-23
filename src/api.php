@@ -11,6 +11,7 @@
 use Cineva\Cineva;
 use Cineva\Composition;
 use Cineva\Mcp\Server;
+use Cineva\Media;
 use Cineva\Music;
 use Cineva\Narration;
 use Cineva\Render;
@@ -140,6 +141,17 @@ Exura::module('POST', 'api/narration', function () {
     (string) Exura::method('hash', ''),
     (string) Exura::method('audio', '')
   )];
+});
+
+/*
+ * M E D I A  —  images / videos / audio of compositions: remote files cached locally, byte ranges for seeking
+ */
+Exura::module('GET', 'api/media', function () {
+  $file = Media::local((string) ($_GET['src'] ?? ''));
+  if (!$file) {
+    Exura::return(['error' => ['message' => 'Media not found (or the download failed)']], 404);
+  }
+  Media::stream($file);
 });
 
 /*

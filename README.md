@@ -108,9 +108,9 @@ Open <http://127.0.0.1:8000> (or your public address).
 |---|---|
 | **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Studio / Narrator / Music** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
-| **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **⛶** / `F` / double-click = full screen |
+| **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **▭** safe area guides · **⛶** / `F` / double-click = full screen |
 | **Timeline** (bottom) | One block per scene — click to jump · **▶** play from it · **−/+** duration (click the number to type) · **⧉** duplicate · **✕** delete · **＋ Scene** adds one. Changes go into the JSON; **Save** keeps them |
-| **Settings** (right) | Title, theme and frame rate — change them here, the JSON follows · format, duration, frames, scenes, audio |
+| **Settings** (right) | Title, grade, Google Fonts, safe area, theme and frame rate — change them here, the JSON follows · format, duration, frames, scenes, audio |
 | **Narration** (right) | How many scenes still need a voice · **Open Narrator →** |
 | **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
 
@@ -336,7 +336,7 @@ Lists saved compositions with size, fps, duration and scene count.
 Checks a composition file and prints every problem, or its duration and frame count.
 
 #### `php cast seed`
-Copies `examples/*.json` into `storage/compositions/`. `--force` overwrites existing ones.
+Copies `examples/*.json` into `storage/compositions/`: `hello-cineva`, `cineva-intro` (motion + narration), `travel-reel` (portrait, photos + video, teal-orange grade) and `cinematic-trailer` (video, cinema grade, lens flare, letterbox). `--force` overwrites existing ones.
 
 #### `php cast music`
 Free background music. No option: lists the library (`dist/assets/music`). `--search="calm piano"` searches Openverse (CC0 / Public Domain / CC BY; `--page=`, `--length=short|medium|long`). `--get=<id>` downloads a track into the library. `--use=<file|id> --id=<composition>` sets it as the composition's music (`--volume=`, `--duck=`).
@@ -387,9 +387,10 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 | Level | Keys |
 |---|---|
 | Composition | `id`, `title`, `format` (`landscape` `portrait` `instagram` `square` `pinterest` `ultrawide` `landscape-4k` `landscape-hd`), `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator` |
+| Look | `fonts` (any Google Fonts by name) · `safe` area margins (text wraps and stays inside) · `grade` (`cinema` `teal-orange` `warm` `cool` `noir` `vintage` `bleach` `dream` `matrix`) · `lens` (`bloom` `leak` `flare` `aberration`) |
 | Theme tokens | `"$primary"`, `"$accent"`, `"$text"`, `"$muted"`, `"$surface"`, `"$bg"`, `"$display"`, `"$body"` — `"$primary/30"` = 30 % alpha |
 | Scene | `duration`, `background` (color / `gradient` + `spin` / `radial` / `blobs` mesh / `image` + `grid` / `dots`), `camera` (`zoom`, `x`, `y`, `rotation`, `shake`), `transition` (`fade` `slide-*` `zoom` `zoom-out` `wipe-*` `circle` `blur` `flash` `dip`), `overlay`, `elements`, `narration` |
-| Element | `text` `rect` `circle` `polygon` `star` `line` `path` (SVG) `image` `particles` — `x`, `y`, `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, `glow`, gradient `fill`/`color`/`stroke` |
+| Element | `text` `rect` `circle` `polygon` `star` `line` `path` (SVG) `image` `video` (URL or file, trim, speed, loop, volume) `particles` — `x`, `y`, `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, `glow`, gradient `fill`/`color`/`stroke` |
 | Text extras | `split` letters / words / lines with a stagger, `typewriter`, `counter` (count-up), `box` (pill label), `stroke` outline, `transform` |
 | Motion | `in` / `out`: `fade` `fade-up/down/left/right` `pop` `zoom-in/out` `blur-in` `rise` `drop` `spin-in` `flip-x/y` `stretch` `elastic` `mask-up/down/left/right` `wipe*` `typewriter` `glitch` · `loop`: `float` `bounce` `pulse` `breathe` `spin` `wobble` `sway` `wave` `shake` `flicker` |
 | Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — 30+ easings, `spring`, `cubic-bezier(…)`, `steps(n)` |

@@ -513,3 +513,5 @@ exura-studio-page, exura-narrator-page, exura-music-page { display: contents; }
   border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit;
 }
 .facts dd input:focus, .facts dd select:focus { border-color: var(--primary-line); outline: none; }
+
+#btn-guides.on { border-color: var(--primary); color: var(--primary); }

@@ -29,7 +29,7 @@ src/                      THE WEB — edit here, then `php cast build` (Rune Cra
 dist/                     web root, BUILT (git-ignored, run php cast build): index.php = UI (vessel css/js + src/index.*), api.php = vessel exura.php + src/api.php;
                           dist/assets/ = user media, narration (git-ignored), music (git-ignored)
 exura                     runite: installs Exura into src/vessel/ (EXURA_DIST)
-examples/                 cineva-intro.json (with narration), hello-cineva.json
+examples/                 hello-cineva, cineva-intro (narration), travel-reel (portrait, images+video), cinematic-trailer (video, grade, lens)
 storage/, dist/assets/narration|music/, @liberation/, .echoes/   git-ignored
 ```
 
@@ -38,6 +38,9 @@ storage/, dist/assets/narration|music/, @liberation/, .echoes/   git-ignored
 
 ## Style system (composition)
 Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved in `Engine.prepare`, never in `content`) → `styles` (named, merged under the element; PHP `Composition::styled`) → `in`/`out`/`loop` presets (`effectOf` + `effectAt`; text `split` letter/word/line + `stagger`; `mask-*` clips, `wipe*` reveal, `typewriter`) → scene `background` (gradient+spin, radial, blobs, image, grid/dots), `camera`, `overlay` (grain/vignette/scanlines/letterbox/tint), transitions (16) → raw `animation`. Elements: text (box, counter, gradient color), rect, circle (progress ring), polygon, star, line, path (SVG d, progress draw-on), image, particles (seeded modes). Preset/theme/transition names exist in BOTH `cineva.js` and `Composition.php` constants — keep in sync, plus `describe()` and docs/COMPOSITION.md.
+
+## Media & finish
+`image`/`video` src = URL or path under dist/; with the server online (`Cineva.MEDIA.proxy`) they load via `GET /api/media?src=` (`core/Media.php`: remote → dist/assets/media/remote/<sha1>.<ext>, byte-range streaming; Render::asset uses it for FFmpeg audio). Video: one <video> per element id, `videoTime` (trim/speed/loop), `renderExact(frame)` seeks visible videos then draws (Exporter + paused preview), `playVideos` in real time; `volume>0` → `videoTracks` (PHP + JS, `end` → atrim). Fonts: any non-local fontFamily + `fonts: ["Name"]` load from Google Fonts per family (weights used; fallback plain family). Safe area (default 6%/8%, portrait 7%/10%; `safe:false`): text wraps at safe width, shrinks long words, `keepSafe` pulls boxes inside unless x/y animated; Studio ▭ = `engine.guides`. Finish order: scene → `drawLens` (bloom ¼-size blur, aberration via channel buffers, flare, leak) → `applyGrade` (`gradeOf`: GRADES presets + adjustments + washes + fade) → overlay → guides. GRADES/LENS lists in PHP + JS.
 
 ## Formats
 A composition is designed for ONE size from the start (canvas: % positions follow the frame, px sizes don't). `format` (`Composition::FORMATS` = JS `FORMATS`: landscape, landscape-4k, landscape-hd, ultrawide, portrait, instagram, square, pinterest) fills width/height. AI asks what the video is for first (MCP instructions, `cineva_storyboard` purpose/format, `describe().before_you_start`). No resize UI in the Studio (removed on purpose).

@@ -1,0 +1,137 @@
+<?php
+
+namespace Cineva;
+
+/**
+ * Media
+ *
+ * Images, videos and audio used by compositions, served through GET /api/media?src=:
+ *  - a remote URL is downloaded once into dist/assets/media/remote/ (same origin afterwards: the canvas is
+ *    never "tainted", exports keep working, FFmpeg reads the local copy);
+ *  - every file is answered with byte ranges (206), so the browser can seek videos frame by frame
+ *    (PHP's built-in server does not do ranges for static files).
+ */
+class Media
+{
+  public const TYPES = [
+    'mp4' => 'video/mp4', 'm4v' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime', 'ogv' => 'video/ogg',
+    'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif',
+    'avif' => 'image/avif', 'svg' => 'image/svg+xml',
+    'mp3' => 'audio/mpeg', 'ogg' => 'audio/ogg', 'oga' => 'audio/ogg', 'opus' => 'audio/ogg', 'wav' => 'audio/wav',
+    'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'flac' => 'audio/flac',
+  ];
+
+  public static function dir(): string
+  {
+    $dir = Cineva::path('dist/assets/media/remote');
+    if (!is_dir($dir)) {
+      mkdir($dir, 0775, true);
+    }
+    return $dir;
+  }
+
+  /** The local file of a src: a path relative to dist/, or a URL (downloaded once). Null when unknown. */
+  public static function local(string $src): ?string
+  {
+    $src = trim($src);
+    if ($src === '') {
+      return null;
+    }
+    if (preg_match('#^https?://#i', $src)) {
+      $existing = glob(self::dir() . '/' . self::key($src) . '.*') ?: [];
+      foreach ($existing as $file) {
+        if (!str_ends_with($file, '.part')) {
+          return $file;
+        }
+      }
+      return self::download($src);
+    }
+    $root = realpath(Cineva::path('dist'));
+    $file = realpath($root . '/' . ltrim(parse_url($src, PHP_URL_PATH) ?: $src, '/'));
+    return ($file && $root && str_starts_with($file, $root) && is_file($file)) ? $file : null;
+  }
+
+  /** Send a file with byte-range support, then stop. */
+  public static function stream(string $file): never
+  {
+    $size = filesize($file);
+    $type = self::TYPES[strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
+    $start = 0;
+    $end = $size - 1;
+    header('Content-Type: ' . $type);
+    header('Accept-Ranges: bytes');
+    header('Cache-Control: public, max-age=604800');
+    header('Access-Control-Allow-Origin: *');
+    if (preg_match('/bytes=(\d*)-(\d*)/', (string) ($_SERVER['HTTP_RANGE'] ?? ''), $m) && ($m[1] !== '' || $m[2] !== '')) {
+      if ($m[1] === '') {
+        $start = max(0, $size - (int) $m[2]);
+      } else {
+        $start = min((int) $m[1], $size - 1);
+        if ($m[2] !== '') {
+          $end = min((int) $m[2], $size - 1);
+        }
+      }
+      http_response_code(206);
+      header("Content-Range: bytes $start-$end/$size");
+    }
+    header('Content-Length: ' . ($end - $start + 1));
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') {
+      exit;
+    }
+    $fp = fopen($file, 'rb');
+    fseek($fp, $start);
+    $left = $end - $start + 1;
+    while ($left > 0 && !feof($fp)) {
+      $chunk = fread($fp, (int) min(262144, $left));
+      if ($chunk === false) {
+        break;
+      }
+      echo $chunk;
+      $left -= strlen($chunk);
+      flush();
+    }
+    fclose($fp);
+    exit;
+  }
+
+  private static function key(string $url): string
+  {
+    return substr(sha1($url), 0, 20);
+  }
+
+  private static function download(string $url): ?string
+  {
+    $ext = strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
+    $path = self::dir() . '/' . self::key($url);
+    $part = "$path.part";
+    if (!function_exists('curl_init')) {
+      $data = @file_get_contents($url, false, stream_context_create(['http' => ['header' => 'User-Agent: Cineva/' . Cineva::VERSION . "\r\n", 'timeout' => 120]]));
+      if ($data === false) {
+        return null;
+      }
+      file_put_contents($part, $data);
+      $type = '';
+    } else {
+      $out = fopen($part, 'wb');
+      $curl = curl_init($url);
+      curl_setopt_array($curl, [
+        CURLOPT_FILE => $out, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 6,
+        CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 600, CURLOPT_USERAGENT => 'Cineva/' . Cineva::VERSION,
+      ]);
+      $ok = curl_exec($curl);
+      $code = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+      $type = strtolower((string) curl_getinfo($curl, CURLINFO_CONTENT_TYPE));
+      curl_close($curl);
+      fclose($out);
+      if (!$ok || $code >= 400 || filesize($part) < 16) {
+        @unlink($part);
+        return null;
+      }
+    }
+    if (!isset(self::TYPES[$ext])) {
+      $ext = array_search(strtok($type, ';'), self::TYPES, true) ?: 'bin';
+    }
+    rename($part, "$path.$ext");
+    return "$path.$ext";
+  }
+}

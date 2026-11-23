@@ -1,0 +1,71 @@
+{
+  "id": "travel-reel",
+  "title": "Travel Reel — Indonesia Highlands",
+  "format": "portrait",
+  "fps": 30,
+  "theme": { "base": "ocean", "fonts": { "display": "\"Bebas Neue\", Impact, sans-serif", "body": "\"Inter\", system-ui, sans-serif" } },
+  "fonts": ["Bebas Neue", "Inter"],
+  "background": "$bg",
+  "grade": { "preset": "teal-orange", "amount": 0.8 },
+  "lens": { "leak": 0.25, "bloom": 0.2 },
+  "overlay": { "grain": 0.05, "vignette": 0.45 },
+  "narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "delay": 0.3 },
+  "styles": {
+    "kicker": { "type": "text", "fontFamily": "Inter", "fontSize": 34, "fontWeight": 600, "letterSpacing": 10, "transform": "uppercase", "color": "$primary" },
+    "title": { "type": "text", "fontFamily": "Bebas Neue", "fontSize": 190, "fontWeight": 400, "lineHeight": 0.95, "letterSpacing": 2, "color": "#ffffff",
+      "shadow": { "color": "rgba(0,0,0,.45)", "blur": 30, "y": 6 } },
+    "caption": { "type": "text", "fontFamily": "Inter", "fontSize": 44, "fontWeight": 500, "color": "#ffffffdd", "lineHeight": 1.35 }
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "duration": 4,
+      "elements": [
+        { "type": "image", "src": "https://picsum.photos/id/1018/1080/1920", "x": "50%", "y": "50%", "width": 1080, "height": 1920, "fit": "cover",
+          "animation": { "scale": [1.18, 1.05], "duration": 4, "easing": "easeOutSine" } },
+        { "type": "rect", "x": "50%", "y": "50%", "width": 1080, "height": 1920, "fill": { "gradient": ["#00000000", "#000000aa"], "angle": 180 } },
+        { "style": "kicker", "content": "Weekend escape", "x": "50%", "y": "34%", "in": { "preset": "fade-up", "delay": 0.3 } },
+        { "style": "title", "content": "Into the\nhighlands", "x": "50%", "y": "46%", "in": { "preset": "mask-up", "split": "line", "stagger": 0.18, "delay": 0.5 } },
+        { "style": "caption", "content": "3 days · 2 lakes · 1 sunrise", "x": "50%", "y": "84%", "in": { "preset": "fade", "delay": 1.4 } }
+      ],
+      "narration": "Akhir pekan ini, kita kabur ke dataran tinggi."
+    },
+    {
+      "id": "lake",
+      "duration": 4,
+      "transition": { "type": "slide-up", "duration": 0.6, "easing": "easeInOutQuart" },
+      "camera": { "zoom": [1, 1.08] },
+      "elements": [
+        { "type": "image", "src": "https://picsum.photos/id/1015/1080/1920", "x": "50%", "y": "50%", "width": 1080, "height": 1920, "fit": "cover" },
+        { "type": "rect", "x": "50%", "y": "80%", "width": 1080, "height": 760, "fill": { "gradient": ["#00000000", "#000000cc"], "angle": 180 } },
+        { "style": "kicker", "content": "Day 1", "x": "50%", "y": "70%", "in": "fade-up" },
+        { "style": "title", "content": "Morning lake", "x": "50%", "y": "78%", "fontSize": 150, "in": { "preset": "fade-up", "split": "letter", "delay": 0.2 } }
+      ],
+      "narration": "Pagi pertama dimulai di tepi danau yang tenang."
+    },
+    {
+      "id": "bloom",
+      "duration": 5,
+      "transition": { "type": "dip", "duration": 0.6 },
+      "elements": [
+        { "type": "video", "src": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "x": "50%", "y": "50%",
+          "width": 1080, "height": 1920, "fit": "cover", "speed": 0.75, "loop": true },
+        { "style": "kicker", "content": "Slow down", "x": "50%", "y": "14%", "color": "#ffffff", "in": { "preset": "blur-in", "delay": 0.3 } },
+        { "style": "caption", "content": "The best moments are the quiet ones.", "x": "50%", "y": "86%", "maxWidth": 820,
+          "in": { "preset": "typewriter", "delay": 0.8, "duration": 1.8 } }
+      ],
+      "narration": "Pelan-pelan saja. Momen terbaik sering datang diam-diam."
+    },
+    {
+      "id": "end",
+      "duration": 3.5,
+      "transition": { "type": "circle", "duration": 0.7 },
+      "background": { "base": "$bg", "blobs": ["$primary/60", "$accent/50"] },
+      "elements": [
+        { "type": "particles", "mode": "bokeh", "colors": ["$primary", "#ffffff"], "count": 12 },
+        { "style": "title", "content": "See you\nup there", "x": "50%", "y": "46%", "in": { "preset": "mask-up", "split": "line", "stagger": 0.2 } },
+        { "style": "kicker", "content": "@yourtravelname", "x": "50%", "y": "62%", "color": "#ffffffaa", "in": { "preset": "fade", "delay": 0.9 } }
+      ]
+    }
+  ]
+}

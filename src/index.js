@@ -123,6 +123,7 @@ function bootStudio() {
       try {
         const data = await Keep.fresh('status', () => Cineva.api(Studio.base, 'status', null, 'GET'), 30000);
         Studio.online = true;
+        Cineva.MEDIA.proxy = true; // images / videos / audio through api/media (cached, seekable, same origin)
         Studio.ffmpeg = data.ffmpeg;
         health.state.set('api', 'on');
         health.state.set('ffmpeg', data.ffmpeg ? 'on' : 'off');
@@ -276,6 +277,9 @@ function bootStudio() {
       inspector.state.set('facts', `
         <dl class="facts">
           <dt>Title</dt><dd><input data-key="title" value="${esc(c.title)}" aria-label="Title"></dd>
+          <dt>Grade</dt><dd><select data-key="grade" aria-label="Color grade">${options([['', 'none'], ...Object.keys(Cineva.GRADES).map((g) => [g, g])], typeof raw.grade === 'string' ? raw.grade : raw.grade ? raw.grade.preset : '')}</select></dd>
+          <dt>Fonts</dt><dd><input data-key="fonts" value="${esc((raw.fonts || []).filter((f) => f.google).map((f) => f.google).join(', '))}" placeholder="Google Fonts, e.g. Bebas Neue, Inter" aria-label="Google Fonts"></dd>
+          <dt>Safe area</dt><dd><select data-key="safe" aria-label="Safe area">${options([['on', 'on (margins)'], ['off', 'off']], raw.safe === false ? 'off' : 'on')}</select></dd>
           <dt>Theme</dt><dd><select data-key="theme" aria-label="Theme">${options([['', 'none'], ...Object.keys(Cineva.THEMES).map((t) => [t, t])], typeof raw.theme === 'string' ? raw.theme : raw.theme ? raw.theme.base : '')}</select></dd>
           <dt>Frame rate</dt><dd><select data-key="fps" aria-label="Frame rate">${options([...new Set([...FPS, c.fps])].sort((a, b) => a - b).map((f) => [f, `${f} fps`]), c.fps)}</select></dd>
           <dt>Format</dt><dd>${format ? esc(format) : 'custom'} · ${c.width} × ${c.height}</dd>
@@ -295,6 +299,18 @@ function bootStudio() {
       const value = e.target.value;
       if (key === 'fps') c.fps = Number(value);
       else if (key === 'theme') { if (value) c.theme = value; else delete c.theme; }
+      else if (key === 'grade') {
+        if (!value) delete c.grade;
+        else if (c.grade && typeof c.grade === 'object') c.grade.preset = value;
+        else c.grade = value;
+      }
+      else if (key === 'fonts') {
+        const files = (c.fonts || []).filter((f) => typeof f === 'object' && f.src);
+        const google = value.split(',').map((v) => v.trim()).filter(Boolean);
+        c.fonts = [...files, ...google];
+        if (!c.fonts.length) delete c.fonts;
+      }
+      else if (key === 'safe') { if (value === 'off') c.safe = false; else delete c.safe; }
       else c[key] = value;
       editor.setSource(c);
       if (await editor.apply()) editor.say(`${key === 'fps' ? 'Frame rate' : key[0].toUpperCase() + key.slice(1)} changed — <b>Save</b> to keep it.`, 'ok');
@@ -564,6 +580,11 @@ function bootStudio() {
     $('#btn-start').addEventListener('click', () => player.seek(0));
     $('#btn-end').addEventListener('click', () => player.seek(Studio.engine.totalFrames - 1));
     $('#btn-full').addEventListener('click', toggleFullscreen);
+    $('#btn-guides').addEventListener('click', (e) => {
+      Studio.engine.guides = !Studio.engine.guides;
+      e.currentTarget.classList.toggle('on', Studio.engine.guides);
+      Studio.engine.renderFrame(Studio.player.frame);
+    });
     $('#canvas').addEventListener('dblclick', toggleFullscreen);
     $('#btn-prev').addEventListener('click', () => player.seek(player.frame - 1));
     $('#btn-next').addEventListener('click', () => player.seek(player.frame + 1));

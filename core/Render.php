@@ -149,7 +149,7 @@ class Render
     $labels = [];
     $input = 1;
     if ($format !== 'gif') {
-      foreach (array_merge($c['audio'] ?? [], Composition::narrationTracks($c)) as $track) {
+      foreach (array_merge($c['audio'] ?? [], Composition::videoTracks($c), Composition::narrationTracks($c)) as $track) {
         $src = self::asset((string) ($track['src'] ?? ''));
         if (!$src) {
           continue;
@@ -160,8 +160,12 @@ class Render
         $args[] = '-i';
         $args[] = $src;
         $chain = [];
-        if (!empty($track['trim'])) {
-          $chain[] = 'atrim=start=' . (float) $track['trim'];
+        if (!empty($track['trim']) || isset($track['end'])) {
+          $trim = ['start=' . (float) ($track['trim'] ?? 0)];
+          if (isset($track['end'])) { // a video's sound stops with its element
+            $trim[] = 'duration=' . max(0.01, (float) $track['end'] - (float) ($track['start'] ?? 0));
+          }
+          $chain[] = 'atrim=' . implode(':', $trim);
           $chain[] = 'asetpts=PTS-STARTPTS';
         }
         $ms = (int) round(((float) ($track['start'] ?? 0)) * 1000);
@@ -301,8 +305,11 @@ class Render
   /** Resolve an asset path (relative to dist/) to a real file inside the project, or null. */
   public static function asset(string $src): ?string
   {
-    if ($src === '' || preg_match('#^[a-z]+://#i', $src)) {
+    if ($src === '') {
       return null;
+    }
+    if (preg_match('#^https?://#i', $src)) {
+      return Media::local($src); // downloaded once into dist/assets/media/remote/
     }
     $public = realpath(Cineva::path('dist'));
     $file = realpath($public . '/' . ltrim($src, '/'));

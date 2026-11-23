@@ -14,7 +14,7 @@ class Composition
 {
   public const SCHEMA = 'cineva/composition@1';
 
-  public const ELEMENT_TYPES = ['text', 'rect', 'circle', 'polygon', 'star', 'line', 'path', 'image', 'particles'];
+  public const ELEMENT_TYPES = ['text', 'rect', 'circle', 'polygon', 'star', 'line', 'path', 'image', 'video', 'particles'];
 
   public const TRANSITIONS = [
     'none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom', 'zoom-out',
@@ -38,6 +38,12 @@ class Composition
   public const LOOPS = ['float', 'bounce', 'pulse', 'breathe', 'spin', 'wobble', 'sway', 'wave', 'shake', 'flicker'];
 
   public const SPLITS = ['letter', 'word', 'line'];
+
+  /** Color grades for `grade` (mirrors GRADES in cineva.js). */
+  public const GRADES = ['cinema', 'teal-orange', 'warm', 'cool', 'noir', 'vintage', 'bleach', 'dream', 'matrix'];
+
+  /** Lens effects for `lens`, each 0–1 (aberration in px): bloom, aberration, flare, leak. */
+  public const LENS = ['bloom', 'aberration', 'flare', 'leak'];
 
   /**
    * Video formats: pick one from the start (ask what the video is for) and design for that size.
@@ -175,6 +181,12 @@ class Composition
     if (empty($c['scenes'])) {
       $errors[] = 'scenes must contain at least one scene';
     }
+    $errors = array_merge($errors, self::lookErrors($c, 'composition'));
+    foreach ($c['fonts'] ?? [] as $k => $font) {
+      if (!is_string($font) && !(is_array($font) && (isset($font['google']) || isset($font['family'], $font['src'])))) {
+        $errors[] = "fonts[$k] must be a Google Fonts name (\"Bebas Neue\"), {google: \"Inter:wght@400;800\"} or {family, src}";
+      }
+    }
     if (isset($c['format']) && !isset(self::FORMATS[$c['format']])) {
       $errors[] = 'format must be one of: ' . implode(', ', array_keys(self::FORMATS));
     }
@@ -197,6 +209,7 @@ class Composition
       }
       $ids[$scene['id']] = true;
 
+      $errors = array_merge($errors, self::lookErrors($scene, $p));
       if (isset($scene['transition'])) {
         $t = $scene['transition'];
         if (!in_array($t['type'], self::TRANSITIONS, true)) {
@@ -234,8 +247,8 @@ class Composition
           }
         }
         foreach (['in' => self::PRESETS, 'out' => self::PRESETS, 'loop' => self::LOOPS] as $kind => $names) {
-          if (!isset($el[$kind])) {
-            continue;
+          if (!isset($el[$kind]) || ($kind === 'loop' && is_bool($el[$kind]))) {
+            continue; // loop: true/false on a video repeats the file
           }
           $fx = is_string($el[$kind]) ? ['preset' => $el[$kind]] : (array) $el[$kind];
           if (!in_array($fx['preset'] ?? null, $names, true)) {
@@ -251,8 +264,11 @@ class Composition
         if (isset($el['counter']) && (!is_array($el['counter']) || !is_numeric($el['counter']['to'] ?? null))) {
           $errors[] = "$q.counter must be an object with a numeric \"to\", e.g. {\"from\": 0, \"to\": 100}";
         }
-        if ($type === 'image' && empty($el['src'])) {
-          $errors[] = "$q.src is required for an image element";
+        if (in_array($type, ['image', 'video'], true) && empty($el['src'])) {
+          $errors[] = "$q.src is required for an $type element (a URL, or a path under dist/, e.g. assets/media/clip.mp4)";
+        }
+        if ($type === 'video' && isset($el['speed']) && (!is_numeric($el['speed']) || $el['speed'] <= 0)) {
+          $errors[] = "$q.speed must be a positive number (1 = normal, 0.5 = slow motion)";
         }
         if (isset($el['duration']) && (!is_numeric($el['duration']) || $el['duration'] <= 0)) {
           $errors[] = "$q.duration must be a positive number (seconds)";
@@ -374,6 +390,48 @@ class Composition
     return $tracks;
   }
 
+  /** grade / lens of a composition or a scene. */
+  private static function lookErrors(array $o, string $path): array
+  {
+    $errors = [];
+    if (isset($o['grade'])) {
+      $preset = is_string($o['grade']) ? $o['grade'] : ($o['grade']['preset'] ?? null);
+      if ($preset !== null && $preset !== 'none' && !in_array($preset, self::GRADES, true)) {
+        $errors[] = "$path.grade must be one of: none, " . implode(', ', self::GRADES) . ' (or an object with preset, contrast, saturation, …)';
+      }
+    }
+    if (isset($o['lens'])) {
+      if (!is_array($o['lens'])) {
+        $errors[] = "$path.lens must be an object, e.g. {\"leak\": 0.4, \"bloom\": 0.3}";
+      } else {
+        foreach ($o['lens'] as $key => $value) {
+          if (!in_array($key, self::LENS, true)) {
+            $errors[] = "$path.lens.$key is unknown (use: " . implode(', ', self::LENS) . ')';
+          }
+        }
+      }
+    }
+    return $errors;
+  }
+
+  /** The sound of video elements with a volume (mirror of videoTracks() in cineva.js). */
+  public static function videoTracks(array $c): array
+  {
+    $tracks = [];
+    $at = 0.0;
+    foreach ($c['scenes'] ?? [] as $scene) {
+      foreach ($scene['elements'] ?? [] as $el) {
+        if (($el['type'] ?? '') === 'video' && !empty($el['src']) && (float) ($el['volume'] ?? 0) > 0) {
+          $start = $at + (float) ($el['start'] ?? 0);
+          $end = $at + (isset($el['duration']) ? (float) ($el['start'] ?? 0) + (float) $el['duration'] : (float) $scene['duration']);
+          $tracks[] = ['src' => $el['src'], 'start' => $start, 'trim' => (float) ($el['trim'] ?? 0), 'volume' => (float) $el['volume'], 'end' => $end];
+        }
+      }
+      $at += (float) ($scene['duration'] ?? 0);
+    }
+    return $tracks;
+  }
+
   /** When each generated voice is heard: [['from' => s, 'to' => s]] (mirror of narrationSpans() in cineva.js). */
   public static function narrationSpans(array $c): array
   {
@@ -456,6 +514,10 @@ class Composition
         'Use one moving background (blobs or a slow gradient spin) and a gentle camera zoom, e.g. {"zoom": [1, 1.06]}.',
         'Add depth with particles (bokeh / sparkle) and an overlay {"grain": 0.06, "vignette": 0.45}.',
         'Big type (90–160 px at 1080p), fontWeight 700+ uses the theme display font, at most ~8 words per scene.',
+        'Keep text inside the safe area (default margins: 6 % left/right and 8 % top/bottom, 7 % / 10 % in portrait): x between ~10 % and ~90 %. '
+          . 'The engine wraps text at the safe width and pulls it back inside, but design for it: one idea per line, short lines.',
+        'For a cinematic look: footage or photos (video / image elements, fit cover, a slow camera zoom), a "grade" (cinema, teal-orange, noir …), '
+          . 'a little "lens" (leak 0.3, bloom 0.3), overlay letterbox 0.1 + grain 0.06, slow motion (speed 0.5), few words, serif or condensed fonts.',
       ],
       'composition' => [
         'id' => 'string slug (optional, derived from title)',
@@ -470,7 +532,12 @@ class Composition
         'background' => 'CSS color or token, default #000000 (use "$bg" with a theme)',
         'styles' => 'named element styles: {"title": {"type": "text", "fontSize": 140, "fontWeight": 800}} — elements use "style": "title" (or a list)',
         'overlay' => '{grain: 0-1, vignette: 0-1, scanlines: 0-1, letterbox: 0-0.4 (bar height), tint: color} over every frame; a scene may override',
-        'fonts' => 'list of {family, src} font files or {google: "Family:wght@400;800"}, optional',
+        'fonts' => 'Google Fonts by name, e.g. ["Bebas Neue", "Playfair Display"] (or {google: "Inter:wght@400;800"}, or {family, src} files). '
+          . 'Any fontFamily used by a text is also loaded from Google Fonts automatically',
+        'safe' => 'safe area (default on): {x: 0.06, y: 0.08} margins as fractions of the frame, or false. Text wraps at the safe width and is kept inside',
+        'grade' => 'color grade over every frame: ' . implode('|', self::GRADES) . ' or {preset, amount 0-1, brightness, contrast, saturation, hue (deg), '
+          . 'sepia, grayscale, temperature -1..1, tint -1..1, fade 0-0.5}; a scene may override ("none" to switch it off)',
+        'lens' => 'lens effects: {bloom: 0-1, aberration: px, flare: 0-1 or {x, y, amount, color}, leak: 0-1}; a scene may override',
         'scenes' => 'list of scenes (required)',
         'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to dist/. For background music use cineva_search_music + cineva_add_music (looped, ducked under the narration)',
         'narrator' => 'defaults for every scene narration: {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
@@ -481,6 +548,8 @@ class Composition
         'duration' => 'seconds (required)',
         'background' => 'color | {gradient: [colors], angle, spin: deg/s} | {radial: [colors], at: ["50%","40%"]} | '
           . '{base: color, blobs: [colors], speed, size} (moving mesh gradient) | {image, fit}; add grid: {size, color, move: [dx, dy]} or dots: {size, radius, color}',
+        'grade' => 'overrides composition.grade for this scene',
+        'lens' => 'overrides composition.lens for this scene',
         'camera' => '{zoom: [1, 1.08], x: [0, -40], y, rotation, easing, shake: px} — moves the whole scene over its duration (Ken Burns)',
         'transition' => '{type: ' . implode('|', self::TRANSITIONS) . ', duration: seconds, easing} — how this scene enters',
         'overlay' => 'like composition.overlay, for this scene only',
@@ -502,7 +571,9 @@ class Composition
         'star' => 'radius, points (default 5), innerRadius, fill, stroke, strokeWidth',
         'line' => 'x, y, x2, y2, stroke, strokeWidth, progress (0-1 draws the line partially)',
         'path' => 'd (SVG path data), width / height (scales the path to fit), fill, stroke, strokeWidth, progress (0-1 draws the stroke on)',
-        'image' => 'src, width, height, fit (cover|contain|fill), radius',
+        'image' => 'src (URL or a path under dist/, e.g. assets/media/photo.jpg), width, height, fit (cover|contain|fill), radius',
+        'video' => 'src (URL or path), width, height (default the frame), fit (cover|contain|fill), radius, trim (seconds into the file), '
+          . 'speed (0.5 = slow motion), loop, volume (0 = muted, default; >0 mixes its sound). Frame-exact in the export',
         'particles' => 'mode (' . implode('|', self::PARTICLE_MODES) . '), count, colors [..] or fill, size [min, max], speed, seed, blend, '
           . 'width / height (region around x, y; default the whole frame) — deterministic',
       ],

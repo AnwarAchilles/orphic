@@ -193,7 +193,7 @@
     c.height = parseInt(c.height ?? (preset ? preset[1] : 1080), 10);
     c.fps = parseInt(c.fps ?? 30, 10);
     c.background = c.background ?? '#000000';
-    c.fonts = c.fonts || [];
+    c.fonts = (c.fonts || []).map((f) => (typeof f === 'string' ? { google: f } : f));
     c.narrator = { ...NARRATOR, ...(c.narrator || {}) };
     c.audio = (c.audio || []).map((t) => (typeof t === 'string' ? { src: t } : t))
       .map((t) => ({ ...t, start: +(t.start ?? 0), volume: +(t.volume ?? 1) }));
@@ -301,9 +301,37 @@
     return 1 - (1 - duck) * m;
   }
 
-  /** Every audio track of a composition: music/sounds + generated narrations. */
+  /** The sound of video elements with a volume (mirror Composition::videoTracks). */
+  function videoTracks(c) {
+    const tracks = [];
+    let at = 0;
+    for (const scene of c.scenes) {
+      for (const el of scene.elements || []) {
+        if (el.type === 'video' && el.src && Number(el.volume) > 0) {
+          tracks.push({ src: el.src, start: at + Number(el.start || 0), trim: Number(el.trim || 0), volume: Number(el.volume), video: true,
+            end: at + (el.duration != null ? Number(el.start || 0) + Number(el.duration) : scene.duration) });
+        }
+      }
+      at += scene.duration;
+    }
+    return tracks;
+  }
+
+  /** Every audio track of a composition: music/sounds + video sound + generated narrations. */
   function audioTracks(c) {
-    return [...(c.audio || []), ...narrationTracks(c)].filter((t) => t.src);
+    return [...(c.audio || []), ...videoTracks(c), ...narrationTracks(c)].filter((t) => t.src);
+  }
+
+  /**
+   * Media (images, videos, audio) through the Cineva server when it runs: GET api/media?src= caches
+   * remote files in dist/assets/media/remote/ and answers byte ranges, so videos seek and the canvas
+   * is never tainted by another origin. Without the server, the original URL is used.
+   */
+  const MEDIA = { proxy: false };
+  function mediaSrc(src, kind = 'image') {
+    if (!src || !MEDIA.proxy || /^(data|blob):/.test(src)) return src;
+    if (/^https?:\/\//i.test(src) || kind === 'video') return `api/media?src=${encodeURIComponent(src)}`;
+    return src;
   }
 
   /**
@@ -574,6 +602,49 @@
     };
   }
 
+  /**
+   * Color grades for `grade` (composition or scene): CSS-like adjustments + color washes blended
+   * over the frame + lifted blacks (fade). Mirrors Composition::GRADES.
+   */
+  const GRADES = {
+    cinema: { contrast: 1.12, saturation: 0.92, fade: 0.03, washes: [['#0d5c63', 'soft-light', 0.35], ['#ff9a3c', 'soft-light', 0.16]] },
+    'teal-orange': { contrast: 1.15, saturation: 1.18, washes: [['#007c80', 'soft-light', 0.4], ['#ff8a3d', 'overlay', 0.14]] },
+    warm: { saturation: 1.05, washes: [['#ff9a3c', 'soft-light', 0.35]] },
+    cool: { saturation: 0.95, washes: [['#3c8cff', 'soft-light', 0.35]] },
+    noir: { grayscale: 1, contrast: 1.35, brightness: 0.95 },
+    vintage: { sepia: 0.35, contrast: 0.92, saturation: 0.8, fade: 0.08, washes: [['#ffd8a0', 'multiply', 0.15]] },
+    bleach: { saturation: 0.45, contrast: 1.3, brightness: 1.05 },
+    dream: { brightness: 1.05, contrast: 0.92, saturation: 1.1, fade: 0.05, washes: [['#ff9ad5', 'screen', 0.08]] },
+    matrix: { saturation: 0.8, contrast: 1.1, washes: [['#20ff70', 'soft-light', 0.25]] },
+  };
+
+  /** composition.grade + scene.grade → one grade: { brightness, contrast, saturation, hue, sepia, grayscale, fade, washes }. */
+  function gradeOf(...specs) {
+    let g = null;
+    for (const spec of specs) {
+      if (!spec) continue;
+      const o = typeof spec === 'string' ? { preset: spec } : spec;
+      if (o.preset === 'none') { g = null; continue; }
+      const base = GRADES[o.preset] || {};
+      const amount = clamp01(o.amount ?? 1);
+      const mix = (v, def) => (v == null ? def : def + (v - def) * amount);
+      g = { ...(g || {}) };
+      for (const key of ['brightness', 'contrast', 'saturation']) g[key] = o[key] ?? mix(base[key], g[key] ?? 1);
+      for (const key of ['sepia', 'grayscale', 'fade', 'hue']) g[key] = o[key] ?? mix(base[key], g[key] ?? 0);
+      g.washes = [...(o.preset ? (base.washes || []).map(([c, b, a]) => [c, b, a * amount]) : (g.washes || [])), ...(o.washes || [])];
+      const temp = Number(o.temperature || 0);
+      if (temp) g.washes.push([temp > 0 ? '#ff9a3c' : '#3c8cff', 'soft-light', Math.min(Math.abs(temp), 1) * 0.4]);
+      const tint = Number(o.tint || 0);
+      if (tint) g.washes.push([tint > 0 ? '#ff3dd6' : '#3dff7a', 'soft-light', Math.min(Math.abs(tint), 1) * 0.3]);
+    }
+    return g;
+  }
+
+  /** Families nobody needs to download. */
+  const LOCAL_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', '-apple-system', 'blinkmacsystemfont',
+    'segoe ui', 'arial', 'helvetica', 'helvetica neue', 'georgia', 'times', 'times new roman', 'courier', 'courier new', 'verdana',
+    'tahoma', 'trebuchet ms', 'impact', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'inherit']);
+
   const NO_TOKENS = new Set(['content', 'narration', 'narrator', 'title', 'id', 'src', 'd', 'audio']);
 
   /** Replace "$token" strings with theme values, everywhere except text content. */
@@ -704,6 +775,10 @@
       this.theme = themeOf(null);
       this.themed = false;
       this.images = new Map();
+      this.videos = new Map(); // element id → <video>
+      this.buffers = [];
+      this.guides = false;     // Studio preview: draw the safe area (never exported)
+      this.safe = null;
       this.paths = new Map();
       this.grain = [];
       this.timeline = [];
@@ -724,7 +799,7 @@
         return entry;
       });
 
-      await Promise.all([this.loadFonts(c), this.loadImages(c)]);
+      await Promise.all([this.loadFonts(c), this.loadMedia(c)]);
       this.renderFrame(0);
       return c;
     }
@@ -733,6 +808,10 @@
     prepare(c) {
       this.themed = !!c.theme;
       this.theme = themeOf(c.theme);
+      // safe area: the margin text stays inside (default on; `safe: false` turns it off)
+      const portrait = c.height > c.width * 1.05;
+      const safe = c.safe === false ? null : { x: portrait ? 0.07 : 0.06, y: portrait ? 0.1 : 0.08, ...(typeof c.safe === 'object' ? c.safe : {}) };
+      this.safe = safe ? { x: safe.x * c.width, y: safe.y * c.height } : null;
       const styles = c.styles || {};
       c.scenes.forEach((s) => {
         s.elements = s.elements.map((el) => {
@@ -765,12 +844,45 @@
     get duration() { return this.composition ? this.composition.duration : 0; }
     get totalFrames() { return Math.ceil(this.duration * this.fps); }
 
-    /** Web fonts: `{ family, src }` files, `{ google: "Family:wght@400;800" }` and the theme fonts. */
+    /**
+     * Fonts: `{ family, src }` files, Google Fonts by name (`fonts: ["Bebas Neue"]` or `{ google: "Inter:wght@400;800" }`),
+     * the theme fonts, and every fontFamily used by a text element that is not a local font — loaded from Google Fonts
+     * with the weights the composition uses. One <link> per family, so one unknown family never blocks the others.
+     */
     async loadFonts(c) {
       if (!global.FontFace || !document.fonts) return;
-      const google = new Set(this.themed ? this.theme.google : []);
+      const families = new Map(); // family → Set of weights, or a full "Family:axis@…" spec
+      const want = (family, weight) => {
+        const name = String(family || '').split(',')[0].trim().replace(/^["']|["']$/g, '');
+        if (!name || LOCAL_FONTS.has(name.toLowerCase())) return;
+        if (!families.has(name)) families.set(name, new Set());
+        if (weight) families.get(name).add(String(weight));
+      };
+      const specs = new Set(this.themed ? this.theme.google : []);
       const files = [];
-      (c.fonts || []).forEach((f) => (f.google ? google.add(f.google) : files.push(f)));
+      (c.fonts || []).forEach((f) => {
+        if (f.src) return files.push(f);
+        if (f.google && f.google.includes(':')) return specs.add(f.google);
+        if (f.google) want(f.google);
+      });
+      c.scenes.forEach((s) => s.elements.forEach((e) => {
+        if (e.type === 'text' && e.fontFamily) want(e.fontFamily, e.fontWeight ?? 600);
+      }));
+      specs.forEach((spec) => families.delete(spec.split(':')[0]));
+
+      const link = (href) => new Promise((done) => {
+        if (document.querySelector(`link[href="${href}"]`)) return done(true);
+        const el = document.createElement('link');
+        el.rel = 'stylesheet';
+        el.href = href;
+        el.onload = () => done(true);
+        el.onerror = () => { el.remove(); done(false); };
+        document.head.appendChild(el);
+        setTimeout(() => done(false), 5000);
+      });
+      const enc = (v) => encodeURIComponent(v).replace(/%20/g, '+').replace(/%3A/g, ':').replace(/%40/g, '@').replace(/%3B/g, ';').replace(/%2C/g, ',');
+      const css = (q) => `https://fonts.googleapis.com/css2?family=${enc(q)}&display=block`;
+      const loads = [];
 
       const jobs = files.map(async (font) => {
         try {
@@ -780,50 +892,131 @@
           console.warn(`Cineva: font "${font.family}" could not load`, e);
         }
       });
+      specs.forEach((spec) => jobs.push(link(css(spec)).then(() => {
+        const [family, axis] = spec.split(':');
+        (axis && axis.includes('@') ? axis.split('@')[1].split(';') : ['400']).forEach((w) => loads.push(document.fonts.load(`${w.split(',').pop()} 32px "${family}"`).catch(() => null)));
+      })));
+      families.forEach((weights, family) => jobs.push((async () => {
+        const list = [...new Set(['400', ...weights])].filter((w) => /^\d{3}$/.test(w)).sort();
+        // the weights asked for; when the family does not have them all, the family as it comes
+        const ok = await link(css(`${family}:wght@${list.join(';')}`)) || await link(css(family));
+        if (!ok) return console.warn(`Cineva: Google Fonts has no family "${family}" (or you are offline)`);
+        list.forEach((w) => loads.push(document.fonts.load(`${w} 32px "${family}"`).catch(() => null)));
+      })()));
 
-      if (google.size) {
-        const query = [...google].map((g) => `family=${encodeURIComponent(g).replace(/%20/g, '+').replace(/%3A/g, ':').replace(/%40/g, '@').replace(/%3B/g, ';')}`).join('&');
-        const href = `https://fonts.googleapis.com/css2?${query}&display=block`;
-        jobs.push((async () => {
-          if (!document.querySelector(`link[href="${href}"]`)) {
-            await new Promise((done) => {
-              const link = document.createElement('link');
-              link.rel = 'stylesheet';
-              link.href = href;
-              link.onload = link.onerror = done;
-              document.head.appendChild(link);
-              setTimeout(done, 4000);
-            });
-          }
-          const loads = [];
-          google.forEach((g) => {
-            const [family, axis] = g.split(':');
-            const weights = (axis && axis.includes('@') ? axis.split('@')[1].split(';') : ['400']);
-            weights.forEach((w) => loads.push(document.fonts.load(`${w} 32px "${family}"`).catch(() => null)));
-          });
-          await Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 6000))]);
-        })());
-      }
       await Promise.all(jobs);
+      await Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 6000))]);
       await document.fonts.ready;
     }
 
-    async loadImages(c) {
-      const sources = new Set();
+    /** Images (by src) and videos (one <video> per element), through the media proxy when the server runs. */
+    async loadMedia(c) {
+      const images = new Set();
+      const videos = [];
       c.scenes.forEach((s) => {
-        s.elements.forEach((e) => { if (e.type === 'image' && e.src) sources.add(e.src); });
-        if (s.background && s.background.image) sources.add(s.background.image);
+        s.elements.forEach((e) => {
+          if (e.type === 'image' && e.src) images.add(e.src);
+          if (e.type === 'video' && e.src) videos.push(e);
+        });
+        if (s.background && s.background.image) images.add(s.background.image);
       });
-      await Promise.all([...sources].map((src) => {
-        if (this.images.has(src)) return null;
-        return new Promise((done) => {
+      this.videos.forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
+      this.videos = new Map();
+      const wait = (el, ok, fail, ms) => new Promise((done) => {
+        const t = setTimeout(() => done(false), ms);
+        el.addEventListener(ok, () => { clearTimeout(t); done(true); }, { once: true });
+        el.addEventListener(fail, () => { clearTimeout(t); done(false); }, { once: true });
+      });
+      await Promise.all([
+        ...[...images].map(async (src) => {
+          if (this.images.has(src)) return;
           const img = new Image();
           img.crossOrigin = 'anonymous';
-          img.onload = () => { this.images.set(src, img); done(); };
-          img.onerror = () => { console.warn(`Cineva: image "${src}" could not load`); done(); };
-          img.src = src;
+          img.src = mediaSrc(src, 'image');
+          if (await wait(img, 'load', 'error', 20000)) this.images.set(src, img);
+          else console.warn(`Cineva: image "${src}" could not load`);
+        }),
+        ...videos.map(async (e) => {
+          const v = document.createElement('video');
+          v.muted = true;
+          v.playsInline = true;
+          v.preload = 'auto';
+          v.crossOrigin = 'anonymous';
+          v.src = mediaSrc(e.src, 'video');
+          if (await wait(v, 'loadeddata', 'error', 30000)) this.videos.set(e.id, v);
+          else console.warn(`Cineva: video "${e.src}" could not load`);
+        }),
+      ]);
+    }
+
+    /** The time inside the video file for an element at `local` seconds of its scene (trim, speed, loop). */
+    videoTime(el, local) {
+      const v = this.videos.get(el.id);
+      const trim = Number(el.trim || 0);
+      let t = (local - el.start) * Number(el.speed ?? 1) + trim;
+      const dur = v && v.duration && Number.isFinite(v.duration) ? v.duration : 0;
+      if (dur) {
+        if (el.loop) {
+          const span = Math.max(dur - trim, 0.05);
+          t = trim + ((((t - trim) % span) + span) % span);
+        }
+        t = Math.min(t, dur - 0.04);
+      }
+      return Math.max(t, 0);
+    }
+
+    /** Video elements on screen at `time`: [element, local time] (the previous scene too during a transition). */
+    visibleVideos(time) {
+      if (!this.videos.size || !this.timeline.length) return [];
+      const { entry, local } = this.locate(time);
+      const out = [];
+      const add = (scene, t) => scene.elements.forEach((el) => {
+        if (el.type !== 'video' || !this.videos.has(el.id) || t < el.start) return;
+        if (el.duration != null && t >= el.start + Number(el.duration)) return;
+        out.push([el, t]);
+      });
+      add(entry.scene, local);
+      const tr = entry.scene.transition;
+      const prev = this.timeline[entry.index - 1];
+      if (prev && tr && tr.type !== 'none' && local < tr.duration) add(prev.scene, prev.scene.duration - 1e-6);
+      return out;
+    }
+
+    /** Seek every visible video to its exact frame (export, paused preview). */
+    async seekVideos(time) {
+      await Promise.all(this.visibleVideos(time).map(([el, local]) => {
+        const v = this.videos.get(el.id);
+        const target = this.videoTime(el, local);
+        if (!v.paused) v.pause();
+        if (Math.abs(v.currentTime - target) < 0.5 / this.fps && v.readyState >= 2) return null;
+        return new Promise((done) => {
+          const t = setTimeout(done, 4000);
+          v.addEventListener('seeked', () => { clearTimeout(t); done(); }, { once: true });
+          v.currentTime = target;
         });
       }));
+    }
+
+    /** Draw frame N exactly: videos seeked first. Use it for export and snapshots. */
+    async renderExact(frame) {
+      if (this.videos.size) await this.seekVideos(frame / this.fps);
+      this.renderFrame(frame);
+    }
+
+    /** Real-time preview: visible videos play (re-synced when they drift), the others pause. */
+    playVideos(time, playing) {
+      const seen = new Set();
+      if (playing) {
+        for (const [el, local] of this.visibleVideos(time)) {
+          const v = this.videos.get(el.id);
+          seen.add(el.id);
+          const target = this.videoTime(el, local);
+          v.playbackRate = Number(el.speed ?? 1);
+          if (Math.abs(v.currentTime - target) > 0.3) v.currentTime = target;
+          if (v.paused) v.play().catch(() => {});
+        }
+      }
+      this.videos.forEach((v, id) => { if (!seen.has(id) && !v.paused) v.pause(); });
     }
 
     /** Which scene plays at `time` (seconds), and the local time inside it. */
@@ -864,7 +1057,169 @@
       } else {
         this.drawScene(entry.scene, local);
       }
+      this.drawLens({ ...(c.lens || {}), ...(entry.scene.lens || {}) }, time);
+      this.applyGrade(gradeOf(c.grade, entry.scene.grade));
       this.drawOverlay({ ...(c.overlay || {}), ...(entry.scene.overlay || {}) }, time);
+      if (this.guides) this.drawGuides();
+    }
+
+    /** An offscreen canvas the size of the frame (reused). */
+    buffer(i, copy = true) {
+      const { width: W, height: H } = this.composition;
+      let b = this.buffers[i];
+      if (!b) b = this.buffers[i] = document.createElement('canvas');
+      if (b.width !== W || b.height !== H) { b.width = W; b.height = H; }
+      const g = b.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'source-over';
+      g.filter = 'none';
+      g.clearRect(0, 0, W, H);
+      if (copy) g.drawImage(this.canvas, 0, 0);
+      return b;
+    }
+
+    /** Color grading over the whole frame: adjustments, color washes, lifted blacks. */
+    applyGrade(g) {
+      if (!g) return;
+      const ctx = this.ctx, { width: W, height: H } = this.composition;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const f = [];
+      if (Math.abs(g.brightness - 1) > 0.001) f.push(`brightness(${g.brightness})`);
+      if (Math.abs(g.contrast - 1) > 0.001) f.push(`contrast(${g.contrast})`);
+      if (Math.abs(g.saturation - 1) > 0.001) f.push(`saturate(${g.saturation})`);
+      if (g.hue) f.push(`hue-rotate(${g.hue}deg)`);
+      if (g.sepia) f.push(`sepia(${g.sepia})`);
+      if (g.grayscale) f.push(`grayscale(${g.grayscale})`);
+      if (f.length) {
+        const b = this.buffer(0);
+        ctx.filter = f.join(' ');
+        ctx.drawImage(b, 0, 0);
+        ctx.filter = 'none';
+      }
+      for (const [color, blend, alpha] of g.washes || []) {
+        if (!(alpha > 0)) continue;
+        ctx.globalCompositeOperation = blend || 'soft-light';
+        ctx.globalAlpha = Math.min(alpha, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (g.fade > 0) {
+        const v = Math.round(Math.min(g.fade, 0.5) * 255);
+        ctx.globalCompositeOperation = 'lighten';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Lens effects over the frame: bloom (glow of the bright parts), aberration (red/blue fringes, px),
+     * flare (a light source with an anamorphic streak) and leak (warm light leaking in from the edges).
+     */
+    drawLens(L, time) {
+      if (!L || !Object.keys(L).length) return;
+      const ctx = this.ctx, { width: W, height: H } = this.composition, k = H / 1080;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (L.bloom > 0) {
+        // blurred at a quarter of the size (cheap), then laid back over the frame with "screen"
+        const w = Math.max(1, Math.round(W / 4)), h = Math.max(1, Math.round(H / 4));
+        const small = this.bloomBuffer || (this.bloomBuffer = document.createElement('canvas'));
+        if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
+        const g = small.getContext('2d');
+        g.clearRect(0, 0, w, h);
+        g.filter = `blur(${Math.max(1, Math.round(5 * k))}px) brightness(1.25)`;
+        g.drawImage(this.canvas, 0, 0, w, h);
+        g.filter = 'none';
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = clamp01(+L.bloom) * 0.65;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(small, 0, 0, W, H);
+      }
+      if (L.aberration > 0) {
+        const a = Math.max(1, Number(L.aberration) * k);
+        const red = this.buffer(1), blue = this.buffer(2);
+        for (const [buf, color] of [[red, '#ff0000'], [blue, '#0000ff']]) {
+          const g = buf.getContext('2d');
+          g.globalCompositeOperation = 'multiply';
+          g.fillStyle = color;
+          g.fillRect(0, 0, W, H);
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = '#00ff00';
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(red, a, 0);
+        ctx.drawImage(blue, -a, 0);
+      }
+      if (L.leak > 0) {
+        const amount = clamp01(+L.leak);
+        ctx.globalCompositeOperation = 'screen';
+        [['#ff6a2b', 0.08, 0.22, 0.23, 0], ['#ffc46b', 0.92, 0.75, 0.19, 2.1], ['#ff3d77', 0.15, 0.9, 0.15, 4.2]].forEach(([color, fx, fy, sp, ph]) => {
+          const c = parseColor(color);
+          const x = W * (fx + 0.12 * Math.sin(time * sp + ph)), y = H * (fy + 0.12 * Math.cos(time * sp * 0.8 + ph));
+          const r = Math.max(W, H) * (0.45 + 0.1 * Math.sin(time * 0.31 + ph));
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, rgba([c[0], c[1], c[2], 0.75 * amount]));
+          g.addColorStop(1, rgba([c[0], c[1], c[2], 0]));
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+        });
+      }
+      if (L.flare) {
+        const o = typeof L.flare === 'object' ? L.flare : { amount: Number(L.flare) };
+        const amount = clamp01(o.amount ?? 1);
+        const px = (v, size, def) => (v == null ? def : typeof v === 'string' && v.endsWith('%') ? (parseFloat(v) / 100) * size : Number(v));
+        const x = px(o.x, W, W * 0.78) + 20 * k * Math.sin(time * 0.4), y = px(o.y, H, H * 0.22) + 10 * k * Math.cos(time * 0.3);
+        const c = parseColor(o.color || '#a8d8ff') || [168, 216, 255, 1];
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = 1;
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, 260 * k);
+        glow.addColorStop(0, rgba([255, 255, 255, 0.9 * amount]));
+        glow.addColorStop(0.15, rgba([c[0], c[1], c[2], 0.45 * amount]));
+        glow.addColorStop(1, rgba([c[0], c[1], c[2], 0]));
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - 260 * k, y - 260 * k, 520 * k, 520 * k);
+        const streak = ctx.createLinearGradient(0, y, W, y);
+        const sx = x / W;
+        streak.addColorStop(0, rgba([c[0], c[1], c[2], 0]));
+        streak.addColorStop(Math.min(Math.max(sx, 0.01), 0.99), rgba([c[0], c[1], c[2], 0.55 * amount]));
+        streak.addColorStop(1, rgba([c[0], c[1], c[2], 0]));
+        ctx.fillStyle = streak;
+        ctx.fillRect(0, y - 3 * k, W, 6 * k);
+        // ghosts along the line through the centre
+        [0.35, 0.6, 1.25, 1.55].forEach((t, i) => {
+          const gx = x + (W / 2 - x) * t * 1.2, gy = y + (H / 2 - y) * t * 1.2, r = (30 + i * 22) * k;
+          const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+          g.addColorStop(0, rgba([c[0], c[1], c[2], 0.12 * amount]));
+          g.addColorStop(1, rgba([c[0], c[1], c[2], 0]));
+          ctx.fillStyle = g;
+          ctx.fillRect(gx - r, gy - r, 2 * r, 2 * r);
+        });
+      }
+      ctx.restore();
+    }
+
+    /** Studio preview only: the safe area (dashed) and the centre lines. */
+    drawGuides() {
+      const ctx = this.ctx, { width: W, height: H } = this.composition;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.strokeStyle = 'rgba(93,166,224,.85)';
+      ctx.lineWidth = Math.max(1, H / 540);
+      ctx.setLineDash([12 * H / 1080, 8 * H / 1080]);
+      if (this.safe) ctx.strokeRect(this.safe.x, this.safe.y, W - 2 * this.safe.x, H - 2 * this.safe.y);
+      ctx.strokeStyle = 'rgba(93,166,224,.35)';
+      ctx.beginPath();
+      ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
+      ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     /** Scene transitions: how the scene comes in over the previous one (p = 0 → 1). */
@@ -1222,6 +1577,7 @@
         return el.type === 'line' ? this.drawLine(p) : this.drawParticles(p, t);
       }
 
+      if (el.type === 'text') this.keepSafe(el, p, t);
       ctx.translate(Number(p.x ?? 0), Number(p.y ?? 0));
       if (p.rotation) ctx.rotate((p.rotation * Math.PI) / 180);
       const s = p.scale ?? 1;
@@ -1238,6 +1594,27 @@
         case 'star': return this.drawPolygon(p, true);
         case 'path': return this.drawPath(p);
         case 'image': return this.drawImage(p);
+        case 'video': return this.drawVideo(el, p);
+      }
+    }
+
+    /** Move a text back inside the safe area when its box crosses the margin (not while x/y are animated). */
+    keepSafe(el, p, t) {
+      if (!this.safe || p.safe === false || p.anchor === 'top-left') return;
+      if (el.animation.some((a) => a.x || a.y)) return;
+      const { width: W, height: H } = this.composition;
+      const { box } = this.textLayout(p, t);
+      const s = Number(p.scale ?? 1);
+      const x = Number(p.x ?? 0), y = Number(p.y ?? 0);
+      const left = x + box.x * s, right = left + box.w * s, top = y + box.y * s, bottom = top + box.h * s;
+      const { x: mx, y: my } = this.safe;
+      if (box.w * s <= W - 2 * mx) {
+        if (left < mx) p.x = x + (mx - left);
+        else if (right > W - mx) p.x = x - (right - (W - mx));
+      }
+      if (box.h * s <= H - 2 * my) {
+        if (top < my) p.y = y + (my - top);
+        else if (bottom > H - my) p.y = y - (bottom - (H - my));
       }
     }
 
@@ -1267,9 +1644,10 @@
     /** The local box of an element (after its own x/y/rotation/scale), for masks, wipes and gradients. */
     bounds(el, p, t) {
       switch (el.type) {
-        case 'rect': case 'image': {
+        case 'rect': case 'image': case 'video': {
           const img = el.type === 'image' ? this.images.get(p.src) : null;
-          const w = Number(p.width ?? (img ? img.naturalWidth : 100)), h = Number(p.height ?? (img ? img.naturalHeight : 100));
+          const v = el.type === 'video' ? this.videos.get(el.id) : null;
+          const w = Number(p.width ?? (img ? img.naturalWidth : v ? v.videoWidth : 100)), h = Number(p.height ?? (img ? img.naturalHeight : v ? v.videoHeight : 100));
           const [x, y] = this.box(p, w, h);
           return { x, y, w, h };
         }
@@ -1303,17 +1681,30 @@
     /** Set the font and lay the text out: lines, line height, start x of each line and the box. */
     textLayout(p, t) {
       const ctx = this.ctx;
-      const size = Number(p.fontSize ?? 64);
+      let size = Number(p.fontSize ?? 64);
       const weight = p.fontWeight ?? 600;
       const family = p.fontFamily ?? (this.themed ? (Number(weight) >= 700 ? this.theme.fonts.display : this.theme.fonts.body) : SYSTEM_FONT);
-      ctx.font = `${p.fontStyle ?? 'normal'} ${weight} ${size}px ${family}`;
+      const setFont = () => {
+        ctx.font = `${p.fontStyle ?? 'normal'} ${weight} ${size}px ${family}`;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = `${(p.letterSpacing ?? 0) * (size / Number(p.fontSize ?? 64))}px`;
+      };
+      setFont();
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      if ('letterSpacing' in ctx) ctx.letterSpacing = `${p.letterSpacing ?? 0}px`;
       let text = this.textOf(p, t);
       if (p.transform === 'uppercase') text = text.toUpperCase();
       if (p.transform === 'lowercase') text = text.toLowerCase();
-      const lines = this.wrap(text, p.maxWidth ? Number(p.maxWidth) : null).map((line) => ({ text: line, width: ctx.measureText(line).width }));
+      // inside the safe area a text wraps at its width, and shrinks when one word is still too wide
+      const safeWidth = this.safe && p.safe !== false ? this.composition.width - 2 * this.safe.x : null;
+      const maxWidth = p.maxWidth ? Math.min(Number(p.maxWidth), safeWidth ?? Infinity) : safeWidth;
+      const measure = () => this.wrap(text, maxWidth).map((line) => ({ text: line, width: ctx.measureText(line).width }));
+      let lines = measure();
+      const widest = Math.max(0, ...lines.map((l) => l.width));
+      if (maxWidth && widest > maxWidth * 1.001) {
+        size = Math.max(8, size * (maxWidth / widest));
+        setFont();
+        lines = measure();
+      }
       const lh = size * (p.lineHeight ?? 1.2);
       const top = p.anchor === 'top-left' ? lh / 2 : -((lines.length - 1) * lh) / 2;
       const align = p.align ?? 'center';
@@ -1634,8 +2025,27 @@
       this.drawImageFit(img, x, y, w, h, p.fit || 'cover');
     }
 
+    drawVideo(el, p) {
+      const v = this.videos.get(el.id);
+      const w = Number(p.width ?? (v ? v.videoWidth : this.composition.width));
+      const h = Number(p.height ?? (v ? v.videoHeight : this.composition.height));
+      const [x, y] = this.box(p, w, h);
+      const ctx = this.ctx;
+      if (p.radius && ctx.roundRect) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, Number(p.radius));
+        ctx.clip();
+      }
+      if (!v || v.readyState < 2) {
+        ctx.fillStyle = 'rgba(255,255,255,.06)';
+        ctx.fillRect(x, y, w, h);
+        return;
+      }
+      this.drawImageFit(v, x, y, w, h, p.fit || 'cover');
+    }
+
     drawImageFit(img, x, y, w, h, fit) {
-      const iw = img.naturalWidth, ih = img.naturalHeight;
+      const iw = img.naturalWidth || img.videoWidth, ih = img.naturalHeight || img.videoHeight;
       if (fit === 'fill' || !iw || !ih) return this.ctx.drawImage(img, x, y, w, h);
       const scale = fit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih);
       const dw = iw * scale, dh = ih * scale;
@@ -1688,7 +2098,7 @@
       this.spoken = new Set();
       this.spans = c ? narrationSpans(c) : [];
       this.audio = (c ? audioTracks(c) : []).map((track) => {
-        const el = new Audio(track.src);
+        const el = new Audio(mediaSrc(track.src, 'audio'));
         el.preload = 'auto';
         el.loop = !!track.loop;
         el.volume = clamp01(track.volume ?? 1);
@@ -1739,6 +2149,10 @@
       const total = this.engine.totalFrames;
       this.frame = Math.min(Math.max(Math.round(frame), 0), Math.max(total - 1, 0));
       this.engine.renderFrame(this.frame);
+      if (!this.playing && this.engine.videos.size) {
+        const at = this.frame;
+        this.engine.renderExact(at).then(() => { if (!this.playing && this.frame === at) this.emit(); });
+      }
       this.spoken = new Set();
       Narrator.stop();
       if (this.playing) {
@@ -1770,6 +2184,7 @@
           this.spoken = new Set();
           Narrator.stop();
         }
+        this.engine.playVideos(frame / this.engine.fps, true);
         if (frame !== this.frame) {
           this.frame = frame;
           this.engine.renderFrame(frame);
@@ -1786,6 +2201,8 @@
       this.playing = false;
       cancelAnimationFrame(this.raf);
       this.syncAudio(0, false);
+      this.engine.playVideos(0, false);
+      if (this.engine.videos.size) this.engine.renderExact(this.frame);
       this.emit();
     }
 
@@ -1817,12 +2234,24 @@
     return json.data;
   }
 
+  /** Export never shows the Studio guides. */
+  async function withoutGuides(engine, run) {
+    const guides = engine.guides;
+    engine.guides = false;
+    engine.playVideos(0, false);
+    try { return await run(); } finally { engine.guides = guides; }
+  }
+
   const Exporter = {
     /**
      * Deterministic export: draw every frame, send it to the render API, let FFmpeg encode.
      * onProgress({ phase, frame, total, ratio })
      */
-    async server(engine, { format = 'mp4', base = '', onProgress = () => {}, signal, concurrency = 3 } = {}) {
+    async server(engine, options = {}) {
+      return withoutGuides(engine, () => this.serverRun(engine, options));
+    },
+
+    async serverRun(engine, { format = 'mp4', base = '', onProgress = () => {}, signal, concurrency = 3 } = {}) {
       const total = engine.totalFrames;
       onProgress({ phase: 'start', frame: 0, total, ratio: 0 });
       const job = await api(base, 'render/start', { composition: engine.source || engine.composition, format });
@@ -1849,7 +2278,7 @@
       for (let frame = 0; frame < total; frame++) {
         if (signal && signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
         if (failure) throw failure;
-        engine.renderFrame(frame);
+        await engine.renderExact(frame);
         const blob = await canvasBlob(engine.canvas, 'image/png'); // the bitmap is copied now
         const task = upload(frame, blob).then(() => {
           sent++;
@@ -1873,7 +2302,11 @@
      * with the music and narration mixed in through Web Audio. WebM (VP9/VP8 + Opus).
      * Faithful timing needs the tab to stay in the foreground.
      */
-    async browser(engine, { onProgress = () => {}, signal, bitrate = 12_000_000 } = {}) {
+    async browser(engine, options = {}) {
+      return withoutGuides(engine, () => this.browserRun(engine, options));
+    },
+
+    async browserRun(engine, { onProgress = () => {}, signal, bitrate = 12_000_000 } = {}) {
       if (!global.MediaRecorder || !engine.canvas.captureStream) throw new Error('MediaRecorder is not supported in this browser');
       const c = engine.composition;
       const fps = engine.fps, total = engine.totalFrames, duration = engine.duration;
@@ -1889,7 +2322,7 @@
         await ac.resume();
         const dest = ac.createMediaStreamDestination();
         const buffers = await Promise.all(tracks.map(async (t) => {
-          try { return await ac.decodeAudioData(await (await fetch(t.src)).arrayBuffer()); } catch (e) {
+          try { return await ac.decodeAudioData(await (await fetch(mediaSrc(t.src, 'audio'))).arrayBuffer()); } catch (e) {
             console.warn(`Cineva: audio "${t.src}" could not load`, e);
             return null;
           }
@@ -1907,7 +2340,7 @@
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       const stopped = new Promise((done) => { recorder.onstop = done; });
 
-      engine.renderFrame(0);
+      await engine.renderExact(0);
       recorder.start();
       const origin = performance.now();
       if (ac) {
@@ -1931,7 +2364,7 @@
       }
       for (let frame = 0; frame < total; frame++) {
         if (signal && signal.aborted) { recorder.stop(); if (ac) ac.close(); throw new DOMException('Export cancelled', 'AbortError'); }
-        engine.renderFrame(frame);
+        await engine.renderExact(frame);
         track.requestFrame ? track.requestFrame() : null;
         onProgress({ phase: 'frames', frame: frame + 1, total, ratio: (frame + 1) / total });
         const wait = origin + ((frame + 1) * 1000) / fps - performance.now();
@@ -1947,7 +2380,10 @@
 
     /** One frame as a PNG blob. */
     async snapshot(engine, frame) {
-      engine.renderFrame(frame);
+      const guides = engine.guides;
+      engine.guides = false;
+      await engine.renderExact(frame);
+      engine.guides = guides;
       return canvasBlob(engine.canvas, 'image/png');
     },
   };
@@ -1961,6 +2397,9 @@
     easingOf,
     spring,
     FORMATS,
+    GRADES,
+    MEDIA,
+    mediaSrc,
     THEMES,
     PRESETS,
     LOOPS,
@@ -1976,6 +2415,7 @@
     narrationHash,
     narrationTracks,
     narrationSpans,
+    videoTracks,
     audioTracks,
     api,
     /** Cineva.create(composition, canvas?) → a loaded Engine (the README's entry point). */

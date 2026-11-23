@@ -54,7 +54,10 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `background` | `#000000` | CSS color or token (`"$bg"`) |
 | `styles` | `{}` | named element styles, see [Styles](#styles) |
 | `overlay` | — | film look over every frame, see [Overlay](#overlay) |
-| `fonts` | `[]` | `{ family, src }` font files, or `{ google: "Family:wght@400;800" }` |
+| `fonts` | `[]` | Google Fonts by name: `["Bebas Neue", "Inter"]` (or `{ google: "Inter:wght@400;800" }`, or `{ family, src }` files) — see [Fonts](#fonts) |
+| `safe` | on | the safe area: `{ x: 0.06, y: 0.08 }` or `false` — see [Safe area](#safe-area) |
+| `grade` | — | color grade over every frame — see [Color grading](#color-grading) |
+| `lens` | — | lens effects — see [Lens](#lens) |
 | `scenes` | — | required |
 | `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `dist/`; mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
 | `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every scene narration, see [Narration](#narration) |
@@ -128,11 +131,70 @@ The element wins over its style; `"style": ["chip", "big"]` merges several (late
 | image | `{ "image": "assets/media/bg.jpg", "fit": "cover" }` |
 | + grid / dots | add `"grid": { "size": 80, "color": "$primary/8", "move": [0, -20] }` or `"dots": { "size": 48, "radius": 2 }` |
 
+### Fonts
+
+Any family from [Google Fonts](https://fonts.google.com) works by name — list it in `fonts`, or just use it: every `fontFamily` of a text that is not a local font (Arial, Georgia, system-ui, …) is downloaded with the weights the composition uses.
+
+```json
+"fonts": ["Bebas Neue", "Inter"],
+"elements": [{ "type": "text", "content": "BIG NEWS", "fontFamily": "Bebas Neue", "fontSize": 180 }]
+```
+
+A theme can point its tokens at them: `"theme": { "base": "ocean", "fonts": { "display": "\"Bebas Neue\", sans-serif" } }`. The Studio's **Settings** panel has a *Fonts* field too.
+
+### Safe area
+
+Text stays inside a margin so nothing runs off the frame or under app buttons: **6 % left/right and 8 % top/bottom** (7 % / 10 % in portrait). Inside it a text **wraps at the safe width**, **shrinks** when a single word is still too wide, and is **pulled back inside** when its box crosses the margin (not while its x/y are animated, so slide-ins still work).
+
+- `"safe": { "x": 0.05, "y": 0.1 }` changes the margins, `"safe": false` turns it off; a text with `"safe": false` is left alone.
+- The Studio's **▭** button shows the safe area and the centre lines (preview only, never exported).
+
+### Color grading
+
+`grade` on the composition (and per scene) colors every frame, like a LUT:
+
+```json
+"grade": "cinema"
+"grade": { "preset": "teal-orange", "amount": 0.8, "contrast": 1.2, "temperature": 0.2 }
+```
+
+| Preset | Look |
+|---|---|
+| `cinema` | teal shadows, warm highlights, slight contrast, lifted blacks |
+| `teal-orange` | the blockbuster look, stronger |
+| `warm` · `cool` | golden / blue cast |
+| `noir` | black and white, hard contrast |
+| `vintage` | faded, sepia, soft |
+| `bleach` | desaturated, contrasty (bleach bypass) |
+| `dream` | soft, bright, pink glow |
+| `matrix` | green tint |
+
+Keys: `preset`, `amount` (0–1 strength of the preset), `brightness`, `contrast`, `saturation` (1 = unchanged), `hue` (degrees), `sepia`, `grayscale` (0–1), `temperature` and `tint` (−1…1), `fade` (lift the blacks, 0–0.5). A scene's `grade` overrides the composition's (`"none"` switches it off).
+
+### Lens
+
+`lens` on the composition (and per scene) simulates the camera lens:
+
+```json
+"lens": { "bloom": 0.3, "leak": 0.3, "aberration": 1.5, "flare": { "x": "72%", "y": "35%", "amount": 0.8, "color": "#ffcf8a" } }
+```
+
+| Key | Effect |
+|---|---|
+| `bloom` | 0–1 — bright parts glow |
+| `leak` | 0–1 — warm light leaking in from the edges, drifting slowly |
+| `flare` | 0–1 or `{ x, y, amount, color }` — a light source with an anamorphic streak and ghosts |
+| `aberration` | px — red / blue fringes |
+
+Order of the finish: scene → lens → grade → overlay (grain, vignette, letterbox).
+
 ### Overlay
 
 `{ "grain": 0.06, "vignette": 0.5, "scanlines": 0.15, "letterbox": 0.1, "tint": "rgba(255,120,80,.08)" }` — all optional, 0–1 (letterbox = bar height as a fraction of the frame).
 
 ## Elements
+
+Media (`image`, `video`, audio) can be a URL: the Cineva server downloads it once into `dist/assets/media/remote/` and serves it with byte ranges (`/api/media?src=`), so videos seek frame by frame and exports never break on another site's CORS. Videos are drawn **frame-exact** in the export (each frame seeks the video first).
 
 | Type | Properties |
 |---|---|
@@ -144,7 +206,8 @@ The element wins over its style; `"style": ["chip", "big"]` merges several (late
 | `star` | `radius`, `points` (5), `innerRadius`, `fill`, `stroke`, `strokeWidth` |
 | `line` | `x`, `y`, `x2`, `y2`, `stroke`, `strokeWidth`, `progress` (0–1) |
 | `path` | `d` (SVG path data), `width` / `height` (fit), `fill`, `stroke`, `strokeWidth`, `progress` (0–1 draws the stroke on) |
-| `image` | `src`, `width`, `height`, `fit` (`cover`/`contain`/`fill`), `radius` |
+| `image` | `src` (URL, or a path under `dist/`: `assets/media/photo.jpg`), `width`, `height`, `fit` (`cover`/`contain`/`fill`), `radius` |
+| `video` | `src` (URL or path), `width`, `height` (default: the frame), `fit`, `radius`, `trim` (seconds into the file), `speed` (0.5 = slow motion), `loop` (repeat the file), `volume` (0 = muted, the default; > 0 mixes its sound into the export) |
 | `particles` | `mode` (`float` `snow` `sparkle` `bokeh` `stars`), `count`, `colors` or `fill`, `size` `[min, max]`, `speed`, `seed`, `blend`, `width`/`height` (region around `x`,`y`; default the frame) |
 
 **Paint** — `fill`, `color` and `stroke` take a color, a token, `{ "gradient": [...], "angle": 90 }` or `{ "radial": [...] }`; gradients are laid over the element.
