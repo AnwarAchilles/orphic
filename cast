@@ -64,6 +64,7 @@ Keeper::begin();
 /**
  * C I N E V A
  * Programmatic video framework — the casts of this runite:
+ *   php cast start                     serve + tunnel in their own windows (Specter)
  *   php cast serve                     Studio + HTTP API (+ MCP over HTTP) on http://127.0.0.1:8000
  *   php cast mcp                       MCP server over stdio (for Claude Desktop, Claude Code, ...)
  *   php cast mcp-config                print the MCP client configuration for this machine
@@ -82,11 +83,17 @@ use Cineva\Liberation;
 use Cineva\Mcp\Server as McpServer;
 use Cineva\Store;
 
-Chanter::cast('serve --host --port --public', function () {
+Chanter::cast('serve --host --port --public --url', function () {
   $host = Chanter::spell('public') ? '0.0.0.0' : (Chanter::spell('host') ?: '127.0.0.1');
   $port = (int) (Chanter::spell('port') ?: 8000);
   $url = 'http://' . ($host === '0.0.0.0' ? '127.0.0.1' : $host) . ':' . $port;
-  putenv('CINEVA_URL=' . $url);
+  // the public address (tunnel / domain) is what links handed to MCP clients should use
+  $public = Chanter::spell('url');
+  if ($public && $public !== '1') {
+    putenv('CINEVA_URL=' . rtrim($public, '/'));
+  } elseif (!getenv('CINEVA_URL')) {
+    putenv('CINEVA_URL=' . $url);
+  }
 
   // frames arrive as large uploads: lift the request limits of the built-in server
   $command = implode(' ', [
@@ -101,10 +108,13 @@ Chanter::cast('serve --host --port --public', function () {
   Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}$url");
   Whisper::echo("{{nl}} {{color-secondary}}API      {{color-end}}$url/api/status");
   Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}$url/api/mcp");
+  if (getenv('CINEVA_URL') !== $url) {
+    Whisper::echo("{{nl}} {{color-secondary}}Public   {{color-end}}" . getenv('CINEVA_URL'));
+  }
   Whisper::echo("{{nl}} {{color-secondary}}FFmpeg   {{color-end}}" . (Cineva::ffmpeg() ?: '{{color-danger}}not found — run: php cast ffmpeg --install{{color-end}}'));
   Whisper::echo("{{nl}} {{color-secondary}}Stop with [{{color-danger}}Ctrl+C{{color-secondary}}].{{color-end}}{{nl}}{{nl}}");
   passthru($command);
-}, 'Run the Studio, the HTTP API and the MCP HTTP endpoint (--port=8000 --host= --public)');
+}, 'Run the Studio, the HTTP API and the MCP HTTP endpoint (--port=8000 --host= --public --url=<public address>)');
 
 Chanter::cast('mcp', function () {
   // stdout belongs to the protocol: one JSON-RPC message per line; notes go to stderr
@@ -342,6 +352,74 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
     passthru("$cf tunnel --no-autoupdate --url " . escapeshellarg($origin));
   }
 }, 'Expose the Studio + MCP through Cloudflare Tunnel (--install --login --name= --hostname= --token= --port=8000)');
+
+/**
+ * S T A R T  —  serve + tunnel, each in its own window (Specter)
+ *   php cast start --hostname=cineva.example.com   first time: remembered (Specter soul)
+ *   php cast start                                 next times
+ *   php cast start --quick                         tunnel on a random *.trycloudflare.com address
+ *   php cast start --local                         only the server, no tunnel
+ *   php cast start --forget                        forget the remembered hostname
+ */
+Chanter::cast('start --port --name --hostname --quick --local --forget', function () {
+  if (Chanter::spell('forget')) {
+    Specter::soul('cineva-start', null);
+    Whisper::echo("{{color-success}}{{icon-success}} Forgot the remembered tunnel settings{{nl}}");
+    return;
+  }
+  $saved = (array) (Specter::soul('cineva-start') ?: []);
+  $spell = fn($key) => (($v = Chanter::spell($key)) && $v !== '1') ? $v : null;
+
+  $port = (int) ($spell('port') ?? $saved['port'] ?? 8000);
+  $hostname = $spell('hostname') ?? $saved['hostname'] ?? null;
+  $name = $spell('name') ?? $saved['name'] ?? 'cineva';
+  $mode = Chanter::spell('local') ? 'local' : (Chanter::spell('quick') ? 'quick' : ($hostname ? 'named' : 'local'));
+  if ($hostname) {
+    Specter::soul('cineva-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
+  }
+
+  // a visible window where there is a desktop; in the background otherwise (servers, containers)
+  $desktop = PHP_OS_FAMILY === 'Windows' || PHP_OS_FAMILY === 'Darwin'
+    || (getenv('DISPLAY') && trim((string) shell_exec('command -v gnome-terminal 2>/dev/null')) !== '');
+  $window = fn($title) => ['title' => $title, 'visible' => (bool) $desktop, 'exit' => false, 'blocking' => false];
+
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} START{{nl}}");
+
+  // 1. the server
+  if (@fsockopen('127.0.0.1', $port, $errno, $errstr, 1)) {
+    Whisper::echo(" {{color-secondary}}Port $port already answers — using it{{color-end}}{{nl}}");
+  } else {
+    $url = $mode === 'named' ? ' --url=https://' . $hostname : '';
+    Specter::cast("{{self}} serve --port=$port$url", $window('Cineva - Serve'));
+    $ready = false;
+    for ($i = 0; $i < 50 && !$ready; $i++) {
+      usleep(200000);
+      $ready = (bool) @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
+    }
+    if (!$ready) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} The server did not answer on port $port — check its window{{nl}}");
+      return;
+    }
+    Whisper::echo(" {{color-success}}{{icon-success}}{{color-end}} Server   http://127.0.0.1:$port{{nl}}");
+  }
+
+  // 2. the tunnel
+  if ($mode === 'named') {
+    if (!cineva_cloudflared()) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} cloudflared is missing — run: php cast tunnel --install{{nl}}");
+      return;
+    }
+    Specter::cast("{{self}} tunnel --port=$port --name=$name --hostname=$hostname", $window('Cineva - Tunnel'));
+    Whisper::echo(" {{color-success}}{{icon-success}}{{color-end}} Tunnel   https://$hostname{{nl}}");
+    Whisper::echo(" {{color-secondary}}MCP      {{color-end}}https://$hostname/api/mcp{{nl}}");
+  } elseif ($mode === 'quick') {
+    Specter::cast("{{self}} tunnel --port=$port", $window('Cineva - Tunnel'));
+    Whisper::echo(" {{color-success}}{{icon-success}}{{color-end}} Tunnel   see the *.trycloudflare.com address in its window{{nl}}");
+  } else {
+    Whisper::echo(" {{color-secondary}}No tunnel — add one with --hostname=<your domain> or --quick{{color-end}}{{nl}}");
+  }
+  Whisper::echo(" {{color-secondary}}Close the windows to stop.{{color-end}}{{nl}}");
+}, 'Start serve + tunnel in their own windows (--hostname= remembered, --quick, --local, --port=, --forget)');
 
 #sentinel-codex
 Chanter::end();

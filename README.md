@@ -152,8 +152,7 @@ Claude.ai needs a public HTTPS address. `php cast tunnel` fetches `cloudflared` 
 **Quick test** (random `https://*.trycloudflare.com` address, no account):
 
 ```bash
-php cast serve
-php cast tunnel
+php cast start --quick
 ```
 
 **Your own domain on Cloudflare** — authorize once:
@@ -162,17 +161,19 @@ php cast tunnel
 php cast tunnel --login
 ```
 
-Then, every time, in two terminals:
+Then start everything with one command — the server and the tunnel open in their own windows (Rune Specter), and the hostname is remembered:
 
 ```bash
-CINEVA_URL=https://cineva.example.com php cast serve
+php cast start --hostname=cineva.example.com
 ```
+
+Next times, just:
 
 ```bash
-php cast tunnel --name=cineva --hostname=cineva.example.com
+php cast start
 ```
 
-On Windows (cmd) set the variable first: `set CINEVA_URL=https://cineva.example.com`, then `php cast serve`.
+Close the two windows to stop. Other modes: `php cast start --quick` (random trycloudflare address), `--local` (server only), `--forget` (forget the hostname).
 
 In Claude.ai open **Settings → Connectors → Add custom connector** and enter `https://cineva.example.com/api/mcp`.
 
@@ -185,7 +186,8 @@ In Claude.ai open **Settings → Connectors → Add custom connector** and enter
 | Command | Purpose |
 |---|---|
 | `php cast` | List every command |
-| `php cast serve [--port=8000] [--public]` | Studio + HTTP API + MCP over HTTP |
+| `php cast start [--hostname=] [--quick] [--local]` | Server + tunnel in their own windows; hostname remembered |
+| `php cast serve [--port=8000] [--public] [--url=]` | Studio + HTTP API + MCP over HTTP (in this window) |
 | `php cast seed [--force]` | Copy `examples/*.json` into storage |
 | `php cast new --id=<id>` | New composition from the starter example |
 | `php cast list` | List saved compositions |
