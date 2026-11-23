@@ -48,7 +48,7 @@ class Prompts
     3. Build the composition at {$size}, 30 fps. Animate entrances with easings such as
        easeOutCubic or spring, keep text large and readable, and stay inside the frame.
     4. Save it with cineva_create_composition and share the preview URL.
-    5. Offer to render it with cineva_render_composition (mp4 by default).
+    5. Tell the user to open the link and press Render video in the Studio to export it.
     TXT;
 
     return [

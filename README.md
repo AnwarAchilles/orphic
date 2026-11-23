@@ -2,14 +2,14 @@
 
 **Programmatic Video Framework** — create videos through code.
 
-Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Cineva is also an **MCP server**, so an AI such as Claude can write and render videos for you — from your own machine, on your own domain.
+Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Cineva is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
 Built on the DEVNEET ecosystem: **Rune** (the `cast` CLI), **ExuraCSS** + **ExuraJS** (the Studio), **ExuraPHP** (the HTTP API), with native HTML, CSS and JavaScript underneath.
 
 ```text
-JSON composition ──► Studio preview ──► Render ──► FFmpeg ──► video file
-        ▲                                   ▲
-        └──────────── Claude (MCP) ─────────┘
+JSON composition ──► Studio preview ──► Render video ──► FFmpeg ──► video file
+        ▲
+        └── written by you, or by Claude (MCP)
 ```
 
 ---
@@ -39,7 +39,6 @@ JSON composition ──► Studio preview ──► Render ──► FFmpeg ─�
 | **Composer** | installing Rune | [getcomposer.org](https://getcomposer.org) |
 | **FFmpeg** | exporting video | Windows: `php cast ffmpeg --install` · macOS: `brew install ffmpeg` · Linux: `sudo apt install ffmpeg` |
 | A domain on **Cloudflare** *(optional)* | using Cineva from Claude.ai | any domain whose DNS is on Cloudflare (free plan is fine) |
-| **Node.js + Playwright** *(optional)* | rendering without opening the Studio (`php cast render`, MCP render tool) | `npm install` — uses Chrome or Edge if installed, otherwise also `npx playwright install chromium` |
 
 `cloudflared` (the tunnel) and FFmpeg on Windows are downloaded for you by **Rune Liberation** into `@liberation/`.
 
@@ -153,7 +152,7 @@ Press **Save** — it is stored as `storage/compositions/my-first-video.json`. I
 | **Record WebM** | Records the canvas in real time in the browser (no audio) | nothing |
 | **Snapshot** | The current frame as PNG | nothing |
 
-Files are saved in `storage/renders/<job>/`. From the terminal: `php cast render --id=my-first-video --format=mp4`.
+Files are saved in `storage/renders/<job>/`.
 
 ### 7. Connect an AI (MCP)
 
@@ -163,6 +162,7 @@ Files are saved in `storage/renders/<job>/`. From the terminal: `php cast render
 2. `php cast check` — must end with **Ready** and print the connector URL
 3. Claude.ai → **Settings → Connectors → Add custom connector** → paste `https://<your-hostname>/api/mcp` → **Add**
 4. In a chat, enable **Cineva** in the tools menu and ask: *"Make a 10-second video about our coffee launch with 3 scenes, then give me the preview link."*
+5. Open the link and press **Render video** to export it.
 
 The connector is private to your Claude account. You can stop Cineva any time; the connector stays registered and works again after the next `php cast start` (same hostname).
 
@@ -184,7 +184,7 @@ php cast mcp-config
 php cast check
 ```
 
-Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, Playwright, local server) and the MCP endpoint (API, `initialize`, `tools/list`, a real `tools/call`, resources, prompts), and tells you how to fix anything that fails. It checks your remembered hostname, or the local server; check any address with `--url`:
+Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, local server) and the MCP endpoint (API, `initialize`, `tools/list`, a real `tools/call`, resources, prompts), and tells you how to fix anything that fails. It checks your remembered hostname, or the local server; check any address with `--url`:
 
 ```text
  CINEVA :: CHECK https://cineva.example.com
@@ -199,7 +199,7 @@ Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, Playwright, loc
  MCP endpoint
  ✓ API          Cineva 0.1.0 · 84 ms · FFmpeg on
  ✓ initialize   protocol 2025-06-18 · cineva 0.1.0
- ✓ tools/list   9 tools — schema, list_compositions, …
+ ✓ tools/list   8 tools — schema, list_compositions, …
  ✓ tools/call   cineva_list_compositions → 3 composition(s)
  ✓ resources    4 resource(s)
  ✓ prompts      1 prompt(s)
@@ -285,9 +285,6 @@ Checks a composition file and prints every problem, or its duration and frame co
 #### `php cast seed`
 Copies `examples/*.json` into `storage/compositions/`. `--force` overwrites existing ones.
 
-#### `php cast render --id=my-video --format=mp4`
-Exports without opening the Studio: a private server + a headless browser run the same pipeline as **Render video**. Formats: `mp4`, `webm`, `mov`, `gif`, `png`. Needs Node.js and `npm install` in the Cineva folder. The browser is tried in this order: `CINEVA_CHROMIUM`, Playwright's Chromium, installed Google Chrome, installed Microsoft Edge.
-
 ### Tools
 
 #### `php cast ffmpeg`
@@ -339,7 +336,6 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | `cineva_create_composition` | Saves a composition (`overwrite: true` replaces) and returns the preview link |
 | `cineva_add_scene` | Appends or inserts a scene |
 | `cineva_delete_composition` | Deletes a composition |
-| `cineva_render_composition` | Exports to mp4 / webm / mov / gif / png (needs Playwright on the server) |
 | `cineva_list_renders` | Recent render jobs |
 
 Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard` (topic, duration, format).
@@ -369,8 +365,6 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 |---|---|---|
 | `CINEVA_URL` | set by `start` / `serve --url` | Public address used in preview links |
 | `CINEVA_FFMPEG` | auto | Path to an FFmpeg binary |
-| `CINEVA_NODE` | `node` | Path to Node.js |
-| `CINEVA_CHROMIUM` | Playwright's | Chromium for headless rendering |
 | `CINEVA_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
 | `CINEVA_MODE` | `development` | `production` hides the API trace block |
 
@@ -408,7 +402,6 @@ Run `php cast check` first — it names most problems and their fix.
 | `check` → HTTP 502 / 530 | The tunnel runs but the server does not — `php cast start` |
 | `check` → domain does not resolve | Run `php cast start` once with `--hostname` (it creates the DNS record); the domain must be on Cloudflare |
 | Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/api/mcp` |
-| `php cast render` / `cineva_render_composition` fails | Run `npm install` in the Cineva folder (on the machine that runs the server). `No browser could start` → install Chrome or Edge, or `npx playwright install chromium`. Or render from the Studio |
 | Image / font / audio missing | Put it under `public/` and use a path relative to it |
 
 ---
@@ -421,7 +414,7 @@ composition.json ─► Engine (canvas, deterministic frame N) ─► PNG frames
                               video file ◄── FFmpeg (encode + mix audio) ◄── /api/render/finish
 ```
 
-The engine draws every frame on a canvas; frame N is always the same picture, so renders are reproducible. The same pipeline runs from the Studio button, `php cast render`, and the MCP render tool.
+The engine draws every frame on a canvas; frame N is always the same picture, so renders are reproducible. Rendering always happens in the Studio: the browser draws the frames, FFmpeg on the server encodes them.
 
 ```text
 cineva/
@@ -430,7 +423,6 @@ cineva/
 │   ├── Composition.php      schema v1: normalize + validate
 │   ├── Store.php            compositions as JSON files
 │   ├── Render.php           render jobs: frames → FFmpeg (+ audio)
-│   ├── Headless.php         drives tools/render.mjs
 │   ├── Liberation.php       finds tools kept by Rune Liberation
 │   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
 ├── api/routes.php           HTTP API (ExuraPHP)
@@ -439,7 +431,6 @@ cineva/
 │   ├── index.html           Studio (ExuraCSS + ExuraJS modules)
 │   └── assets/cineva/       engine: Engine, Player, Exporter, Easing
 ├── lib/exura/               ExuraPHP (vendored)
-├── tools/render.mjs         headless renderer (Playwright)
 ├── examples/                sample compositions
 └── docs/                    composition format
 ```

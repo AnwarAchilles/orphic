@@ -4,7 +4,6 @@ namespace Cineva\Mcp;
 
 use Cineva\Cineva;
 use Cineva\Composition;
-use Cineva\Headless;
 use Cineva\Render;
 use Cineva\Store;
 
@@ -59,11 +58,6 @@ class Tools
       self::tool('cineva_delete_composition', 'Delete composition',
         'Delete a saved composition.',
         ['id' => $id], ['id'], false, true),
-      self::tool('cineva_render_composition', 'Render composition',
-        'Export a saved composition to a video file with the headless browser renderer and FFmpeg. '
-        . 'Needs Node.js + Playwright on the machine; otherwise open the returned Studio URL and press Export.',
-        ['id' => $id, 'format' => ['type' => 'string', 'enum' => Render::FORMATS, 'default' => 'mp4']],
-        ['id']),
       self::tool('cineva_list_renders', 'List renders',
         'List recent render jobs and their output files.',
         ['limit' => ['type' => 'integer', 'default' => 10]], [], true),
@@ -133,21 +127,6 @@ class Tools
         ? self::ok("Deleted \"{$args['id']}\".", ['deleted' => true])
         : self::fail("Composition \"{$args['id']}\" not found."),
 
-      'cineva_render_composition' => (function () use ($args) {
-        $id = self::need($args, 'id');
-        if (!Store::has($id)) {
-          return self::fail("Composition \"$id\" not found.");
-        }
-        $format = Render::format((string) ($args['format'] ?? 'mp4'));
-        $studio = self::studio($id);
-        $result = Headless::render($id, $format);
-        if (!$result['ok']) {
-          return self::fail("Headless render unavailable: {$result['error']}\nOpen $studio&export=$format to export it from the Studio instead.",
-            ['studio' => $studio, 'error' => $result['error']]);
-        }
-        return self::ok("Rendered \"$id\" to {$result['path']} ({$result['bytes']} bytes).", $result + ['studio' => $studio]);
-      })(),
-
       'cineva_list_renders' => (function () use ($args) {
         $jobs = Render::jobs((int) ($args['limit'] ?? 10));
         $text = $jobs
@@ -164,7 +143,8 @@ class Tools
   {
     $url = self::studio($c['id']);
     return self::ok(
-      "$verb \"{$c['id']}\" — {$c['width']}x{$c['height']} @{$c['fps']}fps, {$c['duration']}s, " . count($c['scenes']) . " scenes.\nPreview: $url",
+      "$verb \"{$c['id']}\" — {$c['width']}x{$c['height']} @{$c['fps']}fps, {$c['duration']}s, " . count($c['scenes']) . " scenes.\n"
+        . "Preview and export: $url (press Render video in the Studio for MP4, WebM, MOV, GIF or PNG frames)",
       ['id' => $c['id'], 'duration' => $c['duration'], 'frames' => Composition::frames($c), 'studio' => $url]
     );
   }

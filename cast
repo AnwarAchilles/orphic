@@ -70,7 +70,6 @@ Keeper::begin();
  *   php cast serve                     Studio + HTTP API (+ MCP over HTTP) on http://127.0.0.1:8000
  *   php cast mcp                       MCP server over stdio (for Claude Desktop, Claude Code, ...)
  *   php cast mcp-config                print the MCP client configuration for this machine
- *   php cast render --id=hello-cineva  export a composition headlessly (mp4|webm|mov|gif|png)
  *   php cast new --id=my-video         create a composition from the starter example
  *   php cast seed                      copy examples/*.json into storage/compositions
  *   php cast list                      list saved compositions
@@ -80,7 +79,6 @@ Keeper::begin();
  */
 use Cineva\Cineva;
 use Cineva\Composition;
-use Cineva\Headless;
 use Cineva\Liberation;
 use Cineva\Mcp\Server as McpServer;
 use Cineva\Store;
@@ -149,24 +147,6 @@ Chanter::cast('mcp-config', function () {
   Whisper::echo("{{nl}} {{color-secondary}}HTTP (while `php cast serve` runs){{color-end}}{{nl}}");
   echo 'claude mcp add --transport http cineva ' . Cineva::url() . '/api/mcp' . PHP_EOL;
 }, 'Print the MCP client configuration');
-
-Chanter::cast('render --id --format', function () {
-  $id = (string) Chanter::spell('id');
-  $format = (string) (Chanter::spell('format') ?: 'mp4');
-  if ($id === '' || $id === '1' || !Store::has($id)) {
-    Whisper::echo("{{color-danger}}{{icon-warning}} Unknown composition. Use --id=<id> (php cast list){{nl}}");
-    return;
-  }
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} RENDER {{color-secondary}}$id → $format{{color-end}}{{nl}}");
-  $result = Headless::render($id, $format, function ($line) {
-    Whisper::echo(" {{color-secondary}}" . $line . "{{color-end}}{{nl}}");
-  });
-  if (!$result['ok']) {
-    Whisper::echo("{{color-danger}}{{icon-warning}} " . $result['error'] . "{{nl}}");
-    return;
-  }
-  Whisper::echo("{{color-success}}{{icon-success}} " . $result['path'] . " (" . round($result['bytes'] / 1024) . " KB){{nl}}");
-}, 'Export a composition headlessly (--id= --format=mp4|webm|mov|gif|png)');
 
 Chanter::cast('new --id --title --width --height --fps', function () {
   $c = Composition::example();
@@ -489,14 +469,6 @@ function cineva_cloudflared_cert(): string
   return $home . DIRECTORY_SEPARATOR . '.cloudflared' . DIRECTORY_SEPARATOR . 'cert.pem';
 }
 
-function cineva_playwright(): bool
-{
-  $node = getenv('CINEVA_NODE') ?: 'node';
-  $probe = escapeshellarg($node) . ' -e ' . escapeshellarg("require.resolve('playwright')") . (PHP_OS_FAMILY === 'Windows' ? ' 2>NUL' : ' 2>/dev/null');
-  exec('cd ' . escapeshellarg(__DIR__) . ' && ' . $probe, $out, $code);
-  return $code === 0;
-}
-
 Chanter::cast('check --url --port', function () {
   $saved = (array) (Specter::soul('cineva-start') ?: []);
   $port = (int) ((Chanter::spell('port') && Chanter::spell('port') !== '1') ? Chanter::spell('port') : ($saved['port'] ?? 8000));
@@ -530,7 +502,6 @@ Chanter::cast('check --url --port', function () {
   if (!empty($saved['hostname'])) {
     $line(is_file(cineva_cloudflared_cert()), 'Cloudflare', is_file(cineva_cloudflared_cert()) ? 'authorized' : 'not authorized — php cast tunnel --login', true);
   }
-  $line(cineva_playwright(), 'Playwright', cineva_playwright() ? 'headless render ready' : 'optional — npm install (for php cast render and cineva_render_composition)', true);
   $local = (bool) @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
   $line($local, 'Local server', $local ? "http://127.0.0.1:$port" : "not running on port $port — php cast start", !str_starts_with($url, 'http://127.0.0.1'));
 

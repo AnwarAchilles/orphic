@@ -378,13 +378,5 @@
     if (params.get('export')) exporter.state.set('format', params.get('export'));
   }
 
-  /* Headless entrance (tools/render.mjs): CinevaStudio.render('mp4', onProgress) */
-  window.CinevaStudio = {
-    studio: Studio,
-    ready: boot(),
-    async render(format = 'mp4', onProgress = () => {}) {
-      await this.ready;
-      return Cineva.Exporter.server(Studio.engine, { format, base: Studio.base, onProgress });
-    },
-  };
+  window.CinevaStudio = { studio: Studio, ready: boot() };
 })();
