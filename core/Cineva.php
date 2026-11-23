@@ -35,6 +35,10 @@ class Cineva
     if (is_file($bin)) {
       return $bin;
     }
+    // a build kept by Rune Liberation (php cast ffmpeg --install) comes before the system PATH
+    if (!getenv('CINEVA_FFMPEG') && ($kept = Liberation::find('ffmpeg', 'ffmpeg'))) {
+      return $kept;
+    }
     $lookup = PHP_OS_FAMILY === 'Windows' ? 'where ' : 'command -v ';
     $found = trim((string) @shell_exec($lookup . escapeshellarg($bin) . ' 2>' . (PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null')));
     $found = strtok($found, "\r\n") ?: '';

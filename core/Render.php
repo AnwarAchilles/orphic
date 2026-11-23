@@ -90,7 +90,7 @@ class Render
     } else {
       $ffmpeg = Cineva::ffmpeg();
       if (!$ffmpeg) {
-        throw new \RuntimeException('FFmpeg was not found. Install it or set CINEVA_FFMPEG to its path.');
+        throw new \RuntimeException('FFmpeg was not found. Run: php cast ffmpeg --install (or set CINEVA_FFMPEG to its path).');
       }
       $output = $dir . '/' . $meta['id'] . '.' . $format;
       $c = json_decode((string) file_get_contents($dir . '/composition.json'), true);
