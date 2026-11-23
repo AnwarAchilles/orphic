@@ -37,11 +37,8 @@
       <exura-voice>
         <div class="panel-head"><span text="bold">Voice</span></div>
         <div class="export">
-          <label class="field">
-            <span class="muted">Engine</span>
-            {{{engine}}}
-          </label>
-          <div class="note small">{{{engineNote}}}</div>
+          <div class="note small">The browser's own text-to-speech speaks each scene while this tab's audio is recorded.
+            When the share dialog opens: choose <b>this tab</b> and tick <b>Share tab audio</b>.</div>
           <label class="field">
             <span class="muted">Language</span>
             {{{lang}}}
@@ -66,7 +63,10 @@
             <span class="muted">Start after <b class="value">{{delay}} s</b> in each scene</span>
             <input type="range" min="0" max="2" step="0.1" value="{{delay}}" oninput="voice.live(this)" onchange="voice.set('delay', this.value)">
           </label>
-          <button button="sm" onclick="voice.test()">Test voice</button>
+          <div class="row">
+            <button button="sm" onclick="voice.test()">Test voice</button>
+            <button button="sm" onclick="voice.release()" title="Stop sharing this tab">Stop sharing</button>
+          </div>
         </div>
       </exura-voice>
     </aside>
@@ -78,7 +78,7 @@
           <span><span text="bold">Script</span> <span class="small">{{{stats}}}</span></span>
           <div class="actions">
             <button button="sm" onclick="summary.save()" title="Save (Ctrl+S)">Save</button>
-            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Generate every scene that needs a voice">Generate missing</button>
+            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Record every scene that needs a voice">● Record missing</button>
             <button button="sm" onclick="summary.studio()">Open in Studio →</button>
           </div>
         </div>

@@ -149,24 +149,19 @@ Press **Save** — it is stored as `storage/compositions/my-first-video.json`. I
 
 Open the **Narrator** tab (top bar), or <http://127.0.0.1:8000/narrator>.
 
-1. **Choose the voice** (left):
-   - **Neural voice (Microsoft)** — natural Microsoft voices such as *Gadis* and *Ardi* (Indonesian), also Javanese, Sundanese, Malay and English. The Cineva server makes them as MP3, so it works from any browser (the server needs internet).
-   - **Browser voice (record)** — any voice of your browser (e.g. *Google Bahasa Indonesia* in Chrome). Generating records the shared audio: pick this tab and tick **Share tab audio**.
-   - Speed, pitch, volume, and how long after the scene starts the voice begins. **Test voice** plays a sample.
+1. **Choose the voice** (left): language, a voice of your browser, speed, pitch, volume, and how long after the scene starts the voice begins. **Test voice** plays a sample.
 2. **Write the script** (right) — one box per scene. The bar under each box shows whether the text fits the scene (about 2.5 words per second); it turns red when it is too long.
-3. **Generate missing** — creates the voice of every scene that needs one, saves it to `public/assets/narration/` and saves the composition. **Generate** on a card does one scene; **▶ Play** listens to it.
-4. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks the scene as *needs voice* again.
+3. **● Record** (one scene) or **● Record missing** (every scene that needs a voice): the browser's own text-to-speech speaks while this tab's audio is recorded, then the file is uploaded to `public/assets/narration/` and the composition is saved. The first time, the browser asks what to share: choose **this tab** and tick **Share tab audio**. The sharing stays on for the next recordings — **Stop sharing** ends it.
+4. **▶ Play** listens to a scene. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks the scene as *needs voice* again.
+
+Pick a voice that plays inside the tab. In Chrome the *Google* voices do (e.g. **Google Bahasa Indonesia**); voices that play through the operating system are not captured and give a silent recording — Cineva tells you when that happens.
 
 In the JSON it looks like this (the Narrator page writes it for you):
 
 ```json
-"narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "delay": 0.4 },
+"narrator": { "lang": "id-ID", "voice": "Google Bahasa Indonesia", "delay": 0.4 },
 "scenes": [{ "duration": 4, "narration": { "text": "Kopi terbaik dari dataran tinggi Gayo." }, "elements": [] }]
 ```
-
-From the terminal or from Claude, the same neural voices: `php cast narrate --id=<id>` or the MCP tool `cineva_generate_narration`.
-
-> Neural voices use the online service behind Microsoft Edge's *Read Aloud*, called by the Cineva server (`core/NeuralVoice.php`, protocol as in the edge-tts projects). It is not an official API and may change or stop working.
 
 ### 7. Export
 
@@ -320,9 +315,6 @@ The MCP server over stdio — what Claude Code / Claude Desktop launch. You do n
 #### `php cast mcp-config`
 Prints the MCP client configuration (stdio and HTTP) for this machine.
 
-#### `php cast narrate --id=my-video`
-Generates the narration voices of a composition with Microsoft neural voices (scenes that need one; `--all` for every scene) and saves them. Same as **Generate missing** on the Narrator page.
-
 #### `php cast lint`
 Syntax check of every PHP and JS file of the project (`php -l`, `node --check` when Node.js is installed). Handy after editing the code.
 
@@ -348,7 +340,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 | Element | `text`, `rect`, `circle`, `line`, `image` — with `x`, `y` (px or `"50%"`), `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, … |
 | Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — easings incl. `spring`, `easeOutBack`, `easeOutBounce` |
 | Audio | `{ "src", "start", "volume", "fadeIn", "fadeOut", "trim" }` — mixed by FFmpeg on export |
-| Narration | scene `"narration": "text"` or `{ text, engine, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — written and generated on the **Narrator** page |
+| Narration | scene `"narration": "text"` or `{ text, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — written and recorded on the **Narrator** page |
 
 Full reference: **[docs/COMPOSITION.md](docs/COMPOSITION.md)**. Examples: [`examples/`](examples).
 
@@ -367,7 +359,6 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | `cineva_create_composition` | Saves a composition (`overwrite: true` replaces) and returns the preview link |
 | `cineva_add_scene` | Appends or inserts a scene |
 | `cineva_delete_composition` | Deletes a composition |
-| `cineva_generate_narration` | Makes the narration voices with Microsoft neural voices |
 | `cineva_list_renders` | Recent render jobs |
 
 Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard` (topic, duration, format).
@@ -385,9 +376,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | GET | `/api/compositions` | List compositions |
 | GET · POST · DELETE | `/api/composition?id=` | Read · save · delete |
 | POST | `/api/validate` | Validate a composition |
-| POST | `/api/narration` | Save a voice file recorded in the browser |
-| POST | `/api/narration/generate` | Make the neural voices of a saved composition (`id`, `only`, `all`) |
-| POST | `/api/narration/preview` | Hear a neural voice (answers `audio/mpeg`) |
+| POST | `/api/narration` | Save a voice file recorded on the Narrator page |
 | POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
 | GET | `/api/render/job?job=` · `/api/render/file?job=` · `/api/renders` | Job status · output file · history |
 | POST | `/api/mcp` | MCP (JSON-RPC 2.0) |
@@ -438,11 +427,9 @@ Run `php cast check` first — it names most problems and their fix.
 | `check` → HTTP 502 / 530 | The tunnel runs but the server does not — `php cast start` |
 | `check` → domain does not resolve | Run `php cast start` once with `--hostname` (it creates the DNS record); the domain must be on Cloudflare |
 | Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/api/mcp` |
-| Narrator: *voice service refused the connection (HTTP 403)* | Check the computer clock (Cineva corrects small differences once); if it persists the service changed — use **Browser voice** meanwhile |
-| Narrator: *Cannot reach the voice service* | The server needs internet; with an SSL error set `curl.cainfo` / `openssl.cafile` in `php.ini` |
-| Narrator (Browser voice): *recording is silent* | The voice plays outside the shared tab (system voices). Use **Neural voice** in Edge, or a Google voice in Chrome with **Share tab audio** |
-| Narrator (Browser voice): *No audio was shared* | Tick **Share tab audio** in the share dialog |
-| No voices in the list (Browser voice) | Install the language in your OS (Windows: Settings → Time & language → Speech) |
+| Narrator: *recording is silent* | That voice plays through the operating system, outside the tab. Choose a voice that plays in the tab (Chrome: *Google Bahasa Indonesia*) and share this tab with **Share tab audio** |
+| Narrator: *No audio was shared* | Tick **Share tab audio** in the share dialog |
+| No voices in the Narrator list | Install the language in your OS (Windows: Settings → Time & language → Speech) |
 | Image / font / audio missing | Put it under `public/` and use a path relative to it |
 
 ---
@@ -465,7 +452,6 @@ cineva/
 │   ├── Store.php            compositions as JSON files
 │   ├── Render.php           render jobs: frames → FFmpeg (+ audio)
 │   ├── Narration.php        narration voice files (generate, save)
-│   ├── NeuralVoice.php      Microsoft neural text-to-speech client
 │   ├── Liberation.php       finds tools kept by Rune Liberation
 │   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
 ├── api/routes.php           HTTP API (ExuraPHP)

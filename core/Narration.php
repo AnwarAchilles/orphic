@@ -16,47 +16,6 @@ class Narration
     return Cineva::path('public/assets/narration');
   }
 
-  /**
-   * Generate the neural voices (engine "edge") of a composition on the server.
-   * $only: scene indexes; $all: also scenes whose voice is up to date. Returns [composition, generated].
-   */
-  public static function generate(array $composition, ?array $only = null, bool $all = false, ?callable $progress = null): array
-  {
-    $c = Composition::normalize($composition);
-    $done = [];
-    foreach ($c['scenes'] as $i => &$scene) {
-      $n = $scene['narration'] ?? null;
-      if (!$n || trim($n['text']) === '' || ($only !== null && !in_array($i, $only, true))) {
-        continue;
-      }
-      $v = Composition::voiceOf($n, $c['narrator']);
-      if ($v['engine'] !== 'edge') {
-        continue; // browser voices are recorded in the Studio
-      }
-      $hash = Composition::narrationHash($v);
-      if (!$all && $only === null && !empty($n['src']) && ($n['hash'] ?? '') === $hash) {
-        continue;
-      }
-      if ($progress) {
-        $progress($scene['id'], count($done));
-      }
-      $saved = self::synthesize($c['id'], $scene['id'], $v);
-      $scene['narration'] = array_merge($n, ['src' => $saved['src'], 'hash' => $hash, 'length' => $saved['length'], 'lead' => 0]);
-      $done[] = ['scene' => $scene['id'], 'index' => $i] + $saved;
-    }
-    unset($scene);
-    return [$c, $done];
-  }
-
-  /** One scene: Microsoft neural voice → MP3 in public/assets/narration/. */
-  public static function synthesize(string $composition, string $scene, array $v): array
-  {
-    $voice = NeuralVoice::voiceFor($v['voice'], $v['lang']);
-    $mp3 = NeuralVoice::synthesize($v['text'], $voice, (float) $v['rate'], (float) $v['pitch']);
-    $saved = self::save($composition, $scene, Composition::narrationHash($v), 'data:audio/mpeg;base64,' . base64_encode($mp3));
-    return $saved + ['length' => NeuralVoice::duration($mp3), 'voice' => $voice];
-  }
-
   /** Save one recorded narration. Returns its src (relative to public/). */
   public static function save(string $composition, string $scene, string $hash, string $audio): array
   {

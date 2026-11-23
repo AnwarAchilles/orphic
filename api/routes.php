@@ -10,7 +10,6 @@ use Cineva\Cineva;
 use Cineva\Composition;
 use Cineva\Mcp\Server;
 use Cineva\Narration;
-use Cineva\NeuralVoice;
 use Cineva\Render;
 use Cineva\Store;
 
@@ -98,31 +97,6 @@ Exura::module('DELETE', 'api/composition', function () {
 /*
  * N A R R A T I O N  —  voice-over recorded in the browser
  */
-// neural voices on the server: generate the voices of a saved composition (all scenes that need one, or `only`)
-Exura::module('POST', 'api/narration/generate', function () {
-  $c = Store::get((string) Exura::method('id', ''));
-  if (!$c) {
-    Exura::return(['error' => ['message' => 'Composition not found — save it first']], 404);
-  }
-  $only = Exura::method('only', null);
-  [$c, $done] = Narration::generate($c, is_array($only) ? array_map('intval', $only) : null, (bool) Exura::method('all', false));
-  [$c, $errors] = Store::save($c);
-  if ($errors) {
-    Exura::return(['error' => ['message' => 'Invalid composition', 'errors' => $errors]], 422);
-  }
-  return ['data' => ['generated' => $done, 'composition' => $c, 'warnings' => Composition::warnings($c)]];
-});
-
-// hear a neural voice without saving anything: answers audio/mpeg
-Exura::module('POST', 'api/narration/preview', function () {
-  $v = Composition::voiceOf((array) Exura::method(), Composition::NARRATOR);
-  $mp3 = NeuralVoice::synthesize($v['text'], NeuralVoice::voiceFor($v['voice'], $v['lang']), $v['rate'], $v['pitch']);
-  header('Content-Type: audio/mpeg');
-  header('Content-Length: ' . strlen($mp3));
-  echo $mp3;
-  exit;
-});
-
 Exura::module('POST', 'api/narration', function () {
   Exura::configure(['mode' => 'production']); // do not echo the audio back in the trace
   return ['data' => Narration::save(

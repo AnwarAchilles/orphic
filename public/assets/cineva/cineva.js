@@ -163,22 +163,8 @@
 
   /* ─────────────────────────── N A R R A T O R ─────────────────────────── */
 
-  /**
-   * Narrator defaults (mirror Composition::NARRATOR). Engines, both in the browser:
-   *   edge     Microsoft neural voices, synthesized by the Cineva server → an MP3 file (any browser)
-   *   browser  speechSynthesis, recorded from the shared tab / system audio (any browser)
-   */
-  const NARRATOR = { engine: 'edge', lang: 'id-ID', voice: '', rate: 1, pitch: 1, volume: 1, delay: 0.3 };
-
-  /** Microsoft neural voices per language (edge engine); the first one is the default. */
-  const EDGE_VOICES = {
-    'id-ID': ['id-ID-GadisNeural', 'id-ID-ArdiNeural'],
-    'jv-ID': ['jv-ID-SitiNeural', 'jv-ID-DimasNeural'],
-    'su-ID': ['su-ID-TutiNeural', 'su-ID-JajangNeural'],
-    'ms-MY': ['ms-MY-YasminNeural', 'ms-MY-OsmanNeural'],
-    'en-US': ['en-US-AriaNeural', 'en-US-GuyNeural', 'en-US-JennyNeural', 'en-US-EmmaMultilingualNeural', 'en-US-AndrewMultilingualNeural'],
-    'en-GB': ['en-GB-SoniaNeural', 'en-GB-RyanNeural'],
-  };
+  /** Narrator defaults (mirror Composition::NARRATOR): the browser text-to-speech, Indonesian. */
+  const NARRATOR = { lang: 'id-ID', voice: '', rate: 1, pitch: 1, volume: 1, delay: 0.3 };
 
   /** The settings a narration is spoken with: its own, else the composition narrator's. */
   function voiceOf(n, narrator = NARRATOR) {
@@ -194,12 +180,12 @@
 
   /** Same recipe as Composition::narrationHash(): sha256 of text|voice|lang|rate|pitch, 16 hex. */
   async function narrationHash(v) {
-    const data = new TextEncoder().encode([v.engine, v.text, v.voice, v.lang, num4(v.rate), num4(v.pitch)].join('|'));
+    const data = new TextEncoder().encode([v.text, v.voice, v.lang, num4(v.rate), num4(v.pitch)].join('|'));
     const digest = await crypto.subtle.digest('SHA-256', data);
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
   }
 
-  /** Generated narrations as audio tracks (mirror Composition::narrationTracks). */
+  /** Recorded narrations as audio tracks (mirror Composition::narrationTracks). */
   function narrationTracks(c) {
     const tracks = [];
     let at = 0;
@@ -215,67 +201,48 @@
     return tracks;
   }
 
+  /**
+   * Narrator — Record: the browser's native text-to-speech speaks, the shared tab audio
+   * is recorded with MediaRecorder, and the file is uploaded to the Cineva API.
+   */
   const Narrator = {
-    /** Voices of this browser (they load asynchronously). */
+    stream: null,
+
+    /** Voices of this browser (they load asynchronously; wait once). */
     voices() {
       if (!global.speechSynthesis) return Promise.resolve([]);
       const list = speechSynthesis.getVoices();
       if (list.length) return Promise.resolve(list);
-      // voices load asynchronously; wait once, then trust what the browser has
       this.loading = this.loading || new Promise((done) => {
-        const timer = setTimeout(() => done(speechSynthesis.getVoices()), 1500);
-        speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(timer); done(speechSynthesis.getVoices()); }, { once: true });
+        const timer = setTimeout(done, 1500);
+        speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(timer); done(); }, { once: true });
       });
       return this.loading.then(() => speechSynthesis.getVoices());
     },
 
-    /** The voice for settings: name match within the language, else any voice of the language, else the default. */
+    /** The voice for settings: a name match within the language, else the first voice of the language. */
     pick(voices, v) {
       const lang = (v.lang || '').toLowerCase();
       const base = lang.split('-')[0];
       const name = (v.voice || '').toLowerCase();
-      const inLang = voices.filter((x) => x.lang.toLowerCase().replace('_', '-').startsWith(base));
+      const same = (x) => x.lang.toLowerCase().replace('_', '-');
+      const inLang = voices.filter((x) => same(x).startsWith(base));
       return (name && (inLang.find((x) => x.name.toLowerCase().includes(name)) || voices.find((x) => x.name.toLowerCase().includes(name))))
-        || inLang.find((x) => x.lang.toLowerCase().replace('_', '-') === lang) || inLang[0] || null;
+        || inLang.find((x) => same(x) === lang) || inLang[0] || null;
     },
 
-    /** The neural voice name for the edge engine (mirror of NeuralVoice::voiceFor). */
-    edgeVoice(v) {
-      if (/Neural$/.test(v.voice)) return v.voice;
-      const list = EDGE_VOICES[v.lang] || EDGE_VOICES['id-ID'];
-      return (v.voice && list.find((x) => x.toLowerCase().includes(v.voice.toLowerCase()))) || list[0];
-    },
-
-    /** Hear a neural voice without saving: the server answers an MP3. */
-    async preview(v, base = '') {
-      const res = await fetch(`${base}api/narration/preview`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(v),
-      });
-      const type = res.headers.get('Content-Type') || '';
-      if (!res.ok || !type.startsWith('audio/')) {
-        const json = await res.json().catch(() => ({}));
-        throw new Error((json.error && json.error.message) || `Voice preview failed (HTTP ${res.status})`);
-      }
-      return res.blob();
-    },
-
-    /** Speak settings; resolves when the voice ends. Edge engine: the matching Online (Natural) voice of the browser. */
+    /** Speak settings with the native text-to-speech; resolves when the voice ends. */
     async speak(v) {
-      if (v.engine === 'edge') {
-        const name = this.edgeVoice(v).replace(/^[a-z]{2}-[A-Z]{2}-/, '').replace(/(Multilingual)?Neural$/, '');
-        v = { ...v, voice: name };
-      }
       if (!global.speechSynthesis) throw new Error('This browser has no text-to-speech');
       const voice = this.pick(await this.voices(), v);
+      speechSynthesis.cancel();
       return new Promise((done, fail) => {
         const u = new SpeechSynthesisUtterance(v.text);
         if (voice) u.voice = voice;
         u.lang = voice ? voice.lang : v.lang;
         u.rate = v.rate;
         u.pitch = v.pitch;
-        u.volume = 1; // level is applied when mixing
+        u.volume = 1; // the level is applied when mixing
         u.onend = () => done(voice);
         u.onerror = (e) => (e.error === 'interrupted' || e.error === 'canceled' ? done(voice) : fail(new Error(`Speech failed: ${e.error}`)));
         speechSynthesis.speak(u);
@@ -283,6 +250,58 @@
     },
 
     stop() { if (global.speechSynthesis) speechSynthesis.cancel(); },
+
+    /** Ask once to share this tab with its audio; the stream is kept for the next recordings. */
+    async share() {
+      if (this.stream && this.stream.getAudioTracks().some((t) => t.readyState === 'live')) return this.stream;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('This browser cannot record its audio — use Chrome or Edge');
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true, // required by browsers; only the audio is used
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+        preferCurrentTab: true,
+        selfBrowserSurface: 'include',
+        systemAudio: 'include',
+      });
+      if (!stream.getAudioTracks().length) {
+        stream.getTracks().forEach((t) => t.stop());
+        throw new Error('No audio was shared — choose this tab and tick "Share tab audio".');
+      }
+      stream.getVideoTracks().forEach((t) => { t.enabled = false; });
+      stream.getAudioTracks()[0].addEventListener('ended', () => { this.stream = null; });
+      this.stream = stream;
+      return stream;
+    },
+
+    /** Stop sharing. */
+    release() {
+      if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+    },
+
+    /** Record one narration: speak while recording the shared audio. Returns { blob, length, lead }. */
+    async record(v) {
+      const stream = await this.share();
+      const LEAD = 0.2;
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+      const recorder = new MediaRecorder(new MediaStream(stream.getAudioTracks()), mime ? { mimeType: mime } : undefined);
+      const chunks = [];
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const stopped = new Promise((done) => { recorder.onstop = done; });
+      recorder.start();
+      await sleep(LEAD * 1000);
+      const t0 = performance.now();
+      await this.speak(v);
+      const length = (performance.now() - t0) / 1000;
+      await sleep(300);
+      recorder.stop();
+      await stopped;
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      if ((await peakOf(blob)) < 0.01) {
+        throw new Error('The recording is silent: this voice does not play inside the tab. '
+          + 'Pick a voice that does (in Chrome: "Google Bahasa Indonesia"), and share this tab with "Share tab audio".');
+      }
+      return { blob, length, lead: LEAD };
+    },
 
     /** Scenes whose voice file is missing or out of date. */
     async pending(c) {
@@ -297,115 +316,43 @@
     },
 
     /**
-     * Generate the voice files in the browser: the narration is spoken by the browser
-     * text-to-speech while the shared tab / system audio is recorded, then uploaded.
-     * Chrome (Google voices): share this tab with "Share tab audio".
-     * Edge "Online (Natural)" voices play through the system: share the Entire screen with "Share system audio".
+     * Record and upload scenes: `only` = scene indexes, else every scene that needs a voice.
+     * Each file is saved by POST /api/narration and written into the scene (src, hash, length, lead).
      */
-    async generate(c, { base = '', all = false, only = null, onProgress = () => {}, signal } = {}) {
-      let todo = [];
+    async generate(c, { base = '', only = null, onProgress = () => {}, signal } = {}) {
+      const todo = [];
       for (const [index, scene] of c.scenes.entries()) {
         if (!scene.narration || !String(scene.narration.text || '').trim()) continue;
         if (only && !only.includes(index)) continue;
         const v = voiceOf(scene.narration, c.narrator);
         const hash = await narrationHash(v);
-        if (all || only || !scene.narration.src || scene.narration.hash !== hash) todo.push({ index, scene, v, hash });
+        if (only || !scene.narration.src || scene.narration.hash !== hash) todo.push({ index, scene, v, hash });
       }
       if (!todo.length) return { generated: 0, results: [] };
 
-      // the browser engine records the shared audio: ask once for all its scenes
-      let stream = null;
-      let recordStream = null;
-      const needsCapture = todo.some((t) => t.v.engine === 'browser');
-      if (needsCapture) {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('This browser cannot record its audio (use Chrome or Edge)');
-        stream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
-          preferCurrentTab: true,
-          selfBrowserSurface: 'include',
-          systemAudio: 'include',
-        });
-        if (!stream.getAudioTracks().length) {
-          stream.getTracks().forEach((t) => t.stop());
-          throw new Error('No audio was shared. Chrome: tick "Share tab audio". Edge: share the Entire screen and tick "Share system audio".');
-        }
-        recordStream = new MediaStream(stream.getAudioTracks());
-      }
-
+      await this.share();
       const results = [];
       try {
-        // neural voices: the server makes them (the composition must be saved first)
-        const neural = todo.filter((t) => t.v.engine === 'edge');
-        if (neural.length) {
-          onProgress({ phase: 'voice', done: 0, total: todo.length, scene: neural.map((t) => t.scene.id).join(', '), index: neural[0].index });
-          const out = await api(base, 'narration/generate', { id: c.id, only: neural.map((t) => t.index), all: true });
-          for (const g of out.generated) {
-            const fresh = out.composition.scenes[g.index].narration;
-            Object.assign(c.scenes[g.index].narration, { src: fresh.src, hash: fresh.hash, length: fresh.length, lead: fresh.lead });
-            results.push({ scene: g.scene, index: g.index, length: g.length, src: g.src });
-          }
-          this.warnings = out.warnings || [];
-          onProgress({ phase: 'saved', done: neural.length, total: todo.length });
-        }
-
-        for (const [i, item] of todo.filter((t) => t.v.engine !== 'edge').entries()) {
+        for (const [i, item] of todo.entries()) {
           if (signal && signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-          onProgress({ phase: 'voice', done: neural.length + i, total: todo.length, scene: item.scene.id, index: item.index });
-          const out = await this.record(item.v, recordStream);
-          const length = out.length ?? (await durationOf(out.blob));
+          onProgress({ phase: 'voice', done: i, total: todo.length, scene: item.scene.id, index: item.index });
+          const out = await this.record(item.v);
           const saved = await api(base, 'narration', {
             composition: c.id, scene: item.scene.id, hash: item.hash, audio: await blobToDataURL(out.blob),
           });
-          Object.assign(item.scene.narration, { src: saved.src, hash: item.hash, length: +length.toFixed(2), lead: out.lead });
-          results.push({ scene: item.scene.id, index: item.index, length, src: saved.src });
-          onProgress({ phase: 'saved', done: neural.length + i + 1, total: todo.length, scene: item.scene.id, index: item.index });
+          Object.assign(item.scene.narration, { src: saved.src, hash: item.hash, length: +out.length.toFixed(2), lead: out.lead });
+          results.push({ scene: item.scene.id, index: item.index, length: out.length, src: saved.src });
+          onProgress({ phase: 'saved', done: i + 1, total: todo.length, scene: item.scene.id, index: item.index });
         }
       } finally {
-        if (stream) stream.getTracks().forEach((t) => t.stop());
         this.stop();
       }
       onProgress({ phase: 'done', done: todo.length, total: todo.length });
       return { generated: results.length, results };
     },
-
-    /** Browser engine: speak while recording the shared audio. */
-    async record(v, recordStream) {
-      const LEAD = 0.2;
-      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
-      const recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
-      const chunks = [];
-      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      const stopped = new Promise((done) => { recorder.onstop = done; });
-      recorder.start();
-      await sleep(LEAD * 1000);
-      const t0 = performance.now();
-      await this.speak(v);
-      const length = (performance.now() - t0) / 1000;
-      await sleep(300);
-      recorder.stop();
-      await stopped;
-      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-      if ((await peakOf(blob)) < 0.01) {
-        throw new Error('The recording is silent: this voice is not reaching the shared audio. '
-          + 'Use the engine "Neural voice" instead — it needs no sharing.');
-      }
-      return { blob, length, lead: LEAD };
-    },
   };
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  async function durationOf(blob) {
-    try {
-      const ctx = new (global.AudioContext || global.webkitAudioContext)();
-      const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
-      ctx.close();
-      return buffer.duration;
-    } catch {
-      return 0;
-    }
-  }
 
   async function peakOf(blob) {
     try {
@@ -1000,7 +947,6 @@
     Exporter,
     Narrator,
     NARRATOR,
-    EDGE_VOICES,
     voiceOf,
     narrationHash,
     narrationTracks,
