@@ -10,3 +10,7 @@ storage/compositions/*
 storage/renders/*
 !storage/renders/.gitkeep
 .DS_Store
+
+# rune liberation: runtimes are fetched per machine (php cast tunnel --install)
+@liberation/*
+!@liberation/README.md

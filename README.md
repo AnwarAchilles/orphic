@@ -291,6 +291,7 @@ The runite `cast` (shaped with [Rune](https://github.com/devneet-id/rune)) holds
 | `php cast seed [--force]` | Copy `examples/*.json` into storage |
 | `php cast list` | List saved compositions |
 | `php cast validate --file=<path>` | Validate a composition file |
+| `php cast tunnel` | Expose Studio + MCP through Cloudflare Tunnel |
 
 ---
 
@@ -357,6 +358,34 @@ Claude Desktop (`claude_desktop_config.json`): run `php cast mcp-config` to prin
 | `cineva_delete_composition` | Delete |
 | `cineva_render_composition` | Export to mp4 / webm / mov / gif / png |
 | `cineva_list_renders` | Recent render jobs |
+
+### Connect from Claude.ai (Cloudflare Tunnel)
+
+Claude.ai custom connectors need a public HTTPS URL. `php cast tunnel` fetches `cloudflared` for your OS through **Rune Liberation** (kept in `@liberation/cloudflared@latest/`, git-ignored) and exposes the local server — no port forwarding needed.
+
+```bash
+php cast serve --port=8000
+```
+
+Quick test (random `https://*.trycloudflare.com`, no account):
+
+```bash
+php cast tunnel
+```
+
+Your own domain (authorize once, then run):
+
+```bash
+php cast tunnel --login
+```
+
+```bash
+php cast tunnel --name=cineva --hostname=cineva.example.com
+```
+
+Then add `https://cineva.example.com/api/mcp` in Claude.ai → Settings → Connectors. Start `serve` with `CINEVA_URL=https://cineva.example.com` so preview links point to the public address. A tunnel made in the Cloudflare dashboard works too: `php cast tunnel --token=<token>`.
+
+> The API has no authentication yet — anyone with the URL can create, delete and render compositions. Keep the tunnel up only while you use it.
 
 Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard`.
 

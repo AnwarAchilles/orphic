@@ -13,6 +13,8 @@
  */
 require_once __DIR__ . '/vendor/autoload.php';
 
+Rune\Ethereal::liberation();
+
 
 
 /**
@@ -70,6 +72,7 @@ Keeper::begin();
  *   php cast seed                      copy examples/*.json into storage/compositions
  *   php cast list                      list saved compositions
  *   php cast validate --file=x.json    check a composition file
+ *   php cast tunnel                    expose Studio + MCP through Cloudflare Tunnel (cloudflared via Rune Liberation)
  */
 use Cineva\Cineva;
 use Cineva\Composition;
@@ -216,6 +219,88 @@ Chanter::cast('validate --file', function () {
   }
   Whisper::echo("{{color-success}}{{icon-success}} Valid — {$c['duration']}s, " . Composition::frames($c) . " frames{{nl}}");
 }, 'Validate a composition file (--file=)');
+
+/**
+ * T U N N E L  —  Cloudflare Tunnel, kept by Rune Liberation in @liberation/cloudflared@<version>/
+ *   php cast tunnel --install                                   fetch cloudflared for this OS
+ *   php cast tunnel                                             quick tunnel (random *.trycloudflare.com, no account)
+ *   php cast tunnel --login                                     authorize your Cloudflare account (once)
+ *   php cast tunnel --name=cineva --hostname=cineva.example.com named tunnel on your own domain
+ *   php cast tunnel --token=<token>                             tunnel created in the Cloudflare dashboard
+ */
+function cineva_cloudflared(): ?string
+{
+  foreach (glob(__DIR__ . '/@liberation/cloudflared@*/cloudflared*') ?: [] as $file) {
+    if (is_file($file) && !str_ends_with($file, '.tgz')) {
+      if (PHP_OS_FAMILY !== 'Windows') {
+        @chmod($file, 0755);
+      }
+      return $file;
+    }
+  }
+  return null;
+}
+
+function cineva_cloudflared_url(): string
+{
+  $arch = in_array(strtolower(php_uname('m')), ['aarch64', 'arm64'], true) ? 'arm64' : 'amd64';
+  $base = 'https://github.com/cloudflare/cloudflared/releases/latest/download/';
+  return $base . match (PHP_OS_FAMILY) {
+    'Windows' => "cloudflared-windows-$arch.exe",
+    'Darwin'  => "cloudflared-darwin-$arch.tgz",
+    default   => "cloudflared-linux-$arch",
+  };
+}
+
+Chanter::cast('tunnel --install --login --name --hostname --token --port', function () {
+  $port = (int) (Chanter::spell('port') ?: 8000);
+  $origin = "http://127.0.0.1:$port";
+
+  if (Chanter::spell('install') || !cineva_cloudflared()) {
+    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}fetching cloudflared through Rune Liberation{{color-end}}{{nl}}");
+    passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' sentinel --runtime-url=' . escapeshellarg(cineva_cloudflared_url()) . ' --name=cloudflared@latest');
+    if (Chanter::spell('install')) {
+      return;
+    }
+  }
+  $bin = cineva_cloudflared();
+  if (!$bin) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} cloudflared is not available. Try: php cast tunnel --install{{nl}}");
+    return;
+  }
+  $cf = escapeshellarg($bin);
+
+  if (Chanter::spell('login')) {
+    passthru("$cf tunnel login");
+    return;
+  }
+
+  if (!@fsockopen('127.0.0.1', $port, $errno, $errstr, 1)) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} Nothing answers on $origin — start it first: php cast serve --port=$port{{nl}}");
+    return;
+  }
+
+  $token = Chanter::spell('token');
+  $name = Chanter::spell('name');
+  $hostname = Chanter::spell('hostname');
+
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}$origin{{color-end}}");
+  if ($token && $token !== '1') {
+    Whisper::echo("{{nl}} {{color-secondary}}dashboard tunnel — set its public hostname to $origin{{color-end}}{{nl}}{{nl}}");
+    passthru("$cf tunnel --no-autoupdate run --token " . escapeshellarg($token));
+  } elseif ($name && $hostname && $name !== '1' && $hostname !== '1') {
+    $n = escapeshellarg($name);
+    exec("$cf tunnel create $n 2>&1", $out); // already existing is fine
+    exec("$cf tunnel route dns --overwrite-dns $n " . escapeshellarg($hostname) . ' 2>&1', $out);
+    Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}https://$hostname/api/mcp");
+    Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}https://$hostname");
+    Whisper::echo("{{nl}} {{color-secondary}}Tip: run serve with CINEVA_URL=https://$hostname so links point here.{{color-end}}{{nl}}{{nl}}");
+    passthru("$cf tunnel --no-autoupdate run --url " . escapeshellarg($origin) . " $n");
+  } else {
+    Whisper::echo("{{nl}} {{color-secondary}}quick tunnel — look for the https://*.trycloudflare.com address below; MCP lives at <address>/api/mcp{{color-end}}{{nl}}{{nl}}");
+    passthru("$cf tunnel --no-autoupdate --url " . escapeshellarg($origin));
+  }
+}, 'Expose the Studio + MCP through Cloudflare Tunnel (--install --login --name= --hostname= --token= --port=8000)');
 
 #sentinel-codex
 Chanter::end();
