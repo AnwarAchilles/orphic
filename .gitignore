@@ -17,3 +17,4 @@ storage/renders/*
 
 # narration voice files generated in the Studio
 public/assets/narration/
+storage/voice-test.mp3

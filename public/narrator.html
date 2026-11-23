@@ -37,8 +37,11 @@
       <exura-voice>
         <div class="panel-head"><span text="bold">Voice</span></div>
         <div class="export">
-          <div class="note small">The browser's own text-to-speech speaks each scene while this tab's audio is recorded.
-            When the share dialog opens: choose <b>this tab</b> and tick <b>Share tab audio</b>.</div>
+          <label class="field">
+            <span class="muted">Engine</span>
+            {{{engine}}}
+          </label>
+          <div class="note small">{{{engineNote}}}</div>
           <label class="field">
             <span class="muted">Language</span>
             {{{lang}}}
@@ -78,7 +81,7 @@
           <span><span text="bold">Script</span> <span class="small">{{{stats}}}</span></span>
           <div class="actions">
             <button button="sm" onclick="summary.save()" title="Save (Ctrl+S)">Save</button>
-            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Record every scene that needs a voice">● Record missing</button>
+            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Make the voice of every scene that needs one">{{action}} missing</button>
             <button button="sm" onclick="summary.studio()">Open in Studio →</button>
           </div>
         </div>

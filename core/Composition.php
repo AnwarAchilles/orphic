@@ -36,8 +36,14 @@ class Composition
     'x2', 'y2', 'progress', 'letterSpacing',
   ];
 
-  /** Narrator defaults: the browser text-to-speech, recorded in the browser (Narrator page). */
-  public const NARRATOR = ['lang' => 'id-ID', 'voice' => '', 'rate' => 1.0, 'pitch' => 1.0, 'volume' => 1.0, 'delay' => 0.3];
+  /**
+   * Narrator defaults. Engines:
+   *   edge     Microsoft neural voices made by the server with edge-tts (portable Python, Rune Liberation)
+   *   browser  the browser text-to-speech, recorded from the shared tab on the Narrator page
+   */
+  public const NARRATOR = ['engine' => 'edge', 'lang' => 'id-ID', 'voice' => '', 'rate' => 1.0, 'pitch' => 1.0, 'volume' => 1.0, 'delay' => 0.3];
+
+  public const NARRATOR_ENGINES = ['edge', 'browser'];
 
   public const LIMITS = [
     'width'    => [16, 7680],
@@ -199,6 +205,9 @@ class Composition
         continue;
       }
       $n = self::voiceOf($scene['narration'], $c['narrator'] ?? self::NARRATOR) + $scene['narration'];
+      if (!in_array($n['engine'], self::NARRATOR_ENGINES, true)) {
+        $errors[] = "scenes[$i].narration.engine must be one of: " . implode(', ', self::NARRATOR_ENGINES);
+      }
       if (trim($n['text']) === '') {
         $errors[] = "scenes[$i].narration.text is required";
       }
@@ -252,11 +261,11 @@ class Composition
     return $v;
   }
 
-  /** Same recipe as Cineva.narrationHash() in the browser: sha256 of text|voice|lang|rate|pitch, 16 hex. */
+  /** Same recipe as Cineva.narrationHash() in the browser: sha256 of engine|text|voice|lang|rate|pitch, 16 hex. */
   public static function narrationHash(array $n): string
   {
     $num = fn($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
-    return substr(hash('sha256', implode('|', [$n['text'] ?? '', $n['voice'] ?? '', $n['lang'] ?? '',
+    return substr(hash('sha256', implode('|', [$n['engine'] ?? 'edge', $n['text'] ?? '', $n['voice'] ?? '', $n['lang'] ?? '',
       $num($n['rate'] ?? 1), $num($n['pitch'] ?? 1)])), 0, 16);
   }
 
@@ -340,7 +349,8 @@ class Composition
         'fonts' => 'list of {family, src} web fonts (src relative to public/ or URL), optional',
         'scenes' => 'list of scenes (required)',
         'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim}, optional; src relative to public/',
-        'narrator' => 'defaults for every scene narration: {lang: "id-ID", voice: "" (browser voice name or part of it), rate: 1, pitch: 1, volume: 1, delay: 0.3}',
+        'narrator' => 'defaults for every scene narration: {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
+          . 'or "browser" (a browser voice, recorded by the user), lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3}',
       ],
       'scene' => [
         'id' => 'string',
@@ -348,8 +358,8 @@ class Composition
         'background' => 'CSS color or {"gradient": ["#111", "#333"], "angle": 135}',
         'transition' => '{type: ' . implode('|', self::TRANSITIONS) . ', duration: seconds} — how this scene enters',
         'elements' => 'list of elements, drawn in order (later = on top)',
-        'narration' => 'voice-over text: "text" or {text, voice, lang, rate, pitch, volume, delay}. '
-          . 'Keep it short enough for the scene (about 2.5 words per second); the user records the voice on the Narrator page before rendering',
+        'narration' => 'voice-over text: "text" or {text, engine, voice, lang, rate, pitch, volume, delay}. Keep it short enough for the scene '
+          . '(about 2.5 words per second). Engine "edge" voices are made with cineva_generate_narration; "browser" voices are recorded on the Narrator page',
       ],
       'element' => [
         'type' => implode('|', self::ELEMENT_TYPES),

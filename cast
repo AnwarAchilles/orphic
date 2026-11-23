@@ -75,11 +75,16 @@ Keeper::begin();
  *   php cast list                      list saved compositions
  *   php cast validate --file=x.json    check a composition file
  *   php cast ffmpeg --install          fetch FFmpeg into @liberation/ (Rune Liberation)
+ *   php cast voice --install           neural narration voices (portable Python + edge-tts)
+ *   php cast narrate --id=…            make the narration voices of a composition
  *   php cast tunnel                    expose Studio + MCP through Cloudflare Tunnel (cloudflared via Rune Liberation)
  */
 use Cineva\Cineva;
 use Cineva\Composition;
 use Cineva\Liberation;
+use Cineva\EdgeTts;
+use Cineva\Narration;
+use Cineva\Render;
 use Cineva\Mcp\Server as McpServer;
 use Cineva\Store;
 
@@ -497,6 +502,8 @@ Chanter::cast('check --url --port', function () {
   $line(version_compare(PHP_VERSION, '8.2', '>='), 'PHP', PHP_VERSION . (version_compare(PHP_VERSION, '8.2', '>=') ? '' : ' — 8.2+ needed for Rune Liberation downloads'));
   $ffmpeg = Cineva::ffmpeg();
   $line((bool) $ffmpeg, 'FFmpeg', $ffmpeg ?: 'missing — php cast ffmpeg --install (Windows) or brew / apt install ffmpeg');
+  $tts = EdgeTts::version();
+  $line((bool) $tts, 'edge-tts', $tts ? "$tts (neural voices)" : 'optional — php cast voice --install (neural narration voices)', true);
   $cf = cineva_cloudflared();
   $line((bool) $cf, 'cloudflared', $cf ? basename(dirname($cf)) : 'missing — php cast tunnel --install (needed for a public address)', true);
   if (!empty($saved['hostname'])) {
@@ -648,7 +655,7 @@ Chanter::cast('lint', function () {
       continue;
     }
     $command = $js ? ['node', '--check', $file] : [PHP_BINARY, '-l', $file];
-    [$code, $out] = \Cineva\Render::run($command);
+    [$code, $out] = Render::run($command);
     $name = substr($file, strlen(__DIR__) + 1);
     if ($code !== 0) {
       $failed++;
@@ -662,6 +669,124 @@ Chanter::cast('lint', function () {
   }
   Whisper::echo($failed ? "{{nl}}{{color-danger}}{{icon-warning}} $failed file(s) with errors{{nl}}" : "{{nl}}{{color-success}}{{icon-success}} All files pass{{nl}}");
 }, 'Syntax check of every PHP and JS file (php -l, node --check)');
+
+/**
+ * V O I C E  —  neural voices with edge-tts in a portable Python (Rune Liberation)
+ *   php cast voice              show the Python and the edge-tts version in use
+ *   php cast voice --install    fetch a portable Python (Windows) and pip install edge-tts
+ *   php cast voice --test       say a sample into storage/voice-test.mp3
+ */
+function cineva_python_url(): ?string
+{
+  // the official embeddable Python for Windows (a zip Rune can unpack); macOS / Linux use the system python3
+  return PHP_OS_FAMILY === 'Windows' ? 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip' : null;
+}
+
+/** The embeddable Python ships without pip and with site-packages off: turn them on. */
+function cineva_python_prepare(string $python): bool
+{
+  $dir = dirname($python);
+  foreach (glob($dir . '/python*._pth') ?: [] as $pth) {
+    $lines = file($pth, FILE_IGNORE_NEW_LINES);
+    $lines = array_map(fn($l) => trim($l) === '#import site' ? 'import site' : $l, $lines);
+    if (!in_array('Lib\\site-packages', $lines, true)) {
+      $lines[] = 'Lib\\site-packages';
+    }
+    file_put_contents($pth, implode("\r\n", $lines) . "\r\n");
+  }
+  [$code] = Render::run([$python, '-m', 'pip', '--version']);
+  if ($code === 0) {
+    return true;
+  }
+  $getPip = $dir . '/get-pip.py';
+  $data = @file_get_contents('https://bootstrap.pypa.io/get-pip.py');
+  if ($data === false) {
+    return false;
+  }
+  file_put_contents($getPip, $data);
+  [$code, $out] = Render::run([$python, $getPip, '--no-warn-script-location']);
+  foreach (array_slice($out, -3) as $l) {
+    Whisper::echo(" {{color-secondary}}$l{{color-end}}{{nl}}");
+  }
+  return $code === 0;
+}
+
+Chanter::cast('voice --install --test', function () {
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} VOICE {{color-secondary}}neural voices with edge-tts{{color-end}}{{nl}}{{nl}}");
+
+  if (Chanter::spell('install')) {
+    if (!EdgeTts::python() && ($url = cineva_python_url())) {
+      Whisper::echo(" {{color-secondary}}fetching a portable Python through Rune Liberation{{color-end}}{{nl}}");
+      cineva_liberate('python', $url);
+    }
+    $python = EdgeTts::python();
+    if (!$python) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} Python not found. Install Python 3 (macOS: brew install python · Linux: apt install python3-pip) or set CINEVA_PYTHON{{nl}}");
+      return;
+    }
+    if (str_contains($python, '@liberation') && !cineva_python_prepare($python)) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} pip could not be set up in $python{{nl}}");
+      return;
+    }
+    Whisper::echo(" {{color-secondary}}pip install --upgrade edge-tts{{color-end}}{{nl}}");
+    [$ok] = EdgeTts::install(fn($l) => Whisper::echo(" {{color-secondary}}$l{{color-end}}{{nl}}"));
+    if (!$ok) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} edge-tts could not be installed{{nl}}");
+      return;
+    }
+  }
+
+  $python = EdgeTts::python();
+  $version = EdgeTts::version();
+  Whisper::echo(" " . ($python ? '{{color-success}}✓{{color-end}}' : '{{color-danger}}✕{{color-end}}') . " Python    {{color-secondary}}" . ($python ?: 'missing — php cast voice --install') . "{{color-end}}{{nl}}");
+  Whisper::echo(" " . ($version ? '{{color-success}}✓{{color-end}}' : '{{color-danger}}✕{{color-end}}') . " edge-tts  {{color-secondary}}" . ($version ?: 'missing — php cast voice --install') . "{{color-end}}{{nl}}");
+
+  if ($version && Chanter::spell('test')) {
+    $file = __DIR__ . '/storage/voice-test.mp3';
+    try {
+      $length = EdgeTts::synthesize('Halo, ini suara Gadis dari Cineva.', 'id-ID-GadisNeural', 1, 1, $file);
+      Whisper::echo(" {{color-success}}✓{{color-end}} Test      {{color-secondary}}$file ({$length}s){{color-end}}{{nl}}");
+    } catch (Throwable $e) {
+      Whisper::echo(" {{color-danger}}✕{{color-end}} Test      {{color-secondary}}" . $e->getMessage() . "{{color-end}}{{nl}}");
+    }
+  }
+}, 'Neural voices: show, --install (portable Python + edge-tts), --test');
+
+/**
+ * N A R R A T E  —  neural voices for the narration of a composition (Microsoft, through edge-tts)
+ *   php cast narrate --id=cineva-intro          voices of the scenes that need one
+ *   php cast narrate --id=cineva-intro --all    every scene again
+ */
+Chanter::cast('narrate --id --all', function () {
+  $id = (string) Chanter::spell('id');
+  $c = ($id && $id !== '1') ? Store::get($id) : null;
+  if (!$c) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} Unknown composition. Use --id=<id> (php cast list){{nl}}");
+    return;
+  }
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} NARRATE {{color-secondary}}$id{{color-end}}{{nl}}");
+  try {
+    [$c, $done] = Narration::generate($c, null, (bool) Chanter::spell('all'), function ($scene) {
+      Whisper::echo(" {{color-secondary}}… $scene{{color-end}}{{nl}}");
+    });
+  } catch (Throwable $e) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} " . $e->getMessage() . "{{nl}}");
+    return;
+  }
+  [$c, $errors] = Store::save($c);
+  if ($errors) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} Not saved: " . implode('; ', $errors) . "{{nl}}");
+    return;
+  }
+  $errors = Composition::warnings($c);
+  foreach ($done as $d) {
+    Whisper::echo(" {{color-success}}✓{{color-end}} {$d['scene']} {{color-secondary}}{$d['length']}s · {$d['voice']}{{color-end}}{{nl}}");
+  }
+  foreach ($errors as $e) {
+    Whisper::echo(" {{color-warning}}!{{color-end}} $e{{nl}}");
+  }
+  Whisper::echo($done ? "{{color-success}}{{icon-success}} " . count($done) . " voice(s) saved{{nl}}" : "{{color-secondary}}All voices are up to date.{{color-end}}{{nl}}");
+}, 'Make the narration voices of a composition with edge-tts neural voices (--id= --all)');
 
 #sentinel-codex
 Chanter::end();

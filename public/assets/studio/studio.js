@@ -260,7 +260,7 @@
       narrator.state.set('note', !scenes.length
         ? 'No voice-over yet. Write it on the Narrator page.'
         : pending.length
-          ? `<span class="warn">${pending.length} scene(s) need a voice</span> — the preview speaks them live; record them on the Narrator page before rendering.`
+          ? `<span class="warn">${pending.length} scene(s) need a voice</span> — the preview speaks them live; make them on the Narrator page before rendering.`
           : '<span class="ok">All voices are generated</span> — they are mixed into the render.');
     };
 
@@ -314,7 +314,7 @@
         return null;
       }
       if (mode === 'server' && narrator.pending > 0
-        && !confirm(`${narrator.pending} scene(s) have no recorded voice yet and will be silent. Render anyway?\n\n(Cancel, then record them on the Narrator page.)`)) {
+        && !confirm(`${narrator.pending} scene(s) have no voice yet and will be silent. Render anyway?\n\n(Cancel, then make them on the Narrator page.)`)) {
         return null;
       }
       Studio.player.pause();

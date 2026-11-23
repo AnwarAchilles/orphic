@@ -99,7 +99,7 @@
           <span class="muted small" data-fit></span>
           <div class="actions">
             <button button="sm" data-play title="Play the voice (live when not generated yet)">▶ Play</button>
-            <button button="sm" data-generate title="Record this scene">● Record</button>
+            <button button="sm" data-generate title="Make the voice of this scene">Generate</button>
           </div>
         </footer>
       </article>`).join('') || '<p class="muted">This composition has no scenes.</p>';
@@ -151,6 +151,7 @@
       ? `${words} words · ${status === 'ready' ? '' : '~'}${seconds.toFixed(1)}s of ${room.toFixed(1)}s${ratio > 1 ? ' — too long, shorten it or lengthen the scene' : ''}`
       : '';
     $('[data-generate]', card).disabled = !text;
+    $('[data-generate]', card).textContent = v.engine === 'edge' ? 'Generate' : '● Record';
     $('[data-play]', card).disabled = !text;
   }
 
@@ -163,6 +164,12 @@
       N.audio = new Audio(n.src);
       N.audio.volume = Cineva.voiceOf(n, c.narrator).volume;
       N.audio.play().catch((e) => summary.say(esc(e.message), 'warn'));
+    } else if (Cineva.voiceOf(n, c.narrator).engine === 'edge') {
+      const v = Cineva.voiceOf(n, c.narrator);
+      summary.say('Making a sample…');
+      Cineva.Narrator.preview(v)
+        .then((blob) => { summary.say(''); N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
+        .catch((e) => summary.say(esc(e.message), 'warn'));
     } else {
       Cineva.Narrator.speak(Cineva.voiceOf(n, c.narrator)).catch((e) => summary.say(esc(e.message), 'warn'));
     }
@@ -186,20 +193,23 @@
         only,
         onProgress: ({ phase, done, total, scene, index }) => {
           if (phase === 'voice') {
-            summary.say(`Recording ${done + 1} / ${total} — <b>${esc(scene)}</b>… stay on this tab and keep it quiet.`);
+            summary.say(normalized().narrator.engine === 'edge'
+              ? `Making the voices — <b>${esc(scene)}</b>…`
+              : `Recording ${done + 1} / ${total} — <b>${esc(scene)}</b>… stay on this tab and keep it quiet.`);
             const chip = $(`.scene-card[data-index="${index}"] [data-chip]`);
-            if (chip) { chip.className = 'chip busy'; chip.textContent = 'recording…'; }
+            if (chip) { chip.className = 'chip busy'; chip.textContent = 'working…'; }
           }
         },
       });
       await save();
-      const warn = ([]).map((w) => `<br><span class="warn">${esc(w)}</span>`).join('');
-      summary.say((out.generated ? `<span class="ok">Recorded ${out.generated} voice(s) and saved.</span>` : '<span class="ok">All voices are up to date.</span>') + warn);
+      const warn = (Cineva.Narrator.warnings || []).map((w) => `<br><span class="warn">${esc(w)}</span>`).join('');
+      summary.say((out.generated ? `<span class="ok">Made ${out.generated} voice(s) and saved.</span>` : '<span class="ok">All voices are up to date.</span>') + warn);
     } catch (e) {
       summary.say(e.name === 'NotAllowedError' ? 'Sharing was cancelled — choose this tab and tick "Share tab audio".' : esc(e.message), 'warn');
       await refresh();
     } finally {
       summary.state.set('busy', '0');
+    summary.state.set('action', 'Generate');
     }
   }
 
@@ -219,7 +229,7 @@
   });
 
   Exura.module(function voice() {
-    ['lang', 'voice'].forEach((k) => voice.state.set(k, ''));
+    ['engine', 'engineNote', 'lang', 'voice'].forEach((k) => voice.state.set(k, ''));
     ['rate', 'pitch', 'volume', 'delay'].forEach((k) => voice.state.set(k, 1));
     voice.effect(() => voice.render());
 
@@ -230,22 +240,39 @@
     voice.show = async () => {
       if (!N.raw) return;
       const n = narratorOf();
+      const edge = n.engine === 'edge';
+      voice.state.set('engine', select('engine', [['edge', 'Neural voice (edge-tts)'], ['browser', 'Browser voice (record)']], n.engine));
+      voice.state.set('engineNote', edge
+        ? (N.voicesReady
+          ? 'Natural Microsoft voices made by the Cineva server as MP3 (needs internet).'
+          : '<span class="warn">edge-tts is not set up on the server — run <code>php cast voice --install</code>, or use "Browser voice".</span>')
+        : 'The browser speaks each scene while this tab\'s audio is recorded. When the share dialog opens: choose <b>this tab</b> and tick <b>Share tab audio</b>.');
       voice.state.set('lang', select('lang', LANGS.some(([l]) => l === n.lang) ? LANGS : [[n.lang, n.lang], ...LANGS], n.lang));
-      const voices = await Cineva.Narrator.voices();
-      const base = n.lang.split('-')[0].toLowerCase();
-      const inLang = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(base));
-      const picked = Cineva.Narrator.pick(voices, Cineva.voiceOf({ text: '' }, n));
-      const options = (inLang.length ? inLang : voices).map((v) => [v.name, `${v.name}${v.localService ? '' : ' · online'}`]);
-      voice.state.set('voice', options.length
-        ? select('voice', options, picked ? picked.name : '')
-        : '<select disabled><option>No voices for this language</option></select>');
+      summary.state.set('action', edge ? 'Generate' : '● Record');
+
+      if (edge) {
+        const list = Cineva.EDGE_VOICES[n.lang] || Cineva.EDGE_VOICES['id-ID'];
+        const current = Cineva.Narrator.edgeVoice(n);
+        const options = list.map((name) => [name, name.replace(/^[a-z]{2,3}-[A-Z]{2}-/, '').replace(/Neural$/, '')]);
+        if (!list.includes(current)) options.unshift([current, current]);
+        voice.state.set('voice', select('voice', options, current));
+      } else {
+        const voices = await Cineva.Narrator.voices();
+        const base = n.lang.split('-')[0].toLowerCase();
+        const inLang = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(base));
+        const picked = Cineva.Narrator.pick(voices, Cineva.voiceOf({ text: '' }, n));
+        const options = (inLang.length ? inLang : voices).map((v) => [v.name, `${v.name}${v.localService ? '' : ' · online'}`]);
+        voice.state.set('voice', options.length
+          ? select('voice', options, picked ? picked.name : '')
+          : '<select disabled><option>No voices for this language</option></select>');
+      }
       ['rate', 'pitch', 'volume', 'delay'].forEach((k) => voice.state.set(k, +Number(n[k]).toFixed(2)));
     };
 
     /** Change a narrator setting for the whole composition. */
     voice.set = (key, value) => {
       N.raw.narrator = { ...(N.raw.narrator || {}), [key]: ['rate', 'pitch', 'volume', 'delay'].includes(key) ? Number(value) : value };
-      if (key === 'lang') N.raw.narrator.voice = '';
+      if (key === 'engine' || key === 'lang') N.raw.narrator.voice = '';
       setDirty(true);
       voice.show();
       refresh();
@@ -267,7 +294,15 @@
       const c = normalized();
       const first = c.scenes.find((s) => s.narration && String(s.narration.text || '').trim());
       const v = Cineva.voiceOf(first ? first.narration : { text: 'Halo, ini suara narator Cineva.' }, c.narrator);
-      Cineva.Narrator.speak(v).catch((e) => summary.say(esc(e.message), 'warn'));
+      if (v.engine === 'edge') {
+        // hear the exact neural voice that will be saved
+        summary.say('Making a sample…');
+        Cineva.Narrator.preview(v)
+          .then((blob) => { summary.say(''); N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
+          .catch((e) => summary.say(esc(e.message), 'warn'));
+      } else {
+        Cineva.Narrator.speak(v).catch((e) => summary.say(esc(e.message), 'warn'));
+      }
     };
   });
 
@@ -309,7 +344,8 @@
     window.addEventListener('beforeunload', (e) => { if (N.dirty) e.preventDefault(); });
 
     try {
-      await api('status', null, 'GET');
+      const status = await api('status', null, 'GET');
+      N.voicesReady = !!status.voices;
       $('#dot-api').classList.add('on');
       picker.list = await api('compositions', null, 'GET');
     } catch (e) {
@@ -322,7 +358,7 @@
       return;
     }
     await picker.open(wanted);
-    summary.say('Write the narration of each scene, choose the voice, then <b>● Record</b>. Changes to text or voice mark scenes as <i>needs voice</i>.');
+    summary.say('Write the narration of each scene, choose the voice, then <b>Generate</b> (neural) or <b>● Record</b> (browser voice). Changes to text or voice mark scenes as <i>needs voice</i>.');
   }
 
   window.CinevaNarrator = { state: N, ready: boot() };

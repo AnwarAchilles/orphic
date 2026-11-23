@@ -52,6 +52,7 @@ Exura::module('GET', 'api/status', function () {
     'version' => Cineva::VERSION,
     'schema'  => Composition::SCHEMA,
     'ffmpeg'  => Cineva::ffmpeg() !== null,
+    'voices'  => \Cineva\EdgeTts::version() !== null, // neural voices (edge-tts) ready
     'formats' => Render::FORMATS,
     'mcp'     => Cineva::url() . '/api/mcp',
   ]];
@@ -97,6 +98,30 @@ Exura::module('DELETE', 'api/composition', function () {
 /*
  * N A R R A T I O N  —  voice-over recorded in the browser
  */
+// neural voices with edge-tts: the voices of a saved composition (scenes that need one, or `only`)
+Exura::module('POST', 'api/narration/generate', function () {
+  $c = Store::get((string) Exura::method('id', ''));
+  if (!$c) {
+    Exura::return(['error' => ['message' => 'Composition not found — save it first']], 404);
+  }
+  $only = Exura::method('only', null);
+  [$c, $done] = Narration::generate($c, is_array($only) ? array_map('intval', $only) : null, (bool) Exura::method('all', false));
+  [$c, $errors] = Store::save($c);
+  if ($errors) {
+    Exura::return(['error' => ['message' => 'Invalid composition', 'errors' => $errors]], 422);
+  }
+  return ['data' => ['generated' => $done, 'composition' => $c, 'warnings' => Composition::warnings($c)]];
+});
+
+// hear a neural voice without keeping it: answers audio/mpeg
+Exura::module('POST', 'api/narration/preview', function () {
+  $mp3 = Narration::preview(Composition::voiceOf((array) Exura::method(), Composition::NARRATOR));
+  header('Content-Type: audio/mpeg');
+  header('Content-Length: ' . strlen($mp3));
+  echo $mp3;
+  exit;
+});
+
 Exura::module('POST', 'api/narration', function () {
   Exura::configure(['mode' => 'production']); // do not echo the audio back in the trace
   return ['data' => Narration::save(

@@ -85,19 +85,20 @@ An object or a list of objects:
 
 ## Narration
 
-Voice-over, one per scene — written and recorded on the **Narrator** page (`/narrator`) with the browser's text-to-speech:
+Voice-over, one per scene — written on the **Narrator** page (`/narrator`):
 
 ```json
-"narrator": { "lang": "id-ID", "voice": "Google Bahasa Indonesia", "rate": 1, "pitch": 1, "delay": 0.4 },
+"narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "rate": 1, "pitch": 1, "delay": 0.4 },
 "scenes": [{ "duration": 4, "narration": "Kopi terbaik dari dataran tinggi Gayo.", "elements": [] }]
 ```
 
 | Key | Default | Notes |
 |---|---|---|
+| `engine` | `edge` | `edge` — Microsoft neural voices made by the server with edge-tts (`id-ID-GadisNeural`, `id-ID-ArdiNeural`, `jv-ID-SitiNeural`, `su-ID-TutiNeural`, `ms-MY-YasminNeural`, `en-US-AriaNeural`, …) · `browser` — a browser voice, recorded from the tab |
 | `lang` | `id-ID` | language of the voice |
-| `voice` | first voice of `lang` | a browser voice name, or part of it |
+| `voice` | first voice of `lang` | a neural voice name, or a browser voice name (or part of it) |
 | `rate`, `pitch` | `1` | speed 0.5–2, pitch 0.5–1.5 |
 | `volume` | `1` | mix level 0–1 |
 | `delay` | `0.3` | seconds after the scene starts |
 
-Keep the text short enough for the scene (≈ 2.5 words per second). The recorded file is stored as `src`, `hash`, `length`, `lead` — do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again.
+Keep the text short enough for the scene (≈ 2.5 words per second). The voice file is stored as `src`, `hash`, `length`, `lead` — do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again. AI clients make `edge` voices with the MCP tool `cineva_generate_narration`.
