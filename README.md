@@ -29,7 +29,7 @@ Open <http://127.0.0.1:8000>, pick **Cineva Intro**, press **Render video**. The
 
 ### 1. Install
 
-You need **PHP 8.1+** and **Composer**. Everything else Cineva can fetch for you.
+You need **PHP 8.2+** and **Composer**. Tools Cineva fetches for you (FFmpeg on Windows, cloudflared) are downloaded by **Rune Liberation** (`php cast sentinel --runtime-url`).
 
 ```bash
 git clone https://github.com/AnwarAchilles/cineva
@@ -37,11 +37,13 @@ cd cineva
 composer install
 ```
 
-**FFmpeg** turns frames into video. If it is not installed on your system, let Cineva fetch a static build (kept by Rune Liberation in `@liberation/ffmpeg@latest/`, used before the system PATH):
+**FFmpeg** turns frames into video. On **Windows**, let Rune Liberation fetch a static build into `@liberation/ffmpeg@latest/` (Cineva uses it before the system PATH):
 
 ```bash
 php cast ffmpeg --install
 ```
+
+On **macOS** run `brew install ffmpeg`; on **Linux** `sudo apt install ffmpeg` (or dnf / pacman).
 
 Check which FFmpeg is used:
 
@@ -202,12 +204,13 @@ Environment variables: `CINEVA_URL` (public address used in links), `CINEVA_FFMP
 
 | Problem | Fix |
 |---|---|
-| `FFmpeg was not found` | `php cast ffmpeg --install`, or set `CINEVA_FFMPEG` to your ffmpeg path |
+| `FFmpeg was not found` | Windows: `php cast ffmpeg --install`; macOS/Linux: install it with brew / apt; or set `CINEVA_FFMPEG` to your ffmpeg path |
 | Studio says **API offline** | Open it through `php cast serve`, not as a file |
 | `Address already in use` | Another program uses the port: `php cast serve --port=8080` |
 | `php cast render` → Playwright is not installed | `npm install` then `npx playwright install chromium` — or export from the Studio |
 | `tunnel` → Nothing answers on 127.0.0.1:8000 | Start `php cast serve` first (same `--port`) |
-| `Undefined constant "CURLOPT_XFERINFOFUNCTION"` from `sentinel --runtime-*` | A Rune 1.21 Sentinel issue on PHP 8.1; use `php cast ffmpeg --install` / `php cast tunnel --install`, which download without it |
+| `Undefined constant "CURLOPT_XFERINFOFUNCTION"` | Rune Liberation downloads need PHP 8.2+ — upgrade PHP |
+| `... is already in @liberation/` | The tool is already kept; to refresh it: `php cast sentinel --runtime-remove=ffmpeg@latest` (or `cloudflared@latest`), then `--install` again |
 | Image/font/audio does not load | Put the file under `public/` and use a path relative to it |
 
 ---
@@ -230,7 +233,7 @@ cineva/
 │   ├── Store.php            compositions as JSON files
 │   ├── Render.php           render jobs: frames → FFmpeg (+ audio)
 │   ├── Headless.php         drives tools/render.mjs
-│   ├── Liberation.php       portable tools in @liberation/ (ffmpeg, cloudflared)
+│   ├── Liberation.php       finds tools kept by Rune Liberation (ffmpeg, cloudflared)
 │   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
 ├── api/routes.php           HTTP API (ExuraPHP)
 ├── public/                  web root: Studio (ExuraCSS + ExuraJS) and engine (assets/cineva/cineva.js)

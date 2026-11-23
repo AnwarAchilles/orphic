@@ -230,6 +230,13 @@ Chanter::cast('validate --file', function () {
  *   php cast tunnel --name=cineva --hostname=cineva.example.com named tunnel on your own domain
  *   php cast tunnel --token=<token>                             tunnel created in the Cloudflare dashboard
  */
+/** Let Rune Liberation download a tool: php cast sentinel --runtime-url=<url> --name=<name>@latest */
+function cineva_liberate(string $name, string $url): bool
+{
+  passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' sentinel --runtime-url=' . escapeshellarg($url) . ' --name=' . escapeshellarg("$name@latest"), $code);
+  return $code === 0 && Liberation::find($name, $name) !== null;
+}
+
 function cineva_cloudflared(): ?string
 {
   return Liberation::find('cloudflared', 'cloudflared');
@@ -250,15 +257,12 @@ function cineva_cloudflared_url(): string
   };
 }
 
-/** Static FFmpeg builds with libx264 / libvpx / prores: [url, filename]. */
-function cineva_ffmpeg_url(): array
+/** A static FFmpeg build Rune can unpack (zip), or null when the system package manager is the way. */
+function cineva_ffmpeg_url(): ?string
 {
-  $btbn = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/';
-  return match (PHP_OS_FAMILY) {
-    'Windows' => [$btbn . 'ffmpeg-master-latest-win64-gpl.zip', null],
-    'Darwin'  => ['https://evermeet.cx/ffmpeg/getrelease/zip', 'ffmpeg-macos.zip'],
-    default   => [$btbn . (cineva_arch() === 'arm64' ? 'ffmpeg-master-latest-linuxarm64-gpl.tar.xz' : 'ffmpeg-master-latest-linux64-gpl.tar.xz'), null],
-  };
+  return PHP_OS_FAMILY === 'Windows'
+    ? 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip'
+    : null;
 }
 
 /**
@@ -268,11 +272,15 @@ function cineva_ffmpeg_url(): array
  */
 Chanter::cast('ffmpeg --install', function () {
   if (Chanter::spell('install')) {
-    [$url, $filename] = cineva_ffmpeg_url();
-    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} FFMPEG {{color-secondary}}fetching a static build into @liberation/{{color-end}}{{nl}} {{color-secondary}}$url{{color-end}}{{nl}}");
-    [$ok, $problem] = Liberation::fetch('ffmpeg', $url, 'latest', Liberation::bar(), $filename);
-    if (!$ok) {
-      Whisper::echo("{{color-danger}}{{icon-warning}} $problem{{nl}}");
+    $url = cineva_ffmpeg_url();
+    if (!$url) {
+      $hint = PHP_OS_FAMILY === 'Darwin' ? 'brew install ffmpeg' : 'sudo apt install ffmpeg  (or dnf / pacman)';
+      Whisper::echo("{{color-info}}[i]{{color-end}} On " . PHP_OS_FAMILY . " install FFmpeg with your package manager: {{color-danger}}$hint{{color-end}}{{nl}}");
+      return;
+    }
+    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} FFMPEG {{color-secondary}}fetching through Rune Liberation{{color-end}}{{nl}}");
+    if (!cineva_liberate('ffmpeg', $url)) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} FFmpeg could not be fetched{{nl}}");
       return;
     }
   }
@@ -290,12 +298,8 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
   $origin = "http://127.0.0.1:$port";
 
   if (Chanter::spell('install') || !cineva_cloudflared()) {
-    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}fetching cloudflared into @liberation/{{color-end}}{{nl}}");
-    [$ok, $problem] = Liberation::fetch('cloudflared', cineva_cloudflared_url(), 'latest', Liberation::bar());
-    Whisper::echo($ok
-      ? "{{color-success}}{{icon-success}} Runtime kept: @liberation/cloudflared@latest/{{nl}}"
-      : "{{color-danger}}{{icon-warning}} $problem{{nl}}");
-    if (!$ok || Chanter::spell('install')) {
+    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}fetching cloudflared through Rune Liberation{{color-end}}{{nl}}");
+    if (!cineva_liberate('cloudflared', cineva_cloudflared_url()) || Chanter::spell('install')) {
       return;
     }
   }
