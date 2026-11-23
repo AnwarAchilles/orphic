@@ -233,7 +233,8 @@ Chanter::cast('validate --file', function () {
 /** Let Rune Liberation download a tool: php cast sentinel --runtime-url=<url> --name=<name>@latest */
 function cineva_liberate(string $name, string $url): bool
 {
-  passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' sentinel --runtime-url=' . escapeshellarg($url) . ' --name=' . escapeshellarg("$name@latest"), $code);
+  // big archives (FFmpeg ~200 MB) are unpacked in memory by Sentinel: lift the limit for this call only
+  passthru(escapeshellarg(PHP_BINARY) . ' -d memory_limit=-1 ' . escapeshellarg(__FILE__) . ' sentinel --runtime-url=' . escapeshellarg($url) . ' --name=' . escapeshellarg("$name@latest"), $code);
   return $code === 0 && Liberation::find($name, $name) !== null;
 }
 
