@@ -426,12 +426,23 @@ function bootStudio() {
     });
 
     timeline.mark = (frame) => {
+      // blocks have a min/max width, so the playhead sits inside the block of its scene
+      const time = frame / Studio.engine.fps;
+      const { entry, local } = Studio.engine.locate(time);
+      let active = null;
+      document.querySelectorAll('.timeline .block[data-index]').forEach((b) => {
+        const on = entry && Number(b.dataset.index) === entry.index;
+        b.classList.toggle('active', on);
+        if (on) active = b;
+      });
       const head = $('#playhead');
-      const total = Math.max(Studio.engine.totalFrames - 1, 1);
-      if (head) head.style.left = `${(frame / total) * 100}%`;
-      const { entry } = Studio.engine.locate(frame / Studio.engine.fps);
-      document.querySelectorAll('.timeline .block').forEach((b) =>
-        b.classList.toggle('active', entry && Number(b.dataset.index) === entry.index));
+      if (head && active && entry) {
+        head.style.left = `${active.offsetLeft + (local / Math.max(entry.scene.duration, 1e-6)) * active.offsetWidth}px`;
+        const bar = active.parentElement;
+        if (Studio.player.playing && (active.offsetLeft < bar.scrollLeft || active.offsetLeft + active.offsetWidth > bar.scrollLeft + bar.clientWidth)) {
+          bar.scrollLeft = active.offsetLeft - 8;
+        }
+      }
     };
   });
 

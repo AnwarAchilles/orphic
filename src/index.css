@@ -297,11 +297,17 @@ exura-library { flex: 1; min-width: 0; }
   position: relative;
   display: flex;
   gap: 4px;
-  height: 48px;
+  min-height: 64px;
   flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-top: 6px;
+  scrollbar-width: thin;
 }
 .timeline .block {
-  min-width: 0;
+  min-width: 132px;
+  max-width: 260px;
+  gap: 2px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -328,13 +334,13 @@ exura-library { flex: 1; min-width: 0; }
 .timeline .block:hover { background: var(--surface-2); }
 .timeline .block.active { background: var(--primary-soft); border-color: var(--primary-line); }
 .timeline .block.active::before { background: var(--primary); }
-.timeline .block span, .timeline .block small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeline .block span, .timeline .block small { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 .timeline .block span { font-size: .85rem; }
 .timeline .block small { color: var(--muted); font-size: .7rem; }
 .playhead {
   position: absolute;
-  top: -5px;
-  bottom: -5px;
+  top: 0;
+  bottom: 0;
   width: 2px;
   margin-left: -1px;
   background: var(--primary);
@@ -491,7 +497,7 @@ exura-studio-page, exura-narrator-page, exura-music-page { display: contents; }
 
 /* ── timeline controls ───────────────────────────── */
 .timeline .block { position: relative; cursor: pointer; }
-.block-tools { display: flex; align-items: center; gap: 2px; margin-top: 4px; opacity: .55; transition: opacity .15s var(--ease); }
+.block-tools { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; margin-top: 4px; opacity: .55; transition: opacity .15s var(--ease); }
 .timeline .block:hover .block-tools, .timeline .block.active .block-tools { opacity: 1; }
 .block-tools button {
   min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line-strong);
@@ -500,7 +506,7 @@ exura-studio-page, exura-narrator-page, exura-music-page { display: contents; }
 .block-tools button:hover { border-color: var(--primary-line); color: var(--primary); }
 .block-tools b { font-size: .72rem; font-weight: 600; padding: 0 4px; font-family: var(--font-code); cursor: text; user-select: none; }
 
-.timeline .block-add { flex: 0 0 auto; justify-content: center; align-items: center; color: var(--muted); border-style: dashed; padding: 0 14px; }
+.timeline .block-add { flex: 0 0 auto; min-width: 96px; justify-content: center; align-items: center; color: var(--muted); border-style: dashed; padding: 0 14px; }
 .timeline .block-add:hover { color: var(--primary); border-color: var(--primary-line); }
 .facts dd input, .facts dd select {
   width: 100%; box-sizing: border-box; text-align: right; padding: 3px 6px; border-radius: 6px;
