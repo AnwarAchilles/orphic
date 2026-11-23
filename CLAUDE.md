@@ -26,7 +26,7 @@ src/                      THE WEB — edit here, then `php cast build` (Rune Cra
   api.php                 ExuraPHP routes (status, compositions, validate, render/*, narration*, music*, mcp)
   vessel/                 exura.css, exura.js, exura.php (php exura setup), cineva.js (engine: Easing, THEMES,
                           PRESETS, LOOPS, FORMATS, Engine, Player, Exporter, Narrator, normalize, narrationHash)
-dist/                     web root, BUILT (committed): index.php = UI (vessel css/js + src/index.*), api.php = vessel exura.php + src/api.php;
+dist/                     web root, BUILT (git-ignored, run php cast build): index.php = UI (vessel css/js + src/index.*), api.php = vessel exura.php + src/api.php;
                           dist/assets/ = user media, narration (git-ignored), music (git-ignored)
 exura                     runite: installs Exura into src/vessel/ (EXURA_DIST)
 examples/                 cineva-intro.json (with narration), hello-cineva.json
@@ -57,7 +57,7 @@ Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `d
 - Users fixed PHP SSL with `curl.cainfo`/`openssl.cafile` → existing `cacert.pem` in their PHP folder; Sentinel downloads need `-d memory_limit=-1` (big zips) — `cineva_liberate()` does it.
 
 ## Workflow
-Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (incl. dist/), push to `main`. Keep README (tutorial + cast reference) and `docs/COMPOSITION.md` in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
+Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (dist/index.php + dist/api.php are git-ignored), push to `main`. Keep README (tutorial + cast reference) and `docs/COMPOSITION.md` in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
 
 ## Open ideas
 Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.
