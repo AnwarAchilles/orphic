@@ -252,14 +252,101 @@ function cineva_cloudflared_url(): string
   };
 }
 
+/**
+ * Fetch cloudflared into the Liberation folder and record it in liberation.json,
+ * the same layout `sentinel --runtime-url` writes. Downloaded here because the Sentinel
+ * downloader of Rune 1.21 uses CURLOPT_XFERINFOFUNCTION, which exists only from PHP 8.2.
+ */
+function cineva_cloudflared_install(): array
+{
+  $url = cineva_cloudflared_url();
+  $dir = __DIR__ . '/@liberation/cloudflared@latest';
+  if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
+    return [false, "can not create $dir"];
+  }
+  $file = $dir . '/' . basename($url);
+  $handle = fopen($file . '.part', 'wb');
+  if (!$handle) {
+    return [false, "can not write $file"];
+  }
+
+  $last = -1;
+  $progress = function ($done, $total) use (&$last) {
+    $pct = $total > 0 ? (int) floor($done / $total * 100) : 0;
+    if ($pct !== $last) {
+      $last = $pct;
+      fwrite(STDOUT, sprintf("\r %3d%%  %.1fMB / %.1fMB   ", $pct, $done / 1048576, $total / 1048576));
+    }
+  };
+
+  if (function_exists('curl_init')) {
+    $curl = curl_init($url);
+    curl_setopt_array($curl, [
+      CURLOPT_FILE => $handle,
+      CURLOPT_FOLLOWLOCATION => true,
+      CURLOPT_CONNECTTIMEOUT => 30,
+      CURLOPT_USERAGENT => 'cineva',
+      CURLOPT_NOPROGRESS => false,
+      // CURLOPT_PROGRESSFUNCTION exists on every PHP 8.x (XFERINFO only from 8.2)
+      CURLOPT_PROGRESSFUNCTION => function ($c, $total, $done) use ($progress) {
+        $progress($done, $total);
+        return 0;
+      },
+    ]);
+    $ok = curl_exec($curl);
+    $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    $error = curl_error($curl);
+    curl_close($curl);
+    fclose($handle);
+    if ($ok === false || $status !== 200) {
+      @unlink($file . '.part');
+      return [false, "cloudflared can not be fetched (" . ($error ?: "HTTP $status") . "): $url"];
+    }
+  } else {
+    fclose($handle);
+    $data = @file_get_contents($url, false, stream_context_create(['http' => ['user_agent' => 'cineva', 'follow_location' => 1]]));
+    if ($data === false) {
+      @unlink($file . '.part');
+      return [false, "cloudflared can not be fetched (enable curl or openssl in php.ini): $url"];
+    }
+    file_put_contents($file . '.part', $data);
+  }
+  fwrite(STDOUT, PHP_EOL);
+  rename($file . '.part', $file);
+
+  if (str_ends_with($file, '.tgz')) { // macOS ships a tarball with one binary inside
+    try {
+      (new PharData($file))->extractTo($dir, null, true);
+      unlink($file);
+    } catch (Throwable $e) {
+      return [false, 'can not unpack ' . basename($file) . ': ' . $e->getMessage()];
+    }
+  }
+  if (PHP_OS_FAMILY !== 'Windows') {
+    foreach (glob($dir . '/cloudflared*') as $bin) {
+      @chmod($bin, 0755);
+    }
+  }
+
+  $record = __DIR__ . '/@liberation/liberation.json';
+  $json = is_file($record) ? (json_decode(file_get_contents($record), true) ?: []) : [];
+  $json['updated'] = gmdate('Y-m-d\TH:i:s\Z');
+  $json['cloudflared'] = ['version' => 'latest', 'os' => strtolower(PHP_OS_FAMILY), 'arch' => php_uname('m'), 'source' => $url];
+  file_put_contents($record, json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+  return [true, null];
+}
+
 Chanter::cast('tunnel --install --login --name --hostname --token --port', function () {
   $port = (int) (Chanter::spell('port') ?: 8000);
   $origin = "http://127.0.0.1:$port";
 
   if (Chanter::spell('install') || !cineva_cloudflared()) {
-    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}fetching cloudflared through Rune Liberation{{color-end}}{{nl}}");
-    passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' sentinel --runtime-url=' . escapeshellarg(cineva_cloudflared_url()) . ' --name=cloudflared@latest');
-    if (Chanter::spell('install')) {
+    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}fetching cloudflared into @liberation/{{color-end}}{{nl}}");
+    [$ok, $problem] = cineva_cloudflared_install();
+    Whisper::echo($ok
+      ? "{{color-success}}{{icon-success}} Runtime kept: @liberation/cloudflared@latest/{{nl}}"
+      : "{{color-danger}}{{icon-warning}} $problem{{nl}}");
+    if (!$ok || Chanter::spell('install')) {
       return;
     }
   }
