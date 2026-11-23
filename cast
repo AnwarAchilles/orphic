@@ -1,0 +1,224 @@
+#!/usr/bin/env php
+<?php
+/**
+ * Act. 0 - The Awakening of Void
+ * THE AWAKENING ✦
+ * 
+ * From the silence of nothingness, echoes rise from the void.
+ * A journey begins — with runes at your side.
+ * 
+ * Run this script using:
+ *   $ php cast
+ *   $ php cast grimoire
+ */
+require_once __DIR__ . '/vendor/autoload.php';
+
+
+
+/**
+ * I N V O C A T I O N
+ * 
+ * Step 1 — Summon the runes:  
+ * Import each module's manifest.
+ * 
+ * Step 2 — Channel the energy:  
+ * Initialize ether, essence, and entity.
+ * 
+ * Note: Keep #sentinel markers if you're using Sentinel support.
+ */
+use Rune\Aether\Manifest as Aether;
+use Rune\Whisper\Manifest as Whisper;
+use Rune\Weaver\Manifest as Weaver;
+use Rune\Chanter\Manifest as Chanter;
+use Rune\Forger\Manifest as Forger;
+use Rune\Keeper\Manifest as Keeper;
+use Rune\Specter\Manifest as Specter;
+#sentinel-manifest
+
+Aether::ether()::essence()::entity();
+Whisper::ether()::essence()::entity();
+Weaver::ether()::essence()::entity();
+Chanter::ether()::essence()::entity();
+Forger::ether()::essence()::entity();
+Keeper::ether()::essence()::entity();
+Specter::ether()::essence()::entity();
+#sentinel-awaken
+
+
+
+/**
+ * I N C A N T A T I O N
+ * 
+ * This is your working space.  
+ * Use begin() and end() to define the active logic scope.
+ */
+Aether::begin();
+Chanter::begin();
+Keeper::begin();
+#sentinel-flow-begin
+
+// ✦ Main logic lives here
+
+/**
+ * C I N E V A
+ * Programmatic video framework — the casts of this runite:
+ *   php cast serve                     Studio + HTTP API (+ MCP over HTTP) on http://127.0.0.1:8000
+ *   php cast mcp                       MCP server over stdio (for Claude Desktop, Claude Code, ...)
+ *   php cast mcp-config                print the MCP client configuration for this machine
+ *   php cast render --id=hello-cineva  export a composition headlessly (mp4|webm|mov|gif|png)
+ *   php cast new --id=my-video         create a composition from the starter example
+ *   php cast seed                      copy examples/*.json into storage/compositions
+ *   php cast list                      list saved compositions
+ *   php cast validate --file=x.json    check a composition file
+ */
+use Cineva\Cineva;
+use Cineva\Composition;
+use Cineva\Headless;
+use Cineva\Mcp\Server as McpServer;
+use Cineva\Store;
+
+Chanter::cast('serve --host --port --public', function () {
+  $host = Chanter::spell('public') ? '0.0.0.0' : (Chanter::spell('host') ?: '127.0.0.1');
+  $port = (int) (Chanter::spell('port') ?: 8000);
+  $url = 'http://' . ($host === '0.0.0.0' ? '127.0.0.1' : $host) . ':' . $port;
+  putenv('CINEVA_URL=' . $url);
+
+  // frames arrive as large uploads: lift the request limits of the built-in server
+  $command = implode(' ', [
+    escapeshellarg(PHP_BINARY),
+    '-d post_max_size=512M', '-d upload_max_filesize=512M', '-d memory_limit=1024M', '-d max_execution_time=0',
+    '-S ' . $host . ':' . $port,
+    '-t ' . escapeshellarg(__DIR__ . '/public'),
+    escapeshellarg(__DIR__ . '/public/index.php'),
+  ]);
+
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} STUDIO {{color-secondary}}v" . Cineva::VERSION . "{{color-end}}");
+  Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}$url");
+  Whisper::echo("{{nl}} {{color-secondary}}API      {{color-end}}$url/api/status");
+  Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}$url/api/mcp");
+  Whisper::echo("{{nl}} {{color-secondary}}FFmpeg   {{color-end}}" . (Cineva::ffmpeg() ?: '{{color-danger}}not found — server export disabled{{color-end}}'));
+  Whisper::echo("{{nl}} {{color-secondary}}Stop with [{{color-danger}}Ctrl+C{{color-secondary}}].{{color-end}}{{nl}}{{nl}}");
+  passthru($command);
+}, 'Run the Studio, the HTTP API and the MCP HTTP endpoint (--port=8000 --host= --public)');
+
+Chanter::cast('mcp', function () {
+  // stdout belongs to the protocol: one JSON-RPC message per line; notes go to stderr
+  McpServer::logger(fn($m) => fwrite(STDERR, '[cineva-mcp] ' . $m . PHP_EOL));
+  McpServer::log('Cineva MCP ' . Cineva::VERSION . ' ready on stdio');
+  while (($line = fgets(STDIN)) !== false) {
+    $line = trim($line);
+    if ($line === '') {
+      continue;
+    }
+    $answer = McpServer::handleJson($line);
+    if ($answer !== null) {
+      fwrite(STDOUT, $answer . "\n");
+      fflush(STDOUT);
+    }
+  }
+  exit(0); // the client closed stdin: leave quietly, without the footer on stdout
+}, 'Run the MCP server over stdio');
+
+Chanter::cast('mcp-config', function () {
+  $config = ['mcpServers' => ['cineva' => [
+    'command' => PHP_BINARY,
+    'args' => [__FILE__, 'mcp'],
+  ]]];
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} MCP CONFIG{{nl}}");
+  Whisper::echo("{{nl}} {{color-secondary}}stdio — Claude Desktop (claude_desktop_config.json), Cursor, ...{{color-end}}{{nl}}");
+  echo json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
+  Whisper::echo("{{nl}} {{color-secondary}}Claude Code{{color-end}}{{nl}}");
+  echo 'claude mcp add cineva -- ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' mcp' . PHP_EOL;
+  Whisper::echo("{{nl}} {{color-secondary}}HTTP (while `php cast serve` runs){{color-end}}{{nl}}");
+  echo 'claude mcp add --transport http cineva ' . Cineva::url() . '/api/mcp' . PHP_EOL;
+}, 'Print the MCP client configuration');
+
+Chanter::cast('render --id --format', function () {
+  $id = (string) Chanter::spell('id');
+  $format = (string) (Chanter::spell('format') ?: 'mp4');
+  if ($id === '' || $id === '1' || !Store::has($id)) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} Unknown composition. Use --id=<id> (php cast list){{nl}}");
+    return;
+  }
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} RENDER {{color-secondary}}$id → $format{{color-end}}{{nl}}");
+  $result = Headless::render($id, $format, function ($line) {
+    Whisper::echo(" {{color-secondary}}" . $line . "{{color-end}}{{nl}}");
+  });
+  if (!$result['ok']) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} " . $result['error'] . "{{nl}}");
+    return;
+  }
+  Whisper::echo("{{color-success}}{{icon-success}} " . $result['path'] . " (" . round($result['bytes'] / 1024) . " KB){{nl}}");
+}, 'Export a composition headlessly (--id= --format=mp4|webm|mov|gif|png)');
+
+Chanter::cast('new --id --title --width --height --fps', function () {
+  $c = Composition::example();
+  $id = Chanter::spell('id');
+  $c['id'] = ($id && $id !== '1') ? $id : 'untitled-' . date('His');
+  $c['title'] = (Chanter::spell('title') ?: null) ?? ucwords(str_replace('-', ' ', $c['id']));
+  foreach (['width', 'height', 'fps'] as $key) {
+    if ((int) Chanter::spell($key) > 0) {
+      $c[$key] = (int) Chanter::spell($key);
+    }
+  }
+  if (Store::has(Composition::slug($c['id']))) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} \"{$c['id']}\" already exists{{nl}}");
+    return;
+  }
+  [$c, $errors] = Store::save($c);
+  if ($errors) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} " . implode('; ', $errors) . "{{nl}}");
+    return;
+  }
+  Whisper::echo("{{color-success}}{{icon-success}} Created storage/compositions/{$c['id']}.json{{nl}}");
+  Whisper::echo("{{color-secondary}}Preview: " . Cineva::url() . "/?composition={$c['id']}{{nl}}");
+}, 'Create a composition from the starter example (--id= --title= --width= --height= --fps=)');
+
+Chanter::cast('seed --force', function () {
+  foreach (glob(__DIR__ . '/examples/*.json') as $file) {
+    $c = json_decode(file_get_contents($file), true);
+    $id = Composition::slug($c['id'] ?? basename($file, '.json'));
+    if (Store::has($id) && !Chanter::spell('force')) {
+      Whisper::echo("{{color-secondary}}- $id exists (use --force){{nl}}");
+      continue;
+    }
+    [$c, $errors] = Store::save($c);
+    Whisper::echo($errors
+      ? "{{color-danger}}{{icon-warning}} $id: " . implode('; ', $errors) . "{{nl}}"
+      : "{{color-success}}{{icon-success}} $id{{nl}}");
+  }
+}, 'Copy examples/*.json into storage/compositions (--force to overwrite)');
+
+Chanter::cast('list', function () {
+  $list = Store::all();
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} COMPOSITIONS{{nl}}{{nl}}");
+  if (!$list) {
+    Whisper::echo(" {{color-secondary}}None yet — php cast seed, or php cast new --id=my-video{{color-end}}{{nl}}");
+  }
+  foreach ($list as $c) {
+    Whisper::echo(" {{color-info}}{$c['id']}{{color-end}} {{color-secondary}}{$c['width']}x{$c['height']} @{$c['fps']}fps · {$c['duration']}s · {$c['scenes']} scenes{{color-end}}{{nl}}");
+  }
+}, 'List saved compositions');
+
+Chanter::cast('validate --file', function () {
+  $file = (string) Chanter::spell('file');
+  if (!is_file($file)) {
+    Whisper::echo("{{color-danger}}{{icon-warning}} Use --file=<path to a composition .json>{{nl}}");
+    return;
+  }
+  $c = Composition::normalize(json_decode(file_get_contents($file), true) ?: []);
+  $errors = Composition::validate($c);
+  if ($errors) {
+    foreach ($errors as $e) {
+      Whisper::echo("{{color-danger}}✕{{color-end}} $e{{nl}}");
+    }
+    return;
+  }
+  Whisper::echo("{{color-success}}{{icon-success}} Valid — {$c['duration']}s, " . Composition::frames($c) . " frames{{nl}}");
+}, 'Validate a composition file (--file=)');
+
+#sentinel-codex
+Chanter::end();
+Keeper::end();
+#sentinel-flow-end
+Aether::end();

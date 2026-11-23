@@ -1,0 +1,217 @@
+/* C I N E V A — Studio layout (ExuraCSS gives the base: reset, colors, buttons, text) */
+
+:root {
+  --studio-bg: #0d0d10;
+  --studio-panel: #151519;
+  --studio-line: rgba(255, 255, 255, .08);
+  --studio-text: #e8e8ee;
+  --studio-muted: #8e93a6;
+  --studio-accent: #4360cf;
+  --studio-ok: #3ccf91;
+  --studio-error: #ff6b6b;
+  --studio-gap: 12px;
+}
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.muted { color: var(--studio-muted); }
+.small { font-size: .78rem; }
+code { font-family: var(--font-code); font-size: .85em; color: #b8c4ff; }
+
+button[data-busy="1"] { opacity: .45; pointer-events: none; }
+select, textarea, input { font: inherit; color: inherit; }
+select {
+  background: #1d1d23;
+  border: 1px solid var(--studio-line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-width: 0;
+}
+
+/* ── bar ─────────────────────────────────────────── */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--studio-line);
+  background: var(--studio-panel);
+  flex: none;
+}
+.brand { display: flex; align-items: center; gap: 8px; letter-spacing: .2em; }
+.brand-mark { color: var(--studio-accent); font-size: 1.1rem; }
+exura-library { flex: 1; min-width: 0; }
+.library { display: flex; gap: 8px; align-items: center; }
+.library select { width: min(320px, 100%); }
+.status { display: flex; align-items: center; gap: 6px; font-size: .8rem; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--studio-error); display: inline-block; margin-left: 6px; }
+.dot.on { background: var(--studio-ok); }
+
+/* ── studio grid ─────────────────────────────────── */
+.studio {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 26%) minmax(0, 1fr) 280px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--studio-gap);
+  padding: var(--studio-gap);
+}
+.panel {
+  background: var(--studio-panel);
+  border: 1px solid var(--studio-line);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--studio-line);
+}
+.actions, .row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ── editor ──────────────────────────────────────── */
+#source {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  padding: 12px;
+  background: transparent;
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre;
+}
+.messages {
+  border-top: 1px solid var(--studio-line);
+  padding: 8px 12px;
+  font-size: .8rem;
+  max-height: 140px;
+  overflow: auto;
+}
+.messages ul { margin: 0; padding-left: 16px; }
+.messages.ok { color: var(--studio-ok); }
+.messages.error { color: var(--studio-error); }
+
+/* ── stage ───────────────────────────────────────── */
+.stage-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background:
+    repeating-conic-gradient(#141418 0% 25%, #101013 0% 50%) 0 0 / 24px 24px;
+  border: 1px solid var(--studio-line);
+  overflow: hidden;
+  padding: 12px;
+}
+#canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .5);
+  background: #000;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--studio-panel);
+  border: 1px solid var(--studio-line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  flex: none;
+}
+.transport button { min-width: 34px; }
+#scrubber { flex: 1; min-width: 60px; accent-color: var(--studio-accent); }
+.time, .frame { font-family: var(--font-code); font-size: .8rem; white-space: nowrap; }
+
+.timeline {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 46px;
+  flex: none;
+}
+.timeline .block {
+  min-width: 0;
+  border: 1px solid var(--studio-line);
+  border-radius: 6px;
+  background: rgba(67, 96, 207, .18);
+  color: var(--studio-text);
+  text-align: left;
+  padding: 4px 8px;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.timeline .block.active { background: rgba(67, 96, 207, .45); border-color: var(--studio-accent); }
+.timeline .block span, .timeline .block small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeline .block small { color: var(--studio-muted); font-size: .7rem; }
+.playhead {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  pointer-events: none;
+  left: 0;
+}
+
+/* ── side ────────────────────────────────────────── */
+.side { overflow: auto; }
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 12px;
+  font-size: .85rem;
+}
+.facts dt { color: var(--studio-muted); }
+.facts dd { margin: 0; text-align: right; font-family: var(--font-code); }
+.export { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; }
+.field select { width: 100%; }
+.wide { width: 100%; }
+.progress { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--studio-accent); transition: width .15s; }
+.results { font-size: .85rem; line-height: 1.8; word-break: break-all; }
+.results a { color: #9fb2ff; }
+
+/* ── narrow screens ──────────────────────────────── */
+@media (max-width: 1000px) {
+  body { overflow: auto; }
+  .studio { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }
+  .stage { min-height: 240px; }
+  .editor { height: 360px; }
+  .bar { flex-wrap: wrap; }
+}
+
+/* ExuraJS module tags are unknown elements (inline by default) */
+exura-editor, exura-inspector, exura-exporter, exura-timeline, exura-health { display: block; flex: none; }

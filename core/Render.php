@@ -1,0 +1,279 @@
+<?php
+
+namespace Cineva;
+
+/**
+ * Render
+ *
+ * The media-processing side of the pipeline. The browser engine draws every frame
+ * deterministically (frame N is always the same picture) and hands it over; Render
+ * keeps the frames of a job and lets FFmpeg encode them — with the audio tracks mixed in.
+ *
+ *   start(composition)        → job id, storage/renders/<job>/
+ *   frame(job, index, image)  → storage/renders/<job>/frames/frame_000001.png
+ *   finish(job, format)       → storage/renders/<job>/<id>.<ext>
+ */
+class Render
+{
+  public const FORMATS = ['mp4', 'webm', 'mov', 'gif', 'png'];
+
+  public static function root(): string
+  {
+    return Cineva::path('storage/renders');
+  }
+
+  public static function start(array $composition, string $format = 'mp4'): array
+  {
+    $c = Composition::normalize($composition);
+    $errors = Composition::validate($c);
+    if ($errors) {
+      throw new \InvalidArgumentException('Invalid composition: ' . implode('; ', $errors));
+    }
+    $format = self::format($format);
+
+    $job = date('Ymd-His') . '-' . $c['id'] . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+    $dir = self::dir($job);
+    mkdir($dir . '/frames', 0775, true);
+
+    $meta = [
+      'job'         => $job,
+      'id'          => $c['id'],
+      'format'      => $format,
+      'width'       => $c['width'],
+      'height'      => $c['height'],
+      'fps'         => $c['fps'],
+      'duration'    => $c['duration'],
+      'totalFrames' => Composition::frames($c),
+      'status'      => 'rendering',
+      'created'     => date('c'),
+    ];
+    file_put_contents($dir . '/composition.json', json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    self::meta($job, $meta);
+    return $meta;
+  }
+
+  /** Save one frame. $image is a data URL (png, jpeg or webp) or raw base64 png. */
+  public static function frame(string $job, int $index, string $image): array
+  {
+    $meta = self::meta($job);
+    if ($index < 0 || $index >= $meta['totalFrames']) {
+      throw new \OutOfRangeException("Frame $index is outside 0..". ($meta['totalFrames'] - 1));
+    }
+    if (preg_match('#^data:image/(png|jpeg|webp);base64,#', $image, $m)) {
+      $image = substr($image, strlen($m[0]));
+    }
+    $binary = base64_decode($image, true);
+    if ($binary === false || strlen($binary) < 8) {
+      throw new \InvalidArgumentException('Frame image is not valid base64 data');
+    }
+    $ext = self::sniff($binary);
+    file_put_contents(sprintf('%s/frames/frame_%06d.%s', self::dir($job), $index, $ext), $binary);
+    return ['job' => $job, 'index' => $index, 'saved' => true];
+  }
+
+  /** Encode the frames with FFmpeg. */
+  public static function finish(string $job, ?string $format = null): array
+  {
+    $meta = self::meta($job);
+    $format = self::format($format ?? $meta['format']);
+    $dir = self::dir($job);
+    $frames = glob($dir . '/frames/frame_*.*') ?: [];
+    sort($frames);
+
+    if (count($frames) < $meta['totalFrames']) {
+      throw new \RuntimeException(sprintf('Only %d of %d frames were received', count($frames), $meta['totalFrames']));
+    }
+    $ext = pathinfo($frames[0], PATHINFO_EXTENSION);
+
+    if ($format === 'png') {
+      $output = self::zip($job, $meta, $frames);
+    } else {
+      $ffmpeg = Cineva::ffmpeg();
+      if (!$ffmpeg) {
+        throw new \RuntimeException('FFmpeg was not found. Install it or set CINEVA_FFMPEG to its path.');
+      }
+      $output = $dir . '/' . $meta['id'] . '.' . $format;
+      $c = json_decode((string) file_get_contents($dir . '/composition.json'), true);
+      $command = self::command($ffmpeg, $dir . "/frames/frame_%06d.$ext", $output, $format, $c);
+      $log = [];
+      exec($command . ' 2>&1', $log, $code);
+      file_put_contents($dir . '/ffmpeg.log', $command . "\n\n" . implode("\n", $log));
+      if ($code !== 0 || !is_file($output)) {
+        $meta['status'] = 'failed';
+        self::meta($job, $meta);
+        throw new \RuntimeException('FFmpeg failed (exit ' . $code . '): ' . implode("\n", array_slice($log, -6)));
+      }
+    }
+
+    if (getenv('CINEVA_KEEP_FRAMES') !== '1') {
+      array_map('unlink', $frames);
+    }
+    $meta['status'] = 'done';
+    $meta['format'] = $format;
+    $meta['output'] = basename($output);
+    $meta['bytes']  = filesize($output);
+    $meta['path']   = $output;
+    $meta['finished'] = date('c');
+    self::meta($job, $meta);
+    return $meta;
+  }
+
+  /** Build the FFmpeg command line for a format, mixing the audio tracks when there are any. */
+  public static function command(string $ffmpeg, string $pattern, string $output, string $format, array $c): string
+  {
+    $fps = (int) $c['fps'];
+    $duration = (float) $c['duration'];
+    $args = [escapeshellarg($ffmpeg), '-y', '-hide_banner', '-loglevel error',
+      '-framerate', $fps, '-i', escapeshellarg($pattern)];
+
+    // audio: every local track becomes an input, delayed/faded/leveled, then mixed
+    $filters = [];
+    $labels = [];
+    $input = 1;
+    if ($format !== 'gif') {
+      foreach ($c['audio'] ?? [] as $track) {
+        $src = self::asset((string) ($track['src'] ?? ''));
+        if (!$src) {
+          continue;
+        }
+        $args[] = '-i';
+        $args[] = escapeshellarg($src);
+        $chain = [];
+        if (!empty($track['trim'])) {
+          $chain[] = 'atrim=start=' . (float) $track['trim'];
+          $chain[] = 'asetpts=PTS-STARTPTS';
+        }
+        $ms = (int) round(((float) ($track['start'] ?? 0)) * 1000);
+        if ($ms > 0) {
+          $chain[] = "adelay=$ms:all=1";
+        }
+        $chain[] = 'volume=' . (float) ($track['volume'] ?? 1);
+        if (!empty($track['fadeIn'])) {
+          $chain[] = 'afade=t=in:st=' . (float) ($track['start'] ?? 0) . ':d=' . (float) $track['fadeIn'];
+        }
+        if (!empty($track['fadeOut'])) {
+          $chain[] = 'afade=t=out:st=' . max(0, $duration - (float) $track['fadeOut']) . ':d=' . (float) $track['fadeOut'];
+        }
+        $filters[] = "[$input:a]" . implode(',', $chain) . "[a$input]";
+        $labels[] = "[a$input]";
+        $input++;
+      }
+    }
+
+    if ($format === 'gif') {
+      $gifFps = min($fps, 25);
+      $args[] = '-filter_complex';
+      $args[] = escapeshellarg("[0:v]fps=$gifFps,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a");
+      $args[] = '-loop 0';
+    } else {
+      if ($labels) {
+        $filters[] = implode('', $labels) . 'amix=inputs=' . count($labels) . ':normalize=0:duration=longest[aout]';
+        $args[] = '-filter_complex';
+        $args[] = escapeshellarg(implode(';', $filters));
+        $args[] = '-map 0:v -map [aout]';
+      }
+      $args[] = match ($format) {
+        'mp4'  => '-c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -movflags +faststart',
+        'webm' => '-c:v libvpx-vp9 -b:v 0 -crf 32 -row-mt 1 -pix_fmt yuv420p',
+        'mov'  => '-c:v prores_ks -profile:v 3 -pix_fmt yuv422p10le',
+      };
+      if ($labels) {
+        $args[] = match ($format) {
+          'webm'  => '-c:a libopus -b:a 160k',
+          'mov'   => '-c:a pcm_s16le',
+          default => '-c:a aac -b:a 192k',
+        };
+      }
+    }
+    $args[] = '-t ' . $duration;
+    $args[] = escapeshellarg($output);
+    return implode(' ', $args);
+  }
+
+  public static function meta(string $job, ?array $meta = null): array
+  {
+    $file = self::dir($job) . '/job.json';
+    if ($meta !== null) {
+      file_put_contents($file, json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+      return $meta;
+    }
+    if (!is_file($file)) {
+      throw new \RuntimeException("Render job \"$job\" does not exist");
+    }
+    return json_decode((string) file_get_contents($file), true);
+  }
+
+  public static function output(string $job): ?string
+  {
+    $meta = self::meta($job);
+    $file = isset($meta['output']) ? self::dir($job) . '/' . $meta['output'] : null;
+    return $file && is_file($file) ? $file : null;
+  }
+
+  public static function jobs(int $limit = 20): array
+  {
+    $list = [];
+    foreach (array_reverse(glob(self::root() . '/*/job.json') ?: []) as $file) {
+      $meta = json_decode((string) file_get_contents($file), true);
+      unset($meta['path']);
+      $list[] = $meta;
+      if (count($list) >= $limit) {
+        break;
+      }
+    }
+    return $list;
+  }
+
+  public static function dir(string $job): string
+  {
+    if (!preg_match('/^[a-z0-9-]{8,120}$/', $job)) {
+      throw new \InvalidArgumentException('Invalid render job id');
+    }
+    return self::root() . '/' . $job;
+  }
+
+  public static function format(string $format): string
+  {
+    $format = strtolower($format);
+    if (!in_array($format, self::FORMATS, true)) {
+      throw new \InvalidArgumentException('Format must be one of: ' . implode(', ', self::FORMATS));
+    }
+    return $format;
+  }
+
+  /** Resolve an asset path (relative to public/) to a real file inside the project, or null. */
+  public static function asset(string $src): ?string
+  {
+    if ($src === '' || preg_match('#^[a-z]+://#i', $src)) {
+      return null;
+    }
+    $public = realpath(Cineva::path('public'));
+    $file = realpath($public . '/' . ltrim($src, '/'));
+    return ($file && $public && str_starts_with($file, $public) && is_file($file)) ? $file : null;
+  }
+
+  private static function zip(string $job, array $meta, array $frames): string
+  {
+    if (!class_exists(\ZipArchive::class)) {
+      throw new \RuntimeException('The PHP zip extension is required for image sequences');
+    }
+    $output = self::dir($job) . '/' . $meta['id'] . '-frames.zip';
+    $zip = new \ZipArchive();
+    $zip->open($output, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+    foreach ($frames as $frame) {
+      $zip->addFile($frame, basename($frame));
+    }
+    $zip->close();
+    return $output;
+  }
+
+  private static function sniff(string $binary): string
+  {
+    return match (true) {
+      str_starts_with($binary, "\x89PNG") => 'png',
+      str_starts_with($binary, "\xFF\xD8") => 'jpg',
+      str_starts_with($binary, 'RIFF') => 'webp',
+      default => throw new \InvalidArgumentException('Frame must be a PNG, JPEG or WebP image'),
+    };
+  }
+}

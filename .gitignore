@@ -1,0 +1,12 @@
+# rune (sentinel)
+vendor/
+.echoes/
+# /rune
+
+# cineva
+node_modules/
+storage/compositions/*
+!storage/compositions/.gitkeep
+storage/renders/*
+!storage/renders/.gitkeep
+.DS_Store

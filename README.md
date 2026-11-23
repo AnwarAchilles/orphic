@@ -6,7 +6,7 @@ Create videos through code.
 
 Cineva is a programmatic video framework designed to create, compose, animate, and render videos using web technologies.
 
-Built upon the DEVNEET development ecosystem, Cineva utilizes native HTML, CSS, and JavaScript as its foundation, with ExuraCSS and ExuraJS helping organize and structure its implementation.
+Built upon the DEVNEET development ecosystem, Cineva utilizes native HTML, CSS, and JavaScript as its foundation, with ExuraCSS, ExuraJS and ExuraPHP helping organize and structure its implementation.
 
 Cineva aims to provide a developer-friendly environment for creating videos through code, without requiring traditional video editing workflows.
 
@@ -66,6 +66,7 @@ Cineva should be suitable for automated video generation, including AI-driven wo
 
 - ExuraCSS — CSS structure and organization.
 - ExuraJS — JavaScript structure and organization.
+- ExuraPHP — HTTP API endpoints (render API, MCP over HTTP).
 
 ### Rendering & Media Processing
 
@@ -260,6 +261,126 @@ The architecture is planned to separate composition, timeline evaluation, render
 
 ---
 
+## Getting Started
+
+Requirements: **PHP 8.1+**, **Composer**, **FFmpeg** (for video export). Optional: **Node.js + Playwright** for headless rendering.
+
+```bash
+composer install
+```
+
+```bash
+php cast seed
+```
+
+```bash
+php cast serve
+```
+
+Open <http://127.0.0.1:8000> — the Studio. Edit the composition JSON, press **Apply** to preview, **Save** to store it, and **Render video** to export MP4 / WebM / MOV / GIF / PNG sequence.
+
+The runite `cast` (shaped with [Rune](https://github.com/devneet-id/rune)) holds every command:
+
+| Cast | Purpose |
+|---|---|
+| `php cast serve [--port=8000] [--public]` | Studio + HTTP API + MCP HTTP endpoint |
+| `php cast mcp` | MCP server over stdio |
+| `php cast mcp-config` | Print the MCP client configuration for this machine |
+| `php cast render --id=<id> [--format=mp4]` | Headless export (needs Node.js + Playwright) |
+| `php cast new --id=<id>` | New composition from the starter example |
+| `php cast seed [--force]` | Copy `examples/*.json` into storage |
+| `php cast list` | List saved compositions |
+| `php cast validate --file=<path>` | Validate a composition file |
+
+---
+
+## Project Structure
+
+```text
+cineva/
+├── cast                     Rune runite — the CLI of the project
+├── core/                    PHP core (PSR-4 Cineva\)
+│   ├── Composition.php      schema v1: normalize + validate (single source of truth)
+│   ├── Store.php            compositions as JSON files
+│   ├── Render.php           render jobs: frames → FFmpeg (+ audio mixing)
+│   ├── Headless.php         drives tools/render.mjs
+│   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
+├── api/routes.php           HTTP API, built with ExuraPHP
+├── public/                  web root
+│   ├── index.php            router (api → ExuraPHP, files, Studio)
+│   ├── index.html           Studio UI (ExuraCSS + ExuraJS modules)
+│   └── assets/
+│       ├── cineva/cineva.js engine: Engine, Player, Exporter, Easing
+│       ├── studio/          Studio modules and layout
+│       └── vendor/exura/    ExuraCSS + ExuraJS (vendored dist)
+├── lib/exura/exura.php      ExuraPHP (vendored dist)
+├── tools/render.mjs         headless renderer (Playwright)
+├── examples/                sample compositions
+├── docs/                    documentation
+└── storage/                 compositions/ and renders/ (git-ignored)
+```
+
+### Rendering pipeline
+
+```text
+composition.json ─► Engine (canvas, deterministic frame N) ─► PNG frames ─► POST api/render/frame
+                                                                                │
+                              video file ◄── FFmpeg (encode + mix audio) ◄── api/render/finish
+```
+
+The same pipeline runs from the Studio button, from `php cast render`, and from the MCP tool `cineva_render_composition`. **Record WebM** is a server-less fallback that records the canvas in real time with MediaRecorder.
+
+---
+
+## MCP Server
+
+Cineva speaks the [Model Context Protocol](https://modelcontextprotocol.io), so an AI can write, preview and render videos.
+
+| Transport | How |
+|---|---|
+| stdio | `php cast mcp` (Rune cast) |
+| HTTP | `POST /api/mcp` while `php cast serve` runs (ExuraPHP route) |
+
+```bash
+claude mcp add cineva -- php /path/to/cineva/cast mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`): run `php cast mcp-config` to print the exact block for your machine.
+
+| Tool | Purpose |
+|---|---|
+| `cineva_schema` | Describe the composition format (call first) |
+| `cineva_list_compositions` / `cineva_get_composition` | Read compositions |
+| `cineva_validate_composition` | Check without saving |
+| `cineva_create_composition` | Save (or replace with `overwrite`) |
+| `cineva_add_scene` | Append / insert a scene |
+| `cineva_delete_composition` | Delete |
+| `cineva_render_composition` | Export to mp4 / webm / mov / gif / png |
+| `cineva_list_renders` | Recent render jobs |
+
+Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard`.
+
+---
+
+## HTTP API
+
+Built with ExuraPHP; every answer is JSON with a `data` key.
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `api/status` | Version, FFmpeg availability, formats |
+| GET | `api/schema` | Composition schema |
+| GET | `api/compositions` | List |
+| GET / POST / DELETE | `api/composition?id=` | Read / save / delete |
+| POST | `api/validate` | Validate a composition |
+| POST | `api/render/start` → `api/render/frame` → `api/render/finish` | Render job |
+| GET | `api/render/job?job=` · `api/render/file?job=` · `api/renders` | Job status, output file, history |
+| POST | `api/mcp` | MCP (JSON-RPC 2.0) |
+
+See [docs/COMPOSITION.md](docs/COMPOSITION.md) for the composition format.
+
+---
+
 ## Example Concept
 
 The following example illustrates the intended composition concept.
@@ -298,66 +419,68 @@ The example is conceptual. The actual API and implementation may change during d
 
 ### Phase 0 — Foundation
 
-- [ ] Initialize repository.
-- [ ] Establish project structure.
-- [ ] Integrate DEVNEET Rune.
-- [ ] Establish ExuraCSS integration.
-- [ ] Establish ExuraJS integration.
-- [ ] Define development conventions.
-- [ ] Establish project documentation.
+- [x] Initialize repository.
+- [x] Establish project structure.
+- [x] Integrate DEVNEET Rune.
+- [x] Establish ExuraCSS integration.
+- [x] Establish ExuraJS integration.
+- [x] Establish ExuraPHP integration (HTTP API).
+- [x] MCP server foundation (stdio via Rune, HTTP via ExuraPHP).
+- [x] Define development conventions.
+- [x] Establish project documentation.
 
 ### Phase 1 — Core
 
-- [ ] Composition system.
-- [ ] Scene system.
-- [ ] Resolution configuration.
-- [ ] Frame rate configuration.
-- [ ] Duration management.
-- [ ] Timeline foundation.
+- [x] Composition system.
+- [x] Scene system.
+- [x] Resolution configuration.
+- [x] Frame rate configuration.
+- [x] Duration management.
+- [x] Timeline foundation.
 
 ### Phase 2 — Timeline Engine
 
-- [ ] Timeline evaluation.
-- [ ] Frame scheduling.
+- [x] Timeline evaluation.
+- [x] Frame scheduling.
 - [ ] Element positioning.
-- [ ] Scene sequencing.
-- [ ] Time-based execution.
+- [x] Scene sequencing.
+- [x] Time-based execution.
 
 ### Phase 3 — Animation Engine
 
 - [ ] Animation primitives.
-- [ ] Property interpolation.
-- [ ] Keyframes.
-- [ ] Easing functions.
+- [x] Property interpolation.
+- [x] Keyframes.
+- [x] Easing functions.
 - [ ] Sequential animations.
 - [ ] Parallel animations.
 - [ ] Animation timing.
 
 ### Phase 4 — Visual System
 
-- [ ] Text elements.
-- [ ] Image elements.
-- [ ] Shape elements.
+- [x] Text elements.
+- [x] Image elements.
+- [x] Shape elements.
 - [ ] SVG support.
 - [ ] HTML elements.
 - [ ] Canvas support.
 
 ### Phase 5 — Rendering Engine
 
-- [ ] Rendering pipeline.
-- [ ] Browser rendering integration.
-- [ ] Frame capture.
-- [ ] Rendering progress.
+- [x] Rendering pipeline.
+- [x] Browser rendering integration.
+- [x] Frame capture.
+- [x] Rendering progress.
 - [ ] Error handling.
-- [ ] Deterministic rendering.
+- [x] Deterministic rendering.
 
 ### Phase 6 — Media Processing
 
-- [ ] FFmpeg integration.
-- [ ] Video encoding.
+- [x] FFmpeg integration.
+- [x] Video encoding.
 - [ ] Audio processing.
 - [ ] Audio synchronization.
-- [ ] Audio mixing.
+- [x] Audio mixing.
 - [ ] Export configuration.
 
 ### Phase 7 — Effects & Transitions
@@ -365,14 +488,14 @@ The example is conceptual. The actual API and implementation may change during d
 - [ ] Basic effects.
 - [ ] Transform effects.
 - [ ] Visual filters.
-- [ ] Scene transitions.
+- [x] Scene transitions.
 - [ ] Custom effects.
 
 ### Phase 8 — Developer Experience
 
-- [ ] CLI.
-- [ ] Preview mode.
-- [ ] Development server.
+- [x] CLI.
+- [x] Preview mode.
+- [x] Development server.
 - [ ] Debugging tools.
 - [ ] Documentation.
 - [ ] Examples.
@@ -423,9 +546,9 @@ These integrations are not part of the initial core scope.
 
 ## Project Status
 
-**Status: Planning**
+**Status: Foundation (v0.1.0)**
 
-Cineva is currently in the planning and architectural design stage.
+The foundation is in place: the Studio, the deterministic canvas engine, export through FFmpeg, and the MCP server. The engine draws on a canvas today; DOM/SVG elements are next.
 
 The architecture, API, technology choices, and implementation details may change as development progresses.
 

@@ -1,0 +1,140 @@
+<?php
+/**
+ * Cineva HTTP API — shaped with ExuraPHP.
+ *
+ * Every route answers JSON (Exura::module). The MCP route speaks raw JSON-RPC, and
+ * the file route streams the rendered video, so both of them leave on their own.
+ */
+
+use Cineva\Cineva;
+use Cineva\Composition;
+use Cineva\Mcp\Server;
+use Cineva\Render;
+use Cineva\Store;
+
+require_once dirname(__DIR__) . '/vendor/autoload.php';
+require_once dirname(__DIR__) . '/lib/exura/exura.php';
+
+Exura::configure(['mode' => getenv('CINEVA_MODE') ?: 'development']);
+
+// a frame upload carries megabytes of base64; answer it first and without echoing the request back
+Exura::module('POST', 'api/render/frame', function () {
+  Exura::configure(['mode' => 'production']);
+  return ['data' => Render::frame((string) Exura::method('job', ''), (int) Exura::method('index', -1), (string) Exura::method('image', ''))];
+});
+
+/*
+ * M C P  —  Streamable HTTP transport (JSON answers, no server-sent stream)
+ */
+Exura::module('POST', 'api/mcp', function () {
+  $answer = Server::handleJson((string) file_get_contents('php://input'));
+  header('Content-Type: application/json');
+  if ($answer === null) {
+    http_response_code(202); // a notification or a response: accepted, nothing to say
+    exit;
+  }
+  http_response_code(200);
+  echo $answer;
+  exit;
+});
+Exura::module(['GET', 'DELETE'], 'api/mcp', function () {
+  header('Allow: POST');
+  Exura::return(['error' => ['message' => 'This MCP endpoint answers POST requests with JSON (no SSE stream).']], 405);
+});
+
+/*
+ * S T A T U S
+ */
+Exura::module('GET', 'api/status', function () {
+  return ['data' => [
+    'name'    => Cineva::NAME,
+    'version' => Cineva::VERSION,
+    'schema'  => Composition::SCHEMA,
+    'ffmpeg'  => Cineva::ffmpeg() !== null,
+    'formats' => Render::FORMATS,
+    'mcp'     => Cineva::url() . '/api/mcp',
+  ]];
+});
+
+Exura::module('GET', 'api/schema', fn() => ['data' => Composition::describe()]);
+
+/*
+ * C O M P O S I T I O N S
+ */
+Exura::module('GET', 'api/compositions', fn() => ['data' => Store::all()]);
+
+Exura::module('GET', 'api/composition', function () {
+  $c = Store::get((string) Exura::method('id', ''));
+  if (!$c) {
+    Exura::return(['error' => ['message' => 'Composition not found']], 404);
+  }
+  return ['data' => $c];
+});
+
+Exura::module(['POST', 'PUT'], 'api/composition', function () {
+  $body = Exura::method();
+  $input = isset($body['composition']) && is_array($body['composition']) ? $body['composition'] : $body;
+  [$c, $errors] = Store::save($input);
+  if ($errors) {
+    Exura::return(['error' => ['message' => 'Invalid composition', 'errors' => $errors]], 422);
+  }
+  return ['data' => $c];
+});
+
+Exura::module('POST', 'api/validate', function () {
+  $c = Composition::normalize(Exura::method());
+  return ['data' => ['valid' => !($errors = Composition::validate($c)), 'errors' => $errors, 'frames' => Composition::frames($c)]];
+});
+
+Exura::module('DELETE', 'api/composition', function () {
+  if (!Store::delete((string) Exura::method('id', ''))) {
+    Exura::return(['error' => ['message' => 'Composition not found']], 404);
+  }
+  return ['data' => ['deleted' => true]];
+});
+
+/*
+ * R E N D E R  —  the browser draws, FFmpeg encodes
+ */
+Exura::module('POST', 'api/render/start', function () {
+  $composition = Exura::method('composition', null);
+  if (!is_array($composition)) {
+    $composition = Store::get((string) Exura::method('id', ''));
+  }
+  if (!$composition) {
+    Exura::return(['error' => ['message' => 'Send a "composition" object or the "id" of a saved one']], 422);
+  }
+  return ['data' => Render::start($composition, (string) Exura::method('format', 'mp4'))];
+});
+
+Exura::module('POST', 'api/render/finish', function () {
+  $job = (string) Exura::method('job', '');
+  $format = Exura::method('format', null);
+  $meta = Render::finish($job, $format ? (string) $format : null);
+  unset($meta['path']);
+  $meta['url'] = 'api/render/file?job=' . rawurlencode($job);
+  return ['data' => $meta];
+});
+
+Exura::module('GET', 'api/render/job', function () {
+  $meta = Render::meta((string) Exura::method('job', ''));
+  unset($meta['path']);
+  return ['data' => $meta];
+});
+
+Exura::module('GET', 'api/renders', fn() => ['data' => Render::jobs((int) Exura::method('limit', 20))]);
+
+Exura::module('GET', 'api/render/file', function () {
+  $file = Render::output((string) Exura::method('job', ''));
+  if (!$file) {
+    Exura::return(['error' => ['message' => 'Render output not found']], 404);
+  }
+  $types = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime', 'gif' => 'image/gif', 'zip' => 'application/zip'];
+  header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'application/octet-stream'));
+  header('Content-Length: ' . filesize($file));
+  header('Content-Disposition: ' . (Exura::method('download', false) ? 'attachment' : 'inline') . '; filename="' . basename($file) . '"');
+  readfile($file);
+  exit;
+});
+
+Exura::fallback();
