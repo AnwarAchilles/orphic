@@ -39,7 +39,7 @@ JSON composition ──► Studio preview ──► Render ──► FFmpeg ─�
 | **Composer** | installing Rune | [getcomposer.org](https://getcomposer.org) |
 | **FFmpeg** | exporting video | Windows: `php cast ffmpeg --install` · macOS: `brew install ffmpeg` · Linux: `sudo apt install ffmpeg` |
 | A domain on **Cloudflare** *(optional)* | using Cineva from Claude.ai | any domain whose DNS is on Cloudflare (free plan is fine) |
-| **Node.js + Playwright** *(optional)* | rendering without a browser (`php cast render`, MCP render tool) | `npm install && npx playwright install chromium` |
+| **Node.js + Playwright** *(optional)* | rendering without opening the Studio (`php cast render`, MCP render tool) | `npm install` — uses Chrome or Edge if installed, otherwise also `npx playwright install chromium` |
 
 `cloudflared` (the tunnel) and FFmpeg on Windows are downloaded for you by **Rune Liberation** into `@liberation/`.
 
@@ -286,7 +286,7 @@ Checks a composition file and prints every problem, or its duration and frame co
 Copies `examples/*.json` into `storage/compositions/`. `--force` overwrites existing ones.
 
 #### `php cast render --id=my-video --format=mp4`
-Exports without opening the Studio: a private server + headless Chromium run the same pipeline as **Render video**. Formats: `mp4`, `webm`, `mov`, `gif`, `png`. Needs Node.js + Playwright.
+Exports without opening the Studio: a private server + a headless browser run the same pipeline as **Render video**. Formats: `mp4`, `webm`, `mov`, `gif`, `png`. Needs Node.js and `npm install` in the Cineva folder. The browser is tried in this order: `CINEVA_CHROMIUM`, Playwright's Chromium, installed Google Chrome, installed Microsoft Edge.
 
 ### Tools
 
@@ -408,7 +408,7 @@ Run `php cast check` first — it names most problems and their fix.
 | `check` → HTTP 502 / 530 | The tunnel runs but the server does not — `php cast start` |
 | `check` → domain does not resolve | Run `php cast start` once with `--hostname` (it creates the DNS record); the domain must be on Cloudflare |
 | Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/api/mcp` |
-| `cineva_render_composition` fails | Install Playwright on the server, or render from the Studio |
+| `php cast render` / `cineva_render_composition` fails | Run `npm install` in the Cineva folder (on the machine that runs the server). `No browser could start` → install Chrome or Edge, or `npx playwright install chromium`. Or render from the Studio |
 | Image / font / audio missing | Put it under `public/` and use a path relative to it |
 
 ---

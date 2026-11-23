@@ -530,7 +530,7 @@ Chanter::cast('check --url --port', function () {
   if (!empty($saved['hostname'])) {
     $line(is_file(cineva_cloudflared_cert()), 'Cloudflare', is_file(cineva_cloudflared_cert()) ? 'authorized' : 'not authorized — php cast tunnel --login', true);
   }
-  $line(cineva_playwright(), 'Playwright', cineva_playwright() ? 'headless render ready' : 'optional — npm install && npx playwright install chromium (for cineva_render_composition)', true);
+  $line(cineva_playwright(), 'Playwright', cineva_playwright() ? 'headless render ready' : 'optional — npm install (for php cast render and cineva_render_composition)', true);
   $local = (bool) @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
   $line($local, 'Local server', $local ? "http://127.0.0.1:$port" : "not running on port $port — php cast start", !str_starts_with($url, 'http://127.0.0.1'));
 

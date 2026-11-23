@@ -280,7 +280,7 @@ class Composition
         [
           'id' => 'intro',
           'duration' => 3,
-          'background' => ['gradient' => ['#101030', '#4360CF'], 'angle' => 135],
+          'background' => ['gradient' => ['#101030', '#5DA6E0'], 'angle' => 135],
           'elements' => [
             [
               'type' => 'text', 'content' => 'Hello, World!', 'x' => '50%', 'y' => '50%',

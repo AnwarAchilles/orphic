@@ -31,17 +31,33 @@ const finish = (result, code = 0) => {
 if (!args.id) finish({ ok: false, error: 'Usage: node tools/render.mjs --id=<composition> [--format=mp4]' }, 1);
 const format = args.format || 'mp4';
 
-/* Playwright: the project's own install first, then a global one */
+/* Playwright (or playwright-core): the project's own install first, then a global one */
 let chromium;
-try {
-  const require = createRequire(path.join(root, 'package.json'));
-  ({ chromium } = require('playwright'));
-} catch {
-  try {
-    ({ chromium } = await import('playwright'));
-  } catch {
-    finish({ ok: false, error: 'Playwright is not installed. Run: npm install && npx playwright install chromium' }, 1);
+const require = createRequire(path.join(root, 'package.json'));
+for (const name of ['playwright', 'playwright-core']) {
+  try { ({ chromium } = require(name)); break; } catch { /* next */ }
+  try { ({ chromium } = await import(name)); break; } catch { /* next */ }
+}
+if (!chromium) {
+  finish({ ok: false, error: 'Playwright is not installed. In the Cineva folder run: npm install' }, 1);
+}
+
+/* A browser: CINEVA_CHROMIUM, Playwright's own Chromium, then the installed Chrome or Edge */
+async function launchBrowser() {
+  const tries = [];
+  if (process.env.CINEVA_CHROMIUM) tries.push(['CINEVA_CHROMIUM', { executablePath: process.env.CINEVA_CHROMIUM }]);
+  tries.push(['Playwright Chromium', {}], ['Google Chrome', { channel: 'chrome' }], ['Microsoft Edge', { channel: 'msedge' }]);
+  const failed = [];
+  for (const [label, options] of tries) {
+    try {
+      const b = await chromium.launch({ headless: true, ...options });
+      log(`browser ${label}`);
+      return b;
+    } catch (e) {
+      failed.push(`${label}: ${e.message.split('\n')[0]}`);
+    }
   }
+  throw new Error(`No browser could start. Run: npx playwright install chromium (or install Chrome / Edge). Tried — ${failed.join(' | ')}`);
 }
 
 const freePort = () => new Promise((done, fail) => {
@@ -82,9 +98,7 @@ try {
   }
   log(`studio  ${base}/?composition=${args.id}`);
 
-  const launch = { headless: true };
-  if (process.env.CINEVA_CHROMIUM) launch.executablePath = process.env.CINEVA_CHROMIUM;
-  browser = await chromium.launch(launch);
+  browser = await launchBrowser();
   const page = await browser.newPage();
   page.on('pageerror', (e) => log(`page error: ${e.message}`));
 
@@ -117,5 +131,5 @@ try {
   });
 } catch (e) {
   await cleanup();
-  finish({ ok: false, error: e.message.split('\n')[0] }, 1);
+  finish({ ok: false, error: e.message.split('\n')[0].slice(0, 600) }, 1);
 }

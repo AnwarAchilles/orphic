@@ -31,7 +31,7 @@
     width: 1280, height: 720, fps: 30, background: '#0b0b12',
     scenes: [{
       id: 'intro', duration: 3,
-      background: { gradient: ['#101030', '#4360CF'], angle: 135 },
+      background: { gradient: ['#101030', '#5DA6E0'], angle: 135 },
       elements: [{
         type: 'text', content: 'Hello, World!', x: '50%', y: '50%', fontSize: 96, fontWeight: 800, color: '#ffffff',
         animation: [{ opacity: [0, 1], y: ['56%', '50%'], duration: 1, easing: 'easeOutCubic' }],
@@ -333,6 +333,7 @@
     player.onFrame((frame) => {
       const fps = Studio.engine.fps;
       scrubber.value = frame;
+      scrubber.style.setProperty('--pct', `${(frame / Math.max(Studio.engine.totalFrames - 1, 1)) * 100}%`);
       $('#time').textContent = `${clock(frame / fps)} / ${clock(Studio.engine.duration)}`;
       $('#frame').textContent = `${frame} / ${Math.max(Studio.engine.totalFrames - 1, 0)}`;
       $('#btn-play').textContent = player.playing ? '❚❚' : '▶';
