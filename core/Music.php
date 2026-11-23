@@ -8,7 +8,7 @@ namespace Cineva;
  * Background music from Openverse (api.openverse.org): an open search over Jamendo, Freesound,
  * ccMixter, Wikimedia and more, limited to free licenses that allow use in videos —
  * CC0, Public Domain Mark and CC BY (credit the artist). Downloaded tracks are kept in
- * public/assets/music/ with their license in library.json, and reused offline.
+ * dist/assets/music/ with their license in library.json, and reused offline.
  */
 class Music
 {
@@ -24,7 +24,7 @@ class Music
 
   public static function dir(): string
   {
-    $dir = Cineva::path('public/assets/music');
+    $dir = Cineva::path('dist/assets/music');
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }
@@ -123,10 +123,10 @@ class Music
     return $entry;
   }
 
-  /** Every audio file in public/assets/music, with its license when it came from Openverse. */
+  /** Every audio file in dist/assets/music, with its license when it came from Openverse. */
   public static function library(): array
   {
-    $dir = Cineva::path('public/assets/music');
+    $dir = Cineva::path('dist/assets/music');
     if (!is_dir($dir)) {
       return [];
     }
@@ -145,7 +145,7 @@ class Music
   public static function remove(string $file): bool
   {
     $file = basename($file);
-    $path = Cineva::path('public/assets/music/' . $file);
+    $path = Cineva::path('dist/assets/music/' . $file);
     $meta = self::meta();
     unset($meta[$file]);
     self::saveMeta($meta);
@@ -199,7 +199,7 @@ class Music
 
   private static function meta(): array
   {
-    $file = Cineva::path('public/assets/music/library.json');
+    $file = Cineva::path('dist/assets/music/library.json');
     return is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
   }
 

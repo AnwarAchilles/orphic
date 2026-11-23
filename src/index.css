@@ -485,3 +485,17 @@ exura-library { flex: 1; min-width: 0; }
 #canvas { cursor: zoom-in; }
 .stage-wrap:fullscreen #canvas { cursor: zoom-out; }
 
+
+/* ── pages: the <exura-*-page> wrappers do not box anything ── */
+exura-studio-page, exura-narrator-page, exura-music-page { display: contents; }
+
+/* ── timeline controls ───────────────────────────── */
+.timeline .block { position: relative; cursor: pointer; }
+.block-tools { display: flex; align-items: center; gap: 2px; margin-top: 4px; opacity: .55; transition: opacity .15s var(--ease); }
+.timeline .block:hover .block-tools, .timeline .block.active .block-tools { opacity: 1; }
+.block-tools button {
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--text); font-size: .7rem; line-height: 1; cursor: pointer;
+}
+.block-tools button:hover { border-color: var(--primary-line); color: var(--primary); }
+.block-tools b { font-size: .72rem; font-weight: 600; padding: 0 4px; font-family: var(--font-code); cursor: text; user-select: none; }

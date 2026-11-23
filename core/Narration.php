@@ -6,14 +6,14 @@ namespace Cineva;
  * Narration
  *
  * Voice-over files generated in the browser (text-to-speech recorded in the Studio)
- * are kept in public/assets/narration/<composition>/<scene>-<hash>.<ext>, so the
+ * are kept in dist/assets/narration/<composition>/<scene>-<hash>.<ext>, so the
  * player can play them and FFmpeg can mix them like any audio track.
  */
 class Narration
 {
   public static function root(): string
   {
-    return Cineva::path('public/assets/narration');
+    return Cineva::path('dist/assets/narration');
   }
 
   /**
@@ -48,7 +48,7 @@ class Narration
     return [$c, $done];
   }
 
-  /** One scene: edge-tts → MP3 in public/assets/narration/<composition>/. */
+  /** One scene: edge-tts → MP3 in dist/assets/narration/<composition>/. */
   public static function synthesize(string $composition, string $scene, array $v): array
   {
     $voice = EdgeTts::voiceFor($v['voice'], $v['lang']);
@@ -80,7 +80,7 @@ class Narration
     }
   }
 
-  /** Save one recorded narration. Returns its src (relative to public/). */
+  /** Save one recorded narration. Returns its src (relative to dist/). */
   public static function save(string $composition, string $scene, string $hash, string $audio): array
   {
     $composition = Composition::slug($composition);

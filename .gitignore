@@ -16,7 +16,7 @@ storage/renders/*
 !@liberation/README.md
 
 # narration voice files generated in the Studio
-public/assets/narration/
+dist/assets/narration/
 storage/voice-test.mp3
 
-public/assets/music/
+dist/assets/music/

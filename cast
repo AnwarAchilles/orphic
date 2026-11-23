@@ -35,6 +35,8 @@ use Rune\Chanter\Manifest as Chanter;
 use Rune\Forger\Manifest as Forger;
 use Rune\Keeper\Manifest as Keeper;
 use Rune\Specter\Manifest as Specter;
+use Rune\Cipher\Manifest as Cipher;
+use Rune\Crafter\Manifest as Crafter;
 #sentinel-manifest
 
 Aether::ether()::essence()::entity();
@@ -44,6 +46,8 @@ Chanter::ether()::essence()::entity();
 Forger::ether()::essence()::entity();
 Keeper::ether()::essence()::entity();
 Specter::ether()::essence()::entity();
+Cipher::ether()::essence()::entity();
+Crafter::ether()::essence()::entity();
 #sentinel-awaken
 
 
@@ -60,6 +64,35 @@ Keeper::begin();
 #sentinel-flow-begin
 
 // ✦ Main logic lives here
+
+/**
+ * B U I L D  —  src/ → dist/ with Crafter (the relic-web-exura way)
+ *   php cast build
+ *     dist/index.php   the UI: src/vessel/{exura.css, exura.js, cineva.js} + src/index.{head.html, html, css, js, php}
+ *     dist/api.php     the API: src/vessel/exura.php + src/api.php (every /api/* request)
+ * Edit only src/. Exura itself lands in src/vessel/ with `php exura setup`.
+ */
+Chanter::cast('build', function () {
+  Crafter::item('ui', function () {
+    Crafter::seed('DIST', __DIR__ . '/dist/index.php');
+    Crafter::seed('TYPE', 'plain');
+    Crafter::seed('LANGUAGE', ['html', 'css', 'js', 'php']);
+    foreach (['vessel/exura.css', 'vessel/exura.js', 'vessel/cineva.js',
+      'index.head.html', 'index.html', 'index.css', 'index.js', 'index.php'] as $file) {
+      Crafter::shard(__DIR__ . '/src/' . $file);
+    }
+  });
+  Crafter::spark('ui');
+
+  Crafter::item('api', function () {
+    Crafter::seed('DIST', __DIR__ . '/dist/api.php');
+    Crafter::seed('TYPE', 'plain');
+    Crafter::seed('LANGUAGE', ['php']);
+    Crafter::shard(__DIR__ . '/src/vessel/exura.php');
+    Crafter::shard(__DIR__ . '/src/api.php');
+  });
+  Crafter::spark('api');
+}, 'Bundle src/ into dist/index.php (UI) and dist/api.php (API)');
 
 /**
  * C I N E V A
@@ -107,8 +140,8 @@ Chanter::cast('serve --host --port --public --url', function () {
     escapeshellarg(PHP_BINARY),
     '-d post_max_size=512M', '-d upload_max_filesize=512M', '-d memory_limit=1024M', '-d max_execution_time=0',
     '-S ' . $host . ':' . $port,
-    '-t ' . escapeshellarg(__DIR__ . '/public'),
-    escapeshellarg(__DIR__ . '/public/index.php'),
+    '-t ' . escapeshellarg(__DIR__ . '/dist'),
+    escapeshellarg(__DIR__ . '/dist/index.php'),
   ]);
 
   Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} STUDIO {{color-secondary}}v" . Cineva::VERSION . "{{color-end}}");
@@ -653,9 +686,9 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
  */
 Chanter::cast('lint', function () {
   $files = array_merge(
-    [__FILE__, __DIR__ . '/public/index.php', __DIR__ . '/api/routes.php'],
+    [__FILE__, __DIR__ . '/src/index.php', __DIR__ . '/src/api.php', __DIR__ . '/dist/index.php', __DIR__ . '/dist/api.php'],
     glob(__DIR__ . '/core/*.php') ?: [], glob(__DIR__ . '/core/*/*.php') ?: [],
-    glob(__DIR__ . '/public/assets/cineva/*.js') ?: [], glob(__DIR__ . '/public/assets/studio/*.js') ?: []
+    [__DIR__ . '/src/index.js', __DIR__ . '/src/vessel/cineva.js']
   );
   $node = trim((string) shell_exec(PHP_OS_FAMILY === 'Windows' ? 'where node 2>NUL' : 'command -v node 2>/dev/null')) !== '';
   $failed = 0;
@@ -764,7 +797,7 @@ Chanter::cast('voice --install --test', function () {
 
 /**
  * M U S I C  —  free background music (Openverse: CC0 / Public Domain / CC BY)
- *   php cast music                                  the local library (public/assets/music)
+ *   php cast music                                  the local library (dist/assets/music)
  *   php cast music --search="calm piano"            search Openverse (--page= --length=short|medium|long)
  *   php cast music --get=<openverse-id>             download into the library
  *   php cast music --use=<file|id> --id=<comp>      set it as the background music of a composition
@@ -798,7 +831,7 @@ Chanter::cast('music --search --page --length --get --use --id --volume --duck',
       return;
     }
     $list = Music::library();
-    Whisper::echo("{{nl}} {{color-primary}}Music library{{color-end}} {{color-secondary}}public/assets/music{{color-end}}{{nl}}{{nl}}");
+    Whisper::echo("{{nl}} {{color-primary}}Music library{{color-end}} {{color-secondary}}dist/assets/music{{color-end}}{{nl}}{{nl}}");
     foreach ($list as $e) {
       Whisper::echo(" · {$e['file']} {{color-secondary}}— {$e['creator']} · {$e['license']}{{color-end}}{{nl}}");
     }

@@ -1,6 +1,8 @@
 <?php
 /**
  * Cineva HTTP API — shaped with ExuraPHP.
+ * Built with ExuraPHP (src/vessel/exura.php) into dist/api.php by `php cast build`;
+ * dist/index.php hands it every /api/* request.
  *
  * Every route answers JSON (Exura::module). The MCP route speaks raw JSON-RPC, and
  * the file route streams the rendered video, so both of them leave on their own.
@@ -14,8 +16,11 @@ use Cineva\Narration;
 use Cineva\Render;
 use Cineva\Store;
 
+// dist/api.php → the project root is one folder up
 require_once dirname(__DIR__) . '/vendor/autoload.php';
-require_once dirname(__DIR__) . '/lib/exura/exura.php';
+if (!class_exists('Exura')) {
+  require_once __DIR__ . '/vessel/exura.php'; // src/api.php run unbundled
+}
 
 Exura::configure(['mode' => getenv('CINEVA_MODE') ?: 'development']);
 

@@ -1,0 +1,254 @@
+<!-- C I N E V A — one page per <exura-*-page>; each routes itself (src/index.js) -->
+
+<exura-studio-page>
+
+
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="./" class="active">Studio</a>
+        <a href="narrator" id="tab-narrator">Narrator</a>
+        <a href="music" id="tab-music">Music</a>
+      </nav>
+    </div>
+
+    <exura-library>
+      <div class="library">
+        {{{select}}}
+        <button button="sm" onclick="library.create()" title="New composition from the starter example">New</button>
+        <button button="sm" onclick="library.refresh()" title="Reload the list">↻</button>
+      </div>
+    </exura-library>
+
+    <exura-health>
+      <div class="status">
+        <span class="dot {{api}}"></span><span class="muted">API</span>
+        <span class="dot {{ffmpeg}}"></span><span class="muted">FFmpeg</span>
+        <span class="muted">v{{version}}</span>
+      </div>
+    </exura-health>
+  </header>
+
+  <main class="studio">
+
+    <!-- E D I T O R -->
+    <section class="panel editor">
+      <div class="panel-head">
+        <span text="bold">Composition</span>
+        <div class="actions">
+          <button button="sm" onclick="editor.format()" title="Format JSON">{ }</button>
+          <button button="sm" onclick="editor.apply()" title="Apply (Ctrl+Enter)">Apply</button>
+          <button button="primary sm" onclick="editor.save()" title="Save to storage (Ctrl+S)">Save</button>
+        </div>
+      </div>
+      <textarea id="source" spellcheck="false" aria-label="Composition JSON"></textarea>
+      <exura-editor>
+        <div class="messages {{tone}}">{{{message}}}</div>
+      </exura-editor>
+    </section>
+
+    <!-- S T A G E -->
+    <section class="stage-wrap" id="stage-wrap">
+      <div class="stage" id="stage">
+        <canvas id="canvas" width="1280" height="720"></canvas>
+      </div>
+
+      <div class="transport">
+        <button button="sm" id="btn-start" title="First frame (Home)">⏮</button>
+        <button button="sm" id="btn-prev" title="Previous frame (←)">◀︎</button>
+        <button button="primary sm" id="btn-play" title="Play / pause (Space)">▶</button>
+        <button button="sm" id="btn-next" title="Next frame (→)">▶︎</button>
+        <button button="sm" id="btn-end" title="Last frame (End)">⏭</button>
+        <input type="range" id="scrubber" min="0" max="0" value="0" step="1" aria-label="Timeline">
+        <span class="time" id="time">00:00.00 / 00:00.00</span>
+        <span class="frame muted" id="frame">0 / 0</span>
+        <button button="sm" id="btn-full" title="Full screen (F)">⛶</button>
+      </div>
+
+      <exura-timeline>
+        <div class="timeline">{{{blocks}}}</div>
+      </exura-timeline>
+    </section>
+
+    <!-- E X P O R T -->
+    <aside class="panel side">
+      <exura-inspector>
+        <div class="panel-head"><span text="bold">{{title}}</span></div>
+        <dl class="facts">
+          <dt>Resolution</dt><dd>{{width}} × {{height}}</dd>
+          <dt>Frame rate</dt><dd>{{fps}} fps</dd>
+          <dt>Duration</dt><dd>{{duration}} s</dd>
+          <dt>Frames</dt><dd>{{frames}}</dd>
+          <dt>Scenes</dt><dd>{{scenes}}</dd>
+          <dt>Audio</dt><dd>{{audio}}</dd>
+        </dl>
+      </exura-inspector>
+
+
+      <exura-narrator>
+        <div class="panel-head"><span text="bold">Narration</span><span class="small">{{count}}</span></div>
+        <div class="export">
+          <div class="note small">{{{note}}}</div>
+          <button button="sm" onclick="narrator.open()">Open Narrator →</button>
+        </div>
+      </exura-narrator>
+
+      <exura-exporter>
+        <div class="panel-head"><span text="bold">Export</span></div>
+        <div class="export">
+          <label class="field">
+            <span class="muted">Format</span>
+            {{{select}}}
+          </label>
+          <button button="primary" class="wide" onclick="exporter.run('server')" data-busy="{{busy}}">Render video</button>
+          <div class="row">
+            <button button="sm" onclick="exporter.run('browser')" title="Record WebM in this browser, no server needed" data-busy="{{busy}}">Record WebM</button>
+            <button button="sm" onclick="exporter.snapshot()" title="Save the current frame as PNG">Snapshot</button>
+            <button button="sm" onclick="exporter.cancel()" data-busy="{{idle}}">Cancel</button>
+          </div>
+          <div class="progress"><div class="progress-fill" style="width: {{percent}}%"></div></div>
+          <div class="muted small">{{note}}</div>
+          <div class="results">{{{results}}}</div>
+        </div>
+      </exura-exporter>
+    </aside>
+  </main>
+</exura-studio-page>
+
+<exura-narrator-page>
+
+
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="./" id="tab-studio">Studio</a>
+        <a href="narrator" class="active">Narrator</a>
+        <a href="music" id="tab-music">Music</a>
+      </nav>
+    </div>
+
+    <exura-picker>
+      <div class="library">{{{select}}}</div>
+    </exura-picker>
+
+    <div class="status">
+      <span class="dot" id="dot-api"></span><span class="muted">API</span>
+      <span class="muted" id="dirty"></span>
+    </div>
+  </header>
+
+  <main class="narrator-page">
+
+    <!-- V O I C E -->
+    <aside class="panel">
+      <exura-voice>
+        <div class="panel-head"><span text="bold">Voice</span></div>
+        <div class="export">
+          <label class="field">
+            <span class="muted">Engine</span>
+            {{{engine}}}
+          </label>
+          <div class="note small">{{{engineNote}}}</div>
+          <label class="field">
+            <span class="muted">Language</span>
+            {{{lang}}}
+          </label>
+          <label class="field">
+            <span class="muted">Voice</span>
+            {{{voice}}}
+          </label>
+          <label class="field">
+            <span class="muted">Speed <b class="value">{{rate}}×</b></span>
+            <input type="range" min="0.5" max="2" step="0.05" value="{{rate}}" oninput="voice.live(this)" onchange="voice.set('rate', this.value)">
+          </label>
+          <label class="field">
+            <span class="muted">Pitch <b class="value">{{pitch}}</b></span>
+            <input type="range" min="0.5" max="1.5" step="0.05" value="{{pitch}}" oninput="voice.live(this)" onchange="voice.set('pitch', this.value)">
+          </label>
+          <label class="field">
+            <span class="muted">Volume <b class="value">{{volume}}</b></span>
+            <input type="range" min="0" max="1" step="0.05" value="{{volume}}" oninput="voice.live(this)" onchange="voice.set('volume', this.value)">
+          </label>
+          <label class="field">
+            <span class="muted">Start after <b class="value">{{delay}} s</b> in each scene</span>
+            <input type="range" min="0" max="2" step="0.1" value="{{delay}}" oninput="voice.live(this)" onchange="voice.set('delay', this.value)">
+          </label>
+          <div class="row">
+            <button button="sm" onclick="voice.test()">Test voice</button>
+            <button button="sm" onclick="voice.release()" title="Stop sharing this tab">Stop sharing</button>
+          </div>
+        </div>
+      </exura-voice>
+    </aside>
+
+    <!-- S C E N E S -->
+    <section class="panel scenes-panel">
+      <exura-summary>
+        <div class="panel-head">
+          <span><span text="bold">Script</span> <span class="small">{{{stats}}}</span></span>
+          <div class="actions">
+            <button button="sm" onclick="summary.save()" title="Save (Ctrl+S)">Save</button>
+            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Make the voice of every scene that needs one">{{action}} missing</button>
+            <button button="sm" onclick="summary.studio()">Open in Studio →</button>
+          </div>
+        </div>
+        <div class="note small summary-note">{{{note}}}</div>
+      </exura-summary>
+      <div class="scene-list" id="scene-list"></div>
+    </section>
+  </main>
+</exura-narrator-page>
+
+<exura-music-page>
+
+
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="./" id="tab-studio">Studio</a>
+        <a href="narrator" id="tab-narrator">Narrator</a>
+        <a href="music" class="active">Music</a>
+      </nav>
+    </div>
+    <div class="library"><select id="picker" aria-label="Composition"></select></div>
+    <div class="status">
+      <span class="dot" id="dot-api"></span><span class="muted">API</span>
+    </div>
+  </header>
+
+  <main class="narrator-page music-page">
+
+    <!-- C U R R E N T   M U S I C -->
+    <aside class="panel">
+      <div class="panel-head"><span text="bold">Background music</span></div>
+      <div class="export" id="current">
+        <div class="note small">Loading…</div>
+      </div>
+    </aside>
+
+    <!-- S E A R C H  +  L I B R A R Y -->
+    <section class="panel scenes-panel">
+      <div class="panel-head">
+        <form class="music-search" id="search">
+          <input type="search" id="q" placeholder="Search free music: calm piano, upbeat, lofi, cinematic…" autocomplete="off">
+          <select id="length" aria-label="Length">
+            <option value="">Any length</option>
+            <option value="short">Short (&lt; 30 s)</option>
+            <option value="medium">Medium</option>
+            <option value="long">Long</option>
+          </select>
+          <button button="primary sm" type="submit">Search</button>
+        </form>
+      </div>
+      <div class="moods" id="moods"></div>
+      <div class="note small summary-note" id="note">Free music from <a href="https://openverse.org" target="_blank" rel="noopener">Openverse</a> — only CC0, Public Domain and CC BY (credit the artist), so it can be used in your videos.</div>
+      <div class="scene-list" id="list"></div>
+    </section>
+  </main>
+</exura-music-page>

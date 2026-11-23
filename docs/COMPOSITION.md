@@ -10,7 +10,7 @@ Style is built in layers — use as many as you like:
 4. **Scene dressing** — animated backgrounds, camera, particles, overlays, transitions.
 5. **Keyframe animation** — any property, any easing, for everything else.
 
-The single source of truth is `core/Composition.php` (normalize + validate); the browser engine `public/assets/cineva/cineva.js` reads the same document. AI clients get this description with the MCP tool `cineva_schema`. Everything is deterministic (seeded particles, closed-form motion): frame N is always the same picture in preview and export.
+The single source of truth is `core/Composition.php` (normalize + validate); the browser engine `src/vessel/cineva.js` reads the same document. AI clients get this description with the MCP tool `cineva_schema`. Everything is deterministic (seeded particles, closed-form motion): frame N is always the same picture in preview and export.
 
 ```json
 {
@@ -56,7 +56,7 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `overlay` | — | film look over every frame, see [Overlay](#overlay) |
 | `fonts` | `[]` | `{ family, src }` font files, or `{ google: "Family:wght@400;800" }` |
 | `scenes` | — | required |
-| `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `public/`; mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
+| `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `dist/`; mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
 | `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every scene narration, see [Narration](#narration) |
 
 ## Formats

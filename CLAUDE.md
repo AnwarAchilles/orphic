@@ -5,7 +5,7 @@ Programmatic video framework: JSON composition → browser canvas engine → FFm
 ## Stack (DEVNEET ecosystem — keep it)
 - **Rune** (`devneet/rune`, Composer): the runite `cast` is the CLI. Modes: Liberation unlocked (`Rune\Ethereal::liberation()`), tools kept in `@liberation/<name>@latest/` via `php cast sentinel --runtime-url=<url> --name=<name>@latest` (Rune unpacks only zip / tar.gz / tar.bz2 / tar by URL suffix; needs PHP ≥ 8.2).
 - **ExuraPHP** (`lib/exura/exura.php`, vendored): HTTP API, `Exura::module(method, route, fn)`, JSON with `data`.
-- **ExuraJS / ExuraCSS** (`public/assets/vendor/exura/`, vendored): Studio UI modules (`Exura.module(function name(){})` + `<exura-name>` templates, `{{x}}` escaped, `{{{x}}}` raw) and attribute styling.
+- **ExuraJS / ExuraCSS** (`src/vessel/`, installed by `php exura setup`): Studio UI modules (`Exura.module(function name(){})` + `<exura-name>` templates, `{{x}}` escaped, `{{{x}}}` raw) and attribute styling.
 - No Node/Playwright (removed on purpose). No Motion / anime.js: they drive DOM in real time; the engine needs closed-form, seekable values per frame, so easings (incl. cubic-bezier/steps), stagger and presets are implemented natively in cineva.js.
 
 ## Layout
@@ -14,17 +14,26 @@ cast                      Rune runite: every command (casts below)
 core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normalize/validate/warnings/narration*),
                           Store (storage/compositions/*.json), Render (jobs, FFmpeg via proc_open args, run()),
                           Narration (save/generate/preview voice files), EdgeTts (python -m edge_tts),
-                          Liberation (find kept binaries, shallowest), Music (Openverse search/download, library public/assets/music + library.json, use()), Mcp/{Server,Tools,Resources,Prompts,RpcException}
-api/routes.php            ExuraPHP routes (status, compositions, validate, render/*, narration*, mcp)
-public/index.php          router: /api → routes, files, /narrator → narrator.html, /music → music.html, else index.html (Studio)
-public/assets/cineva/cineva.js   engine: Easing/easingOf, THEMES, PRESETS, LOOPS, Engine (prepare → tokens/styles/fx, draw), Player, Exporter, Narrator, normalize, narrationHash
-public/assets/studio/     studio.js (Studio modules, full screen on #stage-wrap, New asks the format), narrator.js (Narrator page), music.js (Music page), studio.css (tokens, primary #5DA6E0)
+                          Liberation (find kept binaries, shallowest), Music (Openverse search/download, library dist/assets/music + library.json, use()), Mcp/{Server,Tools,Resources,Prompts,RpcException}
+src/                      THE WEB — edit here, then `php cast build` (Rune Crafter, relic-web-exura style):
+  index.head.html         <head>
+  index.html              <body>: <exura-studio-page> / <exura-narrator-page> / <exura-music-page> templates
+  index.css               look (tokens, primary #5DA6E0)
+  index.js                bootStudio/bootNarrator/bootMusic + classes PageStudio/PageNarrator/PageMusic
+                          (ExuraJS class modules, `static name`, `routed()` → this.router(path) else dom.remove())
+  index.php               front door: /api/* → require dist/api.php; static files; else the page
+  api.php                 ExuraPHP routes (status, compositions, validate, render/*, narration*, music*, mcp)
+  vessel/                 exura.css, exura.js, exura.php (php exura setup), cineva.js (engine: Easing, THEMES,
+                          PRESETS, LOOPS, FORMATS, Engine, Player, Exporter, Narrator, normalize, narrationHash)
+dist/                     web root, BUILT (committed): index.php = UI (vessel css/js + src/index.*), api.php = vessel exura.php + src/api.php;
+                          dist/assets/ = user media, narration (git-ignored), music (git-ignored)
+exura                     runite: installs Exura into src/vessel/ (EXURA_DIST)
 examples/                 cineva-intro.json (with narration), hello-cineva.json
-storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
+storage/, dist/assets/narration|music/, @liberation/, .echoes/   git-ignored
 ```
 
 ## Casts
-`setup` (wizard: FFmpeg, examples, hostname, cloudflared login) · `start` (serve + tunnel in Specter windows; `--hostname` remembered via `Specter::soul('cineva-start')`, `--quick`, `--local`, `--forget`) · `check` (machine + MCP endpoint diagnosis, `--url`) · `serve` (`--port --url --public`) · `tunnel` (`--install --login --name --hostname --token`) · `ffmpeg` (`--install`, Windows via Liberation; brew/apt hint otherwise) · `voice` (`--install` portable Python + `pip install edge-tts`, `--test`) · `narrate --id [--all]` · `music` (`--search --get --use --id`) · `mcp` (stdio) · `mcp-config` · `new` · `seed [--force]` · `list` · `validate --file` · `lint` (php -l + node --check all files — run after edits).
+`build` (src/ → dist/index.php + dist/api.php; run after every UI/API edit) · `setup` (wizard: FFmpeg, examples, hostname, cloudflared login) · `start` (serve + tunnel in Specter windows; `--hostname` remembered via `Specter::soul('cineva-start')`, `--quick`, `--local`, `--forget`) · `check` (machine + MCP endpoint diagnosis, `--url`) · `serve` (`--port --url --public`) · `tunnel` (`--install --login --name --hostname --token`) · `ffmpeg` (`--install`, Windows via Liberation; brew/apt hint otherwise) · `voice` (`--install` portable Python + `pip install edge-tts`, `--test`) · `narrate --id [--all]` · `music` (`--search --get --use --id`) · `mcp` (stdio) · `mcp-config` · `new` · `seed [--force]` · `list` · `validate --file` · `lint` (php -l + node --check all files — run after edits).
 
 ## Style system (composition)
 Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved in `Engine.prepare`, never in `content`) → `styles` (named, merged under the element; PHP `Composition::styled`) → `in`/`out`/`loop` presets (`effectOf` + `effectAt`; text `split` letter/word/line + `stagger`; `mask-*` clips, `wipe*` reveal, `typewriter`) → scene `background` (gradient+spin, radial, blobs, image, grid/dots), `camera`, `overlay` (grain/vignette/scanlines/letterbox/tint), transitions (16) → raw `animation`. Elements: text (box, counter, gradient color), rect, circle (progress ring), polygon, star, line, path (SVG d, progress draw-on), image, particles (seeded modes). Preset/theme/transition names exist in BOTH `cineva.js` and `Composition.php` constants — keep in sync, plus `describe()` and docs/COMPOSITION.md.
@@ -41,12 +50,13 @@ Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `d
 - Composition schema mirrored in PHP (`core/Composition.php`) and JS (`normalize`, `voiceOf`, `narrationHash` = sha256 of `engine|text|voice|lang|rate|pitch`, 16 hex — must stay identical). A narration `src` is dropped server-side when its hash no longer matches.
 - `Composition::validate` blocks saving; non-blocking issues go to `Composition::warnings` (e.g. voice longer than scene).
 - **Narration engines**: `edge` (default) = Microsoft neural voices via **edge-tts in Python** on the server (direct browser/PHP WebSocket to Microsoft → HTTP 403, dead end); `browser` = speechSynthesis + `getDisplayMedia` tab-audio Record (OS/“Online (Natural)” voices are NOT captured; Google voices in Chrome are). Piper has no Indonesian.
+- Crafter strips `<script>`, `</script>` from JS, `<style>` from HTML/CSS and `<?php`, `<?=`, `?>` from PHP shards — never put those strings in src. Pages are removed from the DOM when their route does not match, so duplicate ids across pages are fine.
 - ExuraJS templates: no placeholders inside `<select>` or as bare attributes (parser mangles them) — render whole `<select>` via `{{{select}}}`, use `data-busy="{{busy}}"`. Don't name modules after window builtins (`status` broke → `health`). Re-render replaces innerHTML: keep textareas/sliders out of re-rendered templates or update labels only (`voice.live`).
 - MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 11 tools incl. `cineva_generate_narration`, `cineva_search_music`, `cineva_add_music`. No auth yet — public tunnel = open server (warn the owner).
 - Users fixed PHP SSL with `curl.cainfo`/`openssl.cafile` → existing `cacert.pem` in their PHP folder; Sentinel downloads need `-d memory_limit=-1` (big zips) — `cineva_liberate()` does it.
 
 ## Workflow
-Code, `php cast lint`, commit, push to `main`. Keep README (tutorial + cast reference) and `docs/COMPOSITION.md` in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
+Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (incl. dist/), push to `main`. Keep README (tutorial + cast reference) and `docs/COMPOSITION.md` in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
 
 ## Open ideas
 Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.

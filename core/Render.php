@@ -298,13 +298,13 @@ class Render
     return $format;
   }
 
-  /** Resolve an asset path (relative to public/) to a real file inside the project, or null. */
+  /** Resolve an asset path (relative to dist/) to a real file inside the project, or null. */
   public static function asset(string $src): ?string
   {
     if ($src === '' || preg_match('#^[a-z]+://#i', $src)) {
       return null;
     }
-    $public = realpath(Cineva::path('public'));
+    $public = realpath(Cineva::path('dist'));
     $file = realpath($public . '/' . ltrim($src, '/'));
     return ($file && $public && str_starts_with($file, $public) && is_file($file)) ? $file : null;
   }

@@ -6,7 +6,7 @@ namespace Cineva;
  * Composition
  *
  * The single source of truth for the shape of a Cineva composition (schema v1).
- * The browser engine (public/assets/cineva/cineva.js) reads the same document;
+ * The browser engine (dist/assets/cineva/cineva.js) reads the same document;
  * this class normalizes it (fills defaults) and validates it, so every entrance —
  * the Studio, the HTTP API and the MCP server — speaks one language.
  */
@@ -472,7 +472,7 @@ class Composition
         'overlay' => '{grain: 0-1, vignette: 0-1, scanlines: 0-1, letterbox: 0-0.4 (bar height), tint: color} over every frame; a scene may override',
         'fonts' => 'list of {family, src} font files or {google: "Family:wght@400;800"}, optional',
         'scenes' => 'list of scenes (required)',
-        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to public/. For background music use cineva_search_music + cineva_add_music (looped, ducked under the narration)',
+        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to dist/. For background music use cineva_search_music + cineva_add_music (looped, ducked under the narration)',
         'narrator' => 'defaults for every scene narration: {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
           . 'or "browser" (a browser voice, recorded by the user), lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3}',
       ],

@@ -1,0 +1,1161 @@
+/*
+ * C I N E V A — UI
+ * Built into dist/index.php with src/index.head.html, src/index.html, src/index.css and the
+ * vessel (exura.css, exura.js, cineva.js) by `php cast build`.
+ *
+ * ExuraJS, one class per <exura-*>: `static async start()` wakes it and it routes itself.
+ *   <exura-studio-page>     PageStudio     /            editor · stage · timeline · export
+ *   <exura-narrator-page>   PageNarrator   /narrator    voice-over, scene by scene
+ *   <exura-music-page>      PageMusic      /music       free background music (Openverse)
+ * A link is a plain <a href="narrator">: the server answers the same page, the matching module
+ * boots, the others are removed (so their ids never clash).
+ */
+
+/* bootStudio — the page as it boots (runs only on its route) */
+function bootStudio() {
+/*
+ * C I N E V A — Studio
+ * The web UI around the engine, organized as ExuraJS modules:
+ *   health · library · editor · inspector · timeline · exporter
+ * The transport (play, seek, scrub) talks to the Cineva.Player directly.
+ */
+(function () {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const esc = Exura.escape;
+  const params = new URLSearchParams(location.search);
+
+  const Studio = {
+    base: '',
+    online: false,
+    engine: new Cineva.Engine($('#canvas')),
+    player: null,
+    composition: null,
+  };
+  Studio.player = new Cineva.Player(Studio.engine);
+
+  const pad = (n, size = 2) => String(Math.floor(n)).padStart(size, '0');
+  const clock = (s) => `${pad(s / 60)}:${pad(s % 60)}.${pad((s % 1) * 100)}`;
+  const kb = (bytes) => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`);
+
+  /** Fallback when the API is not running (the page opened as a plain file or on a static host). */
+  const STARTER = {
+    id: 'hello-cineva',
+    title: 'Hello Cineva',
+    width: 1920, height: 1080, fps: 30, theme: 'midnight', background: '$bg',
+    overlay: { grain: 0.05, vignette: 0.45 },
+    scenes: [{
+      id: 'intro', duration: 4,
+      background: { base: '$bg', blobs: ['$primary/60', '$accent/50', '$surface'] },
+      camera: { zoom: [1, 1.06] },
+      elements: [
+        { type: 'particles', mode: 'bokeh', colors: ['$primary', '$accent'], count: 14 },
+        { type: 'text', content: 'Hello, World!', x: '50%', y: '50%', fontSize: 150, fontWeight: 800,
+          in: { preset: 'mask-up', split: 'word', delay: 0.3 }, out: 'fade' },
+      ],
+    }],
+  };
+
+  /* ─────────────────────────── load / apply ─────────────────────────── */
+
+  async function load(composition, { keepFrame = false } = {}) {
+    const frame = Studio.player.frame;
+    Studio.player.pause();
+    const c = await Studio.engine.load(composition);
+    Studio.composition = c;
+    Studio.player.prepareAudio();
+    Studio.player.seek(keepFrame ? frame : 0);
+    $('#scrubber').max = Math.max(Studio.engine.totalFrames - 1, 0);
+    inspector.show(c);
+    timeline.show(c);
+    narrator.show(c);
+    return c;
+  }
+
+  /* ───────────────────────────── modules ───────────────────────────── */
+
+  Exura.module(function health() {
+    health.state.set('api', 'off');
+    health.state.set('ffmpeg', 'off');
+    health.state.set('version', Cineva.version);
+    health.effect(() => health.render());
+
+    health.check = async () => {
+      try {
+        const data = await Cineva.api(Studio.base, 'status', null, 'GET');
+        Studio.online = true;
+        Studio.ffmpeg = data.ffmpeg;
+        health.state.set('api', 'on');
+        health.state.set('ffmpeg', data.ffmpeg ? 'on' : 'off');
+        health.state.set('version', data.version);
+      } catch (e) {
+        Studio.online = false;
+      }
+    };
+  });
+
+  Exura.module(function library() {
+    library.state.set('select', '<select disabled><option>…</option></select>');
+    library.state.set('version', 0);
+    library.effect(() => library.render(), ['select']);
+
+    library.list = [];
+
+    library.paint = (current) => {
+      const options = library.list.map((c) =>
+        `<option value="${esc(c.id)}"${c.id === current ? ' selected' : ''}>${esc(c.title || c.id)}</option>`);
+      if (!library.list.some((c) => c.id === current) && current) {
+        options.unshift(`<option value="${esc(current)}" selected>${esc(current)} (unsaved)</option>`);
+      }
+      library.state.set('select',
+        `<select id="composition-select" aria-label="Composition" onchange="library.open(this.value)">${options.join('')}</select>`);
+    };
+
+    library.refresh = async () => {
+      if (!Studio.online) return library.paint(Studio.composition && Studio.composition.id);
+      library.list = await Cineva.api(Studio.base, 'compositions', null, 'GET').catch(() => []);
+      library.paint(Studio.composition && Studio.composition.id);
+    };
+
+    library.open = async (id) => {
+      try {
+        const c = Studio.online ? await Cineva.api(Studio.base, `composition?id=${encodeURIComponent(id)}`, null, 'GET') : STARTER;
+        await load(c);
+        editor.setSource(c);
+        editor.say(`Opened <b>${esc(c.title)}</b>.`, 'ok');
+        history.replaceState(null, '', `?composition=${encodeURIComponent(c.id)}`);
+        library.paint(c.id);
+      } catch (e) {
+        editor.say(esc(e.message), 'error');
+      }
+    };
+
+    library.create = async () => {
+      const id = prompt('Id of the new composition (letters, numbers, dashes):', `video-${Date.now().toString(36)}`);
+      if (!id) return;
+      // the size is chosen once, at the start: compositions are designed for one format
+      const names = Object.keys(Cineva.FORMATS);
+      const menu = names.map((n, i) => `${i + 1}. ${n} — ${Cineva.FORMATS[n][0]}×${Cineva.FORMATS[n][1]} · ${Cineva.FORMATS[n][3]}`).join('\n');
+      const pick = prompt(`What is the video for? Type the number of the format:\n\n${menu}`, '1');
+      if (pick === null) return;
+      const format = names[Number(pick) - 1] || (names.includes(pick.trim()) ? pick.trim() : 'landscape');
+      const c = { ...JSON.parse(JSON.stringify(STARTER)), id: Cineva.slug(id), title: id, format };
+      delete c.width;
+      delete c.height;
+      await load(c);
+      editor.setSource(c);
+      if (Studio.online) await editor.save();
+    };
+  });
+
+  Exura.module(function editor() {
+    editor.state.set('message', 'Edit the JSON, then <b>Apply</b> (Ctrl+Enter) to preview or <b>Save</b> (Ctrl+S).');
+    editor.state.set('tone', 'info');
+    editor.effect(() => editor.render(), ['message', 'tone']);
+
+    const source = $('#source');
+
+    editor.say = (message, tone = 'info') => {
+      editor.state.set('tone', tone);
+      editor.state.set('message', message);
+    };
+
+    editor.setSource = (c) => {
+      const clean = { ...c };
+      delete clean.schema; // filled by normalize, no need to show it
+      delete clean.duration;
+      source.value = JSON.stringify(clean, null, 2);
+    };
+
+    editor.read = () => {
+      try {
+        return JSON.parse(source.value);
+      } catch (e) {
+        editor.say(`JSON error: ${esc(e.message)}`, 'error');
+        return null;
+      }
+    };
+
+    editor.format = () => {
+      const c = editor.read();
+      if (c) source.value = JSON.stringify(c, null, 2);
+    };
+
+    editor.apply = async () => {
+      const c = editor.read();
+      if (!c) return null;
+      if (Studio.online) {
+        const check = await Cineva.api(Studio.base, 'validate', c).catch((e) => ({ valid: false, errors: [e.message] }));
+        if (!check.valid) {
+          editor.say(`<ul>${check.errors.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`, 'error');
+          return null;
+        }
+      }
+      await load(c, { keepFrame: true });
+      editor.say('Applied.', 'ok');
+      return c;
+    };
+
+    editor.save = async () => {
+      const c = await editor.apply();
+      if (!c) return;
+      if (!Studio.online) return editor.say('Applied locally — start <code>php cast serve</code> to save.', 'info');
+      try {
+        const saved = await Cineva.api(Studio.base, 'composition', c);
+        editor.say(`Saved <code>storage/compositions/${esc(saved.id)}.json</code>.`, 'ok');
+        history.replaceState(null, '', `?composition=${encodeURIComponent(saved.id)}`);
+        await library.refresh();
+        library.paint(saved.id);
+      } catch (e) {
+        editor.say(esc(e.message), 'error');
+      }
+    };
+
+    source.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); editor.apply(); }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const { selectionStart: a, selectionEnd: b } = source;
+        source.setRangeText('  ', a, b, 'end');
+      }
+    });
+  });
+
+  Exura.module(function inspector() {
+    ['title', 'width', 'height', 'fps', 'duration', 'frames', 'scenes', 'audio'].forEach((k) => inspector.state.set(k, '–'));
+    inspector.effect(() => inspector.render());
+
+    inspector.show = (c) => {
+      inspector.state.set('title', c.title);
+      inspector.state.set('width', c.width);
+      inspector.state.set('height', c.height);
+      inspector.state.set('fps', c.fps);
+      inspector.state.set('duration', c.duration);
+      inspector.state.set('frames', Math.ceil(c.duration * c.fps));
+      inspector.state.set('scenes', c.scenes.length);
+      inspector.state.set('audio', c.audio.length ? `${c.audio.length} track(s)` : 'none');
+    };
+  });
+
+  /* ───────────────────── full screen preview ───────────────────── */
+
+  function toggleFullscreen() {
+    const wrap = $('#stage-wrap');
+    if (document.fullscreenElement) return document.exitFullscreen();
+    (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap);
+  }
+
+  Exura.module(function timeline() {
+    timeline.state.set('blocks', '');
+    timeline.effect(() => timeline.render(), ['blocks']);
+
+    timeline.show = (c) => {
+      let at = 0;
+      const blocks = c.scenes.map((s, i) => {
+        const start = at;
+        at += s.duration;
+        const tr = s.transition && s.transition.type !== 'none' ? ` · ${esc(s.transition.type)}` : '';
+        return `<div class="block" style="flex:${s.duration}" data-index="${i}" role="button" tabindex="0"
+          onclick="timeline.seek(${start})" title="${esc(s.id)} — click: go to this scene">
+          <span>${esc(s.id)}</span><small>${tr ? tr.slice(3) : '&nbsp;'}</small>
+          <div class="block-tools" onclick="event.stopPropagation()">
+            <button title="Play from this scene" onclick="timeline.play(${start})">▶</button>
+            <button title="Shorter (−0.5 s)" onclick="timeline.duration(${i}, -0.5)">−</button>
+            <b title="Double-click to type the duration" ondblclick="timeline.type(${i})">${s.duration}s</b>
+            <button title="Longer (+0.5 s)" onclick="timeline.duration(${i}, 0.5)">+</button>
+          </div></div>`;
+      });
+      timeline.state.set('blocks', blocks.join('') + '<div class="playhead" id="playhead"></div>');
+    };
+
+    timeline.seek = (seconds) => Studio.player.seek(Math.round(seconds * Studio.engine.fps));
+
+    /** Start playing from a point (not from the first frame). */
+    timeline.play = (seconds) => {
+      timeline.seek(seconds + 1e-3);
+      Studio.player.play();
+    };
+
+    /** Change a scene duration in the JSON and preview it at once (Save keeps it). */
+    timeline.setDuration = async (i, value) => {
+      const c = editor.read();
+      if (!c || !c.scenes || !c.scenes[i]) return;
+      const scene = c.scenes[i];
+      scene.duration = Math.max(0.5, Math.round(Number(value) * 100) / 100);
+      if (scene.transition && typeof scene.transition === 'object' && scene.transition.duration > scene.duration) {
+        scene.transition.duration = scene.duration;
+      }
+      editor.setSource(c);
+      if (await editor.apply()) editor.say(`Scene <b>${esc(scene.id || i + 1)}</b> is now ${scene.duration}s — <b>Save</b> to keep it.`, 'ok');
+    };
+
+    timeline.duration = (i, delta) => {
+      const c = Studio.composition;
+      if (c && c.scenes[i]) timeline.setDuration(i, c.scenes[i].duration + delta);
+    };
+
+    timeline.type = (i) => {
+      const c = Studio.composition;
+      const value = c && c.scenes[i] ? prompt(`Duration of scene "${c.scenes[i].id}" (seconds):`, c.scenes[i].duration) : null;
+      if (value !== null && Number(value) > 0) timeline.setDuration(i, Number(value));
+    };
+
+    timeline.mark = (frame) => {
+      const head = $('#playhead');
+      const total = Math.max(Studio.engine.totalFrames - 1, 1);
+      if (head) head.style.left = `${(frame / total) * 100}%`;
+      const { entry } = Studio.engine.locate(frame / Studio.engine.fps);
+      document.querySelectorAll('.timeline .block').forEach((b) =>
+        b.classList.toggle('active', entry && Number(b.dataset.index) === entry.index));
+    };
+  });
+
+  Exura.module(function narrator() {
+    narrator.state.set('count', '');
+    narrator.state.set('note', '');
+    narrator.effect(() => narrator.render());
+    narrator.pending = 0;
+
+    /** How many scenes are narrated and how many still need a voice (written on the Narrator page). */
+    narrator.show = async (c) => {
+      const run = (narrator.run = (narrator.run || 0) + 1);
+      const scenes = c.scenes.filter((s) => s.narration && String(s.narration.text || '').trim());
+      const pending = await Cineva.Narrator.pending(c);
+      if (run !== narrator.run) return;
+      narrator.pending = pending.length;
+      const link = document.getElementById('tab-narrator');
+      if (link) link.href = `narrator?composition=${encodeURIComponent(c.id)}`;
+      const music = document.getElementById('tab-music');
+      if (music) music.href = `music?composition=${encodeURIComponent(c.id)}`;
+      narrator.state.set('count', scenes.length ? `${scenes.length} scene(s)` : '');
+      narrator.state.set('note', !scenes.length
+        ? 'No voice-over yet. Write it on the Narrator page.'
+        : pending.length
+          ? `<span class="warn">${pending.length} scene(s) need a voice</span> — the preview speaks them live; make them on the Narrator page before rendering.`
+          : '<span class="ok">All voices are generated</span> — they are mixed into the render.');
+    };
+
+    narrator.open = () => {
+      location.href = `narrator?composition=${encodeURIComponent(Studio.composition ? Studio.composition.id : '')}`;
+    };
+  });
+
+  Exura.module(function exporter() {
+    const formats = [
+      ['mp4', 'MP4 · H.264'], ['webm', 'WebM · VP9'], ['mov', 'MOV · ProRes'], ['gif', 'GIF'], ['png', 'PNG sequence (zip)'],
+    ];
+    exporter.state.set('format', 'mp4');
+    exporter.state.set('busy', '0');
+    exporter.state.set('idle', '1');
+    exporter.state.set('percent', 0);
+    exporter.state.set('note', 'Render video sends every frame to FFmpeg (exact frames, with audio).');
+    exporter.state.set('results', '');
+    exporter.effect(() => {
+      const current = exporter.state.get('format');
+      exporter.state.set('select', `<select id="export-format" onchange="exporter.state.set('format', this.value)">${
+        formats.map(([v, label]) => `<option value="${v}"${v === current ? ' selected' : ''}>${label}</option>`).join('')}</select>`);
+    }, ['format']);
+    exporter.effect(() => exporter.render());
+
+    exporter.items = [];
+    exporter.controller = null;
+
+    const progress = ({ phase, frame, total, ratio }) => {
+      exporter.state.set('percent', Math.round(ratio * 100));
+      exporter.state.set('note', {
+        start: 'Starting…',
+        frames: `Frame ${frame} / ${total}`,
+        encode: 'Encoding with FFmpeg…',
+        done: 'Done.',
+      }[phase] || '');
+    };
+
+    const add = (item) => {
+      exporter.items.unshift(item);
+      exporter.state.set('results', exporter.items.map((r) =>
+        `<a href="${esc(r.url)}" target="_blank" ${r.download ? `download="${esc(r.download)}"` : ''}>${esc(r.name)}</a>
+         <span class="muted small">${esc(r.info)}</span>`).join('<br>'));
+    };
+
+    /** mode: 'server' (FFmpeg, exact) or 'browser' (MediaRecorder, real time, WebM). */
+    exporter.run = async (mode = 'server', format = exporter.state.get('format')) => {
+      if (exporter.state.get('busy') === '1' || !Studio.composition) return null;
+      if (mode === 'server' && !Studio.online) {
+        exporter.state.set('note', 'The render API is offline — use Record WebM, or start php cast serve.');
+        return null;
+      }
+      if (mode === 'server' && narrator.pending > 0
+        && !confirm(`${narrator.pending} scene(s) have no voice yet and will be silent. Render anyway?\n\n(Cancel, then make them on the Narrator page.)`)) {
+        return null;
+      }
+      Studio.player.pause();
+      exporter.controller = new AbortController();
+      exporter.state.set('busy', '1');
+      exporter.state.set('idle', '0');
+      const startedAt = performance.now();
+      try {
+        const options = { onProgress: progress, signal: exporter.controller.signal, base: Studio.base, format };
+        const out = mode === 'server'
+          ? await Cineva.Exporter.server(Studio.engine, options)
+          : await Cineva.Exporter.browser(Studio.engine, options);
+        const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
+        const name = mode === 'server' ? out.output : `${Studio.composition.id}.webm`;
+        add({ url: out.url, name, download: mode === 'browser' ? name : null, info: `${kb(out.bytes)} · ${seconds}s` });
+        exporter.state.set('note', `Exported in ${seconds}s.`);
+        return out;
+      } catch (e) {
+        exporter.state.set('note', e.name === 'AbortError' ? 'Cancelled.' : `Failed: ${e.message}`);
+        throw e;
+      } finally {
+        exporter.state.set('busy', '0');
+        exporter.state.set('idle', '1');
+        Studio.player.seek(Studio.player.frame);
+      }
+    };
+
+    exporter.cancel = () => exporter.controller && exporter.controller.abort();
+
+    exporter.snapshot = async () => {
+      const blob = await Cineva.Exporter.snapshot(Studio.engine, Studio.player.frame);
+      const name = `${Studio.composition.id}-frame-${Studio.player.frame}.png`;
+      add({ url: URL.createObjectURL(blob), name, download: name, info: kb(blob.size) });
+    };
+  });
+
+  /* ───────────────────────────── transport ───────────────────────────── */
+
+  function transport() {
+    const player = Studio.player;
+    const scrubber = $('#scrubber');
+    $('#btn-play').addEventListener('click', () => player.toggle());
+    $('#btn-start').addEventListener('click', () => player.seek(0));
+    $('#btn-end').addEventListener('click', () => player.seek(Studio.engine.totalFrames - 1));
+    $('#btn-full').addEventListener('click', toggleFullscreen);
+    $('#canvas').addEventListener('dblclick', toggleFullscreen);
+    $('#btn-prev').addEventListener('click', () => player.seek(player.frame - 1));
+    $('#btn-next').addEventListener('click', () => player.seek(player.frame + 1));
+    scrubber.addEventListener('input', () => player.seek(Number(scrubber.value)));
+
+    player.onFrame((frame) => {
+      const fps = Studio.engine.fps;
+      scrubber.value = frame;
+      scrubber.style.setProperty('--pct', `${(frame / Math.max(Studio.engine.totalFrames - 1, 1)) * 100}%`);
+      $('#time').textContent = `${clock(frame / fps)} / ${clock(Studio.engine.duration)}`;
+      $('#frame').textContent = `${frame} / ${Math.max(Studio.engine.totalFrames - 1, 0)}`;
+      $('#btn-play').textContent = player.playing ? '❚❚' : '▶';
+      timeline.mark(frame);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.save(); return; }
+      if (e.target.closest('textarea, input, select')) return;
+      if (e.key === ' ') { e.preventDefault(); player.toggle(); }
+      if (e.key === 'ArrowLeft') player.seek(player.frame - (e.shiftKey ? Studio.engine.fps : 1));
+      if (e.key === 'ArrowRight') player.seek(player.frame + (e.shiftKey ? Studio.engine.fps : 1));
+      if (e.key === 'Home') player.seek(0);
+      if (e.key === 'End') player.seek(Studio.engine.totalFrames - 1);
+      if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+    });
+  }
+
+  /* ───────────────────────────── boot ───────────────────────────── */
+
+  async function boot() {
+    health();
+    library();
+    editor();
+    inspector();
+    timeline();
+    narrator();
+    exporter();
+    transport();
+
+    await health.check();
+    await library.refresh();
+
+    const wanted = params.get('composition');
+    if (Studio.online && (wanted || library.list.length)) {
+      await library.open(wanted || library.list[0].id);
+    } else {
+      await load(STARTER);
+      editor.setSource(STARTER);
+      library.paint(STARTER.id);
+      if (!Studio.online) editor.say('API offline — preview and WebM recording still work. Run <code>php cast serve</code> for saving and FFmpeg export.', 'info');
+    }
+
+    if (params.get('export')) exporter.state.set('format', params.get('export'));
+  }
+
+  window.CinevaStudio = { studio: Studio, ready: boot() };
+})();
+}
+
+/* bootNarrator — the page as it boots (runs only on its route) */
+function bootNarrator() {
+/*
+ * C I N E V A — Narrator
+ * Write the voice-over of a composition scene by scene, choose the voice, and generate
+ * the voice files in the browser. ExuraJS modules: picker · voice · summary.
+ * The scene cards are plain DOM, so typing never re-renders a textarea.
+ */
+(function () {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const esc = Exura.escape;
+  const params = new URLSearchParams(location.search);
+  const WORDS_PER_SECOND = 2.5;
+
+  const N = {
+    raw: null,        // the composition as stored (narrations as objects)
+    dirty: false,
+    status: [],       // per scene: 'none' | 'pending' | 'ready'
+    audio: null,      // the <audio> playing a voice file
+  };
+
+  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const normalized = () => Cineva.normalize(N.raw);
+  const narratorOf = () => normalized().narrator;
+
+  /* ─────────────────────────── load / save ─────────────────────────── */
+
+  async function open(id) {
+    if (N.dirty && !confirm('Discard the unsaved changes?')) {
+      picker.paint();
+      return;
+    }
+    const c = await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET');
+    delete c.schema;
+    delete c.duration;
+    c.scenes.forEach((s) => {
+      if (typeof s.narration === 'string') s.narration = { text: s.narration };
+    });
+    N.raw = c;
+    setDirty(false);
+    history.replaceState(null, '', `?composition=${encodeURIComponent(c.id)}`);
+    $('#tab-studio').href = `./?composition=${encodeURIComponent(c.id)}`;
+    $('#tab-music').href = `music?composition=${encodeURIComponent(c.id)}`;
+    picker.paint();
+    voice.show();
+    cards();
+    await refresh();
+  }
+
+  async function save() {
+    // empty narrations are dropped, so the JSON stays clean
+    N.raw.scenes.forEach((s) => {
+      if (s.narration && !String(s.narration.text || '').trim()) delete s.narration;
+    });
+    const saved = await api('composition', N.raw);
+    delete saved.schema;
+    delete saved.duration;
+    saved.scenes.forEach((s) => {
+      if (typeof s.narration === 'string') s.narration = { text: s.narration };
+    });
+    N.raw = saved;
+    setDirty(false);
+    await refresh();
+    return saved;
+  }
+
+  function setDirty(on) {
+    N.dirty = on;
+    $('#dirty').textContent = on ? '· unsaved' : '';
+  }
+
+  /** Recompute every scene status (hash of text + voice settings against the stored file). */
+  async function refresh() {
+    const c = normalized();
+    N.status = await Promise.all(c.scenes.map(async (s) => {
+      const n = s.narration;
+      if (!n || !String(n.text || '').trim()) return 'none';
+      const hash = await Cineva.narrationHash(Cineva.voiceOf(n, c.narrator));
+      return n.src && n.hash === hash ? 'ready' : 'pending';
+    }));
+    c.scenes.forEach((_, i) => paintCard(i));
+    summary.paint();
+  }
+
+  /* ─────────────────────────── scene cards ─────────────────────────── */
+
+  function cards() {
+    const list = $('#scene-list');
+    list.innerHTML = N.raw.scenes.map((s, i) => `
+      <article class="scene-card" data-index="${i}">
+        <header>
+          <span class="scene-no">${i + 1}</span>
+          <b>${esc(s.id || `scene-${i + 1}`)}</b>
+          <span class="muted small">${Number(s.duration ?? 3)} s</span>
+          <span class="chip" data-chip></span>
+        </header>
+        <textarea rows="3" placeholder="What the narrator says in this scene…" data-text>${esc(s.narration ? s.narration.text || '' : '')}</textarea>
+        <footer>
+          <div class="fit"><div class="fit-bar" data-bar></div></div>
+          <span class="muted small" data-fit></span>
+          <div class="actions">
+            <button button="sm" data-play title="Play the voice (live when not generated yet)">▶ Play</button>
+            <button button="sm" data-generate title="Make the voice of this scene">Generate</button>
+          </div>
+        </footer>
+      </article>`).join('') || '<p class="muted">This composition has no scenes.</p>';
+
+    list.querySelectorAll('.scene-card').forEach((card) => {
+      const i = Number(card.dataset.index);
+      $('[data-text]', card).addEventListener('input', (e) => setText(i, e.target.value));
+      $('[data-play]', card).addEventListener('click', () => play(i));
+      $('[data-generate]', card).addEventListener('click', () => generate([i]));
+    });
+  }
+
+  let refreshTimer = null;
+  function setText(i, text) {
+    const scene = N.raw.scenes[i];
+    const old = scene.narration || {};
+    if ((old.text || '') === text) return;
+    // a new text needs a new voice: drop the file reference, keep the scene's own voice settings
+    const { src, hash, length, lead, ...rest } = old;
+    scene.narration = { ...rest, text };
+    setDirty(true);
+    paintCard(i);
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refresh, 250);
+  }
+
+  function paintCard(i) {
+    const card = $(`.scene-card[data-index="${i}"]`);
+    if (!card) return;
+    const c = normalized();
+    const scene = c.scenes[i];
+    const n = scene.narration;
+    const text = n ? String(n.text || '').trim() : '';
+    const v = n ? Cineva.voiceOf(n, c.narrator) : Cineva.voiceOf({ text: '' }, c.narrator);
+    const words = text ? text.split(/\s+/).length : 0;
+    const status = N.status[i] || 'none';
+    const seconds = status === 'ready' && n.length ? n.length : words / WORDS_PER_SECOND / (v.rate || 1);
+    const room = Math.max(scene.duration - v.delay, 0.1);
+    const ratio = seconds / room;
+
+    const chip = $('[data-chip]', card);
+    chip.className = `chip ${status}`;
+    chip.textContent = { none: 'no narration', pending: 'needs voice', ready: `voice ${n && n.length ? `${n.length}s` : 'ready'}` }[status];
+
+    const bar = $('[data-bar]', card);
+    bar.style.width = `${Math.min(ratio, 1) * 100}%`;
+    bar.classList.toggle('over', ratio > 1);
+    $('[data-fit]', card).textContent = words
+      ? `${words} words · ${status === 'ready' ? '' : '~'}${seconds.toFixed(1)}s of ${room.toFixed(1)}s${ratio > 1 ? ' — too long, shorten it or lengthen the scene' : ''}`
+      : '';
+    $('[data-generate]', card).disabled = !text;
+    $('[data-generate]', card).textContent = v.engine === 'edge' ? 'Generate' : '● Record';
+    $('[data-play]', card).disabled = !text;
+  }
+
+  async function play(i) {
+    stopPlaying();
+    const c = normalized();
+    const n = c.scenes[i].narration;
+    if (!n) return;
+    if (N.status[i] === 'ready') {
+      N.audio = new Audio(n.src);
+      N.audio.volume = Cineva.voiceOf(n, c.narrator).volume;
+      N.audio.play().catch((e) => summary.say(esc(e.message), 'warn'));
+    } else if (Cineva.voiceOf(n, c.narrator).engine === 'edge') {
+      const v = Cineva.voiceOf(n, c.narrator);
+      summary.say('Making a sample…');
+      Cineva.Narrator.preview(v)
+        .then((blob) => { summary.say(''); N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
+        .catch((e) => summary.say(esc(e.message), 'warn'));
+    } else {
+      Cineva.Narrator.speak(Cineva.voiceOf(n, c.narrator)).catch((e) => summary.say(esc(e.message), 'warn'));
+    }
+  }
+
+  function stopPlaying() {
+    if (N.audio) N.audio.pause();
+    Cineva.Narrator.stop();
+  }
+
+  /** Generate voices: `only` = scene indexes, or every scene that needs one. */
+  async function generate(only = null) {
+    if (summary.state.get('busy') === '1') return;
+    stopPlaying();
+    summary.state.set('busy', '1');
+    try {
+      if (N.dirty) await save();
+      const c = N.raw;
+      c.narrator = narratorOf();
+      const out = await Cineva.Narrator.generate(c, {
+        only,
+        onProgress: ({ phase, done, total, scene, index }) => {
+          if (phase === 'voice') {
+            summary.say(normalized().narrator.engine === 'edge'
+              ? `Making the voices — <b>${esc(scene)}</b>…`
+              : `Recording ${done + 1} / ${total} — <b>${esc(scene)}</b>… stay on this tab and keep it quiet.`);
+            const chip = $(`.scene-card[data-index="${index}"] [data-chip]`);
+            if (chip) { chip.className = 'chip busy'; chip.textContent = 'working…'; }
+          }
+        },
+      });
+      await save();
+      const warn = (Cineva.Narrator.warnings || []).map((w) => `<br><span class="warn">${esc(w)}</span>`).join('');
+      summary.say((out.generated ? `<span class="ok">Made ${out.generated} voice(s) and saved.</span>` : '<span class="ok">All voices are up to date.</span>') + warn);
+    } catch (e) {
+      summary.say(e.name === 'NotAllowedError' ? 'Sharing was cancelled — choose this tab and tick "Share tab audio".' : esc(e.message), 'warn');
+      await refresh();
+    } finally {
+      summary.state.set('busy', '0');
+    summary.state.set('action', 'Generate');
+    }
+  }
+
+  /* ───────────────────────────── modules ───────────────────────────── */
+
+  Exura.module(function picker() {
+    picker.state.set('select', '<select disabled><option>…</option></select>');
+    picker.effect(() => picker.render(), ['select']);
+    picker.list = [];
+
+    picker.paint = () => {
+      const current = N.raw && N.raw.id;
+      picker.state.set('select', `<select aria-label="Composition" onchange="picker.open(this.value)">${
+        picker.list.map((c) => `<option value="${esc(c.id)}"${c.id === current ? ' selected' : ''}>${esc(c.title || c.id)}</option>`).join('')}</select>`);
+    };
+    picker.open = (id) => open(id).catch((e) => summary.say(esc(e.message), 'warn'));
+  });
+
+  Exura.module(function voice() {
+    ['engine', 'engineNote', 'lang', 'voice'].forEach((k) => voice.state.set(k, ''));
+    ['rate', 'pitch', 'volume', 'delay'].forEach((k) => voice.state.set(k, 1));
+    voice.effect(() => voice.render());
+
+    const LANGS = [['id-ID', 'Indonesian'], ['jv-ID', 'Javanese'], ['su-ID', 'Sundanese'], ['ms-MY', 'Malay'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)']];
+    const select = (key, options, current) => `<select onchange="voice.set('${key}', this.value)">${
+      options.map(([value, label]) => `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
+
+    voice.show = async () => {
+      if (!N.raw) return;
+      const n = narratorOf();
+      const edge = n.engine === 'edge';
+      voice.state.set('engine', select('engine', [['edge', 'Neural voice (edge-tts)'], ['browser', 'Browser voice (record)']], n.engine));
+      voice.state.set('engineNote', edge
+        ? (N.voicesReady
+          ? 'Natural Microsoft voices made by the Cineva server as MP3 (needs internet).'
+          : '<span class="warn">edge-tts is not set up on the server — run <code>php cast voice --install</code>, or use "Browser voice".</span>')
+        : 'The browser speaks each scene while this tab\'s audio is recorded. When the share dialog opens: choose <b>this tab</b> and tick <b>Share tab audio</b>.');
+      voice.state.set('lang', select('lang', LANGS.some(([l]) => l === n.lang) ? LANGS : [[n.lang, n.lang], ...LANGS], n.lang));
+      summary.state.set('action', edge ? 'Generate' : '● Record');
+
+      if (edge) {
+        const list = Cineva.EDGE_VOICES[n.lang] || Cineva.EDGE_VOICES['id-ID'];
+        const current = Cineva.Narrator.edgeVoice(n);
+        const options = list.map((name) => [name, name.replace(/^[a-z]{2,3}-[A-Z]{2}-/, '').replace(/Neural$/, '')]);
+        if (!list.includes(current)) options.unshift([current, current]);
+        voice.state.set('voice', select('voice', options, current));
+      } else {
+        const voices = await Cineva.Narrator.voices();
+        const base = n.lang.split('-')[0].toLowerCase();
+        const inLang = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(base));
+        const picked = Cineva.Narrator.pick(voices, Cineva.voiceOf({ text: '' }, n));
+        const options = (inLang.length ? inLang : voices).map((v) => [v.name, `${v.name}${v.localService ? '' : ' · online'}`]);
+        voice.state.set('voice', options.length
+          ? select('voice', options, picked ? picked.name : '')
+          : '<select disabled><option>No voices for this language</option></select>');
+      }
+      ['rate', 'pitch', 'volume', 'delay'].forEach((k) => voice.state.set(k, +Number(n[k]).toFixed(2)));
+    };
+
+    /** Change a narrator setting for the whole composition. */
+    voice.set = (key, value) => {
+      N.raw.narrator = { ...(N.raw.narrator || {}), [key]: ['rate', 'pitch', 'volume', 'delay'].includes(key) ? Number(value) : value };
+      if (key === 'engine' || key === 'lang') N.raw.narrator.voice = '';
+      setDirty(true);
+      voice.show();
+      refresh();
+    };
+
+    /** While a slider moves: update its label only (re-rendering would drop the drag). */
+    voice.live = (input) => {
+      const label = input.parentElement.querySelector('.value');
+      if (label) label.textContent = label.textContent.replace(/^[\d.]+/, Number(input.value).toFixed(2).replace(/\.?0+$/, ''));
+    };
+
+    voice.release = () => {
+      Cineva.Narrator.release();
+      summary.say('Stopped sharing this tab.');
+    };
+
+    voice.test = () => {
+      stopPlaying();
+      const c = normalized();
+      const first = c.scenes.find((s) => s.narration && String(s.narration.text || '').trim());
+      const v = Cineva.voiceOf(first ? first.narration : { text: 'Halo, ini suara narator Cineva.' }, c.narrator);
+      if (v.engine === 'edge') {
+        // hear the exact neural voice that will be saved
+        summary.say('Making a sample…');
+        Cineva.Narrator.preview(v)
+          .then((blob) => { summary.say(''); N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
+          .catch((e) => summary.say(esc(e.message), 'warn'));
+      } else {
+        Cineva.Narrator.speak(v).catch((e) => summary.say(esc(e.message), 'warn'));
+      }
+    };
+  });
+
+  Exura.module(function summary() {
+    summary.state.set('stats', '');
+    summary.state.set('note', '');
+    summary.state.set('busy', '0');
+    summary.effect(() => summary.render());
+
+    summary.say = (html, tone = '') => summary.state.set('note', tone ? `<span class="${tone}">${html}</span>` : html);
+
+    summary.paint = () => {
+      const count = (s) => N.status.filter((x) => x === s).length;
+      const ready = count('ready');
+      const pending = count('pending');
+      summary.state.set('stats', `${ready + pending} / ${N.status.length} scenes narrated · `
+        + (pending ? `<span class="warn">${pending} need a voice</span>` : `<span class="ok">${ready} voice(s) ready</span>`));
+    };
+
+    summary.save = () => save()
+      .then(() => summary.say('<span class="ok">Saved.</span>'))
+      .catch((e) => summary.say(esc(e.message), 'warn'));
+    summary.generate = () => generate(null);
+    summary.studio = async () => {
+      if (N.dirty) await save();
+      location.href = `./?composition=${encodeURIComponent(N.raw.id)}`;
+    };
+  });
+
+  /* ───────────────────────────── boot ───────────────────────────── */
+
+  async function boot() {
+    picker();
+    voice();
+    summary();
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); summary.save(); }
+    });
+    window.addEventListener('beforeunload', (e) => { if (N.dirty) e.preventDefault(); });
+
+    try {
+      const status = await api('status', null, 'GET');
+      N.voicesReady = !!status.voices;
+      $('#dot-api').classList.add('on');
+      picker.list = await api('compositions', null, 'GET');
+    } catch (e) {
+      summary.say('The API is offline — start <code>php cast start</code>.', 'warn');
+      return;
+    }
+    const wanted = params.get('composition') || (picker.list[0] && picker.list[0].id);
+    if (!wanted) {
+      summary.say('No compositions yet — create one in the Studio.');
+      return;
+    }
+    await picker.open(wanted);
+    summary.say('Write the narration of each scene, choose the voice, then <b>Generate</b> (neural) or <b>● Record</b> (browser voice). Changes to text or voice mark scenes as <i>needs voice</i>.');
+  }
+
+  window.CinevaNarrator = { state: N, ready: boot() };
+})();
+}
+
+/* bootMusic — the page as it boots (runs only on its route) */
+function bootMusic() {
+/*
+ * C I N E V A — Music
+ * Free background music for a composition: search Openverse (CC0 / Public Domain / CC BY),
+ * preview, download into the library (dist/assets/music) and set it as the music track —
+ * looped, faded and ducked under the narration. Plain DOM, no re-rendered inputs.
+ */
+(function () {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const esc = Exura.escape;
+  const params = new URLSearchParams(location.search);
+  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const MOODS = ['calm piano', 'upbeat', 'corporate', 'cinematic', 'lofi', 'ambient', 'acoustic', 'electronic', 'epic', 'happy', 'inspiring', 'jazz'];
+
+  const M = {
+    comp: null,       // the composition as stored
+    dirty: false,
+    library: [],
+    search: null,     // last Openverse answer
+    query: { q: '', page: 1, length: '' },
+    audio: new Audio(),
+    playing: null,    // key of the track being previewed
+  };
+  M.audio.addEventListener('ended', () => { M.playing = null; paintList(); });
+
+  const say = (html, kind = '') => { $('#note').innerHTML = kind ? `<span class="${kind}">${html}</span>` : html; };
+  const fmt = (s) => (s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
+  const badge = (license, credit) => `<span class="license ${credit ? 'credit' : 'free'}" title="${credit ? 'Credit the artist (CC BY)' : 'No credit needed'}">${esc(license || '')}</span>`;
+  const musicTrack = () => (M.comp && (M.comp.audio || []).find((t) => t.music)) || null;
+
+  /* ─────────────────────────── composition ─────────────────────────── */
+
+  async function open(id) {
+    if (M.dirty && !confirm('Discard the unsaved changes?')) { $('#picker').value = M.comp.id; return; }
+    const c = await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET');
+    delete c.schema;
+    delete c.duration;
+    M.comp = c;
+    M.dirty = false;
+    history.replaceState(null, '', `?composition=${encodeURIComponent(c.id)}`);
+    $('#tab-studio').href = `./?composition=${encodeURIComponent(c.id)}`;
+    $('#tab-narrator').href = `narrator?composition=${encodeURIComponent(c.id)}`;
+    paintCurrent();
+    paintList();
+  }
+
+  async function save() {
+    const saved = await api('composition', M.comp);
+    delete saved.schema;
+    delete saved.duration;
+    M.comp = saved;
+    M.dirty = false;
+    paintCurrent();
+    say('Saved.');
+  }
+
+  /* ─────────────────────────── current music (left) ─────────────────────────── */
+
+  function paintCurrent() {
+    const box = $('#current');
+    const t = musicTrack();
+    if (!M.comp) { box.innerHTML = '<div class="note small">No composition.</div>'; return; }
+    if (!t) {
+      box.innerHTML = `<div class="note small">No music on <b>${esc(M.comp.title || M.comp.id)}</b> yet. Search on the right, preview with ▶ and press <b>Use</b>.</div>`;
+      return;
+    }
+    const slider = (key, label, min, max, step, unit = '') => `
+      <label class="field">
+        <span class="muted">${label} <b class="value">${Number(t[key] ?? 0)}${unit}</b></span>
+        <input type="range" min="${min}" max="${max}" step="${step}" value="${Number(t[key] ?? 0)}" data-key="${key}" data-unit="${unit}">
+      </label>`;
+    box.innerHTML = `
+      <div>
+        <div text="bold">${esc(t.title || t.src.split('/').pop())}</div>
+        <div class="small muted">${esc(t.creator || '')} ${badge(t.license || 'your own file', t.credit)}</div>
+      </div>
+      ${slider('volume', 'Volume', 0, 1, 0.05)}
+      ${slider('duck', 'Under the voice', 0.05, 1, 0.05, '×')}
+      ${slider('fadeIn', 'Fade in', 0, 6, 0.5, ' s')}
+      ${slider('fadeOut', 'Fade out', 0, 8, 0.5, ' s')}
+      ${slider('start', 'Starts at', 0, Math.max(1, Math.floor((M.comp.scenes || []).reduce((s, x) => s + (x.duration || 0), 0))), 0.5, ' s')}
+      <label class="row small"><input type="checkbox" data-key="loop" ${t.loop ? 'checked' : ''}> Loop until the video ends</label>
+      ${t.credit ? `<div class="small muted">Credit (required, CC BY) — put it in the video description or an end card:</div>
+        <div class="credit-box" id="credit">${esc(t.credit)}</div>` : ''}
+      <div class="row">
+        <button button="primary sm" id="save">Save${M.dirty ? ' •' : ''}</button>
+        ${t.credit ? '<button button="sm" id="copy">Copy credit</button>' : ''}
+        <button button="sm" id="remove" title="Remove the music from this composition">Remove</button>
+      </div>
+      <a class="small" href="./?composition=${encodeURIComponent(M.comp.id)}">Preview in the Studio →</a>`;
+
+    box.querySelectorAll('input[type="range"]').forEach((input) => {
+      input.addEventListener('input', () => {
+        input.parentElement.querySelector('.value').textContent = `${Number(input.value)}${input.dataset.unit}`;
+      });
+      input.addEventListener('change', () => change(input.dataset.key, Number(input.value)));
+    });
+    box.querySelector('input[type="checkbox"]').addEventListener('change', (e) => change('loop', e.target.checked));
+    $('#save').addEventListener('click', () => save().catch((e) => say(esc(e.message), 'warn')));
+    $('#remove').addEventListener('click', () => {
+      M.comp.audio = (M.comp.audio || []).filter((x) => !x.music);
+      M.dirty = true;
+      paintCurrent();
+      paintList();
+    });
+    const copy = $('#copy');
+    if (copy) copy.addEventListener('click', () => navigator.clipboard.writeText(t.credit).then(() => say('Credit copied.')));
+  }
+
+  function change(key, value) {
+    const t = musicTrack();
+    if (!t) return;
+    t[key] = value;
+    M.dirty = true;
+    $('#save').textContent = 'Save •';
+  }
+
+  /* ─────────────────────────── search + library (right) ─────────────────────────── */
+
+  function row(item, { key, src, inLibrary }) {
+    const current = musicTrack();
+    const isCurrent = current && inLibrary && current.src === src;
+    const meta = [item.creator, fmt(item.duration), item.source, ...(item.genres || [])].filter(Boolean).map(esc).join(' · ');
+    return `
+      <div class="track${isCurrent ? ' current' : ''}">
+        <button class="play${M.playing === key ? ' on' : ''}" data-play="${esc(key)}" data-src="${esc(src)}" title="Preview">${M.playing === key ? '❚❚' : '▶'}</button>
+        <div style="min-width:0">
+          <div class="title">${esc(item.title)} ${badge(item.license, item.credit)}</div>
+          <div class="meta">${meta}${item.page ? ` · <a href="${esc(item.page)}" target="_blank" rel="noopener">source</a>` : ''}</div>
+        </div>
+        <div class="actions">
+          ${isCurrent ? '<span class="chip ready">In use</span>' : `<button button="primary sm" data-use="${esc(inLibrary ? item.file : item.id)}" data-library="${inLibrary ? 1 : 0}">Use</button>`}
+          ${inLibrary ? `<button button="sm" data-delete="${esc(item.file)}" title="Delete from the library">✕</button>` : ''}
+        </div>
+      </div>`;
+  }
+
+  function paintList() {
+    const out = [];
+    const files = new Set(M.library.map((e) => e.id).filter(Boolean));
+    if (M.search) {
+      const s = M.search;
+      out.push(`<div class="list-title">Openverse · “${esc(s.query)}” · ${s.total} tracks</div>`);
+      out.push(...s.results.map((r) => (files.has(r.id)
+        ? row({ ...r, ...M.library.find((e) => e.id === r.id) }, { key: `l:${r.id}`, src: M.library.find((e) => e.id === r.id).src, inLibrary: true })
+        : row(r, { key: `o:${r.id}`, src: r.url, inLibrary: false }))));
+      if (!s.results.length) out.push('<div class="note small">Nothing found — try another word (in English works best).</div>');
+      if (s.pages > 1) {
+        out.push(`<div class="pager">
+          <button button="sm" data-page="${s.page - 1}" ${s.page <= 1 ? 'disabled' : ''}>←</button>
+          <span class="small muted">${s.page} / ${s.pages}</span>
+          <button button="sm" data-page="${s.page + 1}" ${s.page >= s.pages ? 'disabled' : ''}>→</button></div>`);
+      }
+    }
+    out.push(`<div class="list-title">Library · dist/assets/music · ${M.library.length}</div>`);
+    out.push(M.library.length
+      ? M.library.map((e) => row(e, { key: `l:${e.file}`, src: e.src, inLibrary: true })).join('')
+      : '<div class="note small">Empty. Tracks you use are kept here (or drop your own MP3 files in <code>dist/assets/music</code>).</div>');
+    $('#list').innerHTML = out.join('');
+  }
+
+  async function search(page = 1) {
+    M.query = { q: $('#q').value.trim(), page, length: $('#length').value };
+    say('Searching Openverse…');
+    try {
+      M.search = await api(`music/search?q=${encodeURIComponent(M.query.q)}&page=${page}&length=${M.query.length}`, null, 'GET');
+      say(`Free music from <a href="https://openverse.org" target="_blank" rel="noopener">Openverse</a> — CC0 / Public Domain need no credit; <b>CC BY</b> needs the artist credited.`);
+    } catch (e) {
+      say(`Search failed: ${esc(e.message)}`, 'warn');
+    }
+    paintList();
+  }
+
+  async function use(ref, fromLibrary) {
+    if (M.dirty && !confirm('Save the current changes first? (they are dropped otherwise)')) return;
+    try {
+      let file = ref;
+      if (!fromLibrary) {
+        say('Downloading into the library…');
+        file = (await api('music/download', { id: ref })).file;
+      }
+      const done = await api('music/use', { composition: M.comp.id, file });
+      M.comp = done.composition;
+      delete M.comp.schema;
+      delete M.comp.duration;
+      M.dirty = false;
+      M.library = await api('music', null, 'GET');
+      say(`Music set: <b>${esc(done.track.title || file)}</b> — looped, faded and quieter under the narration. Adjust it on the left.`);
+      paintCurrent();
+      paintList();
+    } catch (e) {
+      say(`Could not use it: ${esc(e.message)}`, 'warn');
+    }
+  }
+
+  function preview(key, src) {
+    if (M.playing === key) {
+      M.audio.pause();
+      M.playing = null;
+    } else {
+      M.audio.src = src;
+      M.audio.volume = 0.8;
+      M.audio.play().catch((e) => say(`Cannot play it: ${esc(e.message)}`, 'warn'));
+      M.playing = key;
+    }
+    paintList();
+  }
+
+  /* ─────────────────────────── wiring ─────────────────────────── */
+
+  $('#search').addEventListener('submit', (e) => { e.preventDefault(); search(1); });
+  $('#moods').innerHTML = MOODS.map((m) => `<button type="button" data-mood="${esc(m)}">${esc(m)}</button>`).join('');
+  $('#moods').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mood]');
+    if (b) { $('#q').value = b.dataset.mood; search(1); }
+  });
+  $('#list').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.play) return preview(b.dataset.play, b.dataset.src);
+    if (b.dataset.use) return use(b.dataset.use, b.dataset.library === '1');
+    if (b.dataset.page) return search(Number(b.dataset.page));
+    if (b.dataset.delete && confirm(`Delete ${b.dataset.delete} from the library?`)) {
+      await api(`music?file=${encodeURIComponent(b.dataset.delete)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
+      M.library = await api('music', null, 'GET');
+      paintList();
+    }
+  });
+  $('#picker').addEventListener('change', (e) => open(e.target.value).catch((err) => say(esc(err.message), 'warn')));
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save().catch((err) => say(esc(err.message), 'warn')); }
+  });
+  window.addEventListener('beforeunload', (e) => { if (M.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  (async function boot() {
+    let list = [];
+    try {
+      list = await api('compositions', null, 'GET');
+      $('#dot-api').classList.add('on');
+      M.library = await api('music', null, 'GET');
+    } catch (e) {
+      say('The API is offline — start <code>php cast start</code>.', 'warn');
+      return;
+    }
+    const wanted = params.get('composition') || (list[0] && list[0].id);
+    $('#picker').innerHTML = list.map((c) => `<option value="${esc(c.id)}"${c.id === wanted ? ' selected' : ''}>${esc(c.title || c.id)}</option>`).join('');
+    if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
+    else paintCurrent();
+    paintList();
+  })();
+})();
+}
+
+
+/* P A G E S */
+
+/** Boot `page` when one of `paths` matches the address; otherwise remove its template. */
+function routed(page, paths, boot) {
+  let hit = false;
+  paths.forEach((path) => page.router(path, () => { hit = true; }));
+  if (!hit) return page.dom.remove();
+  boot();
+}
+
+class PageStudio {
+  static name = 'studio-page';
+  static async start() { routed(this, ['/', '/index.php'], bootStudio); }
+}
+Exura.module(PageStudio);
+
+class PageNarrator {
+  static name = 'narrator-page';
+  static async start() { routed(this, ['/narrator', '/narrator/'], bootNarrator); }
+}
+Exura.module(PageNarrator);
+
+class PageMusic {
+  static name = 'music-page';
+  static async start() { routed(this, ['/music', '/music/'], bootMusic); }
+}
+Exura.module(PageMusic);
+
+// <body>: the loader — unknown paths fall back to the Studio
+class Pages {
+  static start() {
+    Exura.dom('body').attr('dark', '');
+    const known = ['/', '/index.php', '/narrator', '/narrator/', '/music', '/music/'];
+    if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
+    PageStudio.start();
+    PageNarrator.start();
+    PageMusic.start();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => Pages.start());

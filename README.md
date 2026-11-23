@@ -150,7 +150,7 @@ Press **New**, type an id (`my-first-video`), choose what the video is for (the 
 }
 ```
 
-Press **Save** — it is stored as `storage/compositions/my-first-video.json`. Images, fonts and audio go under `public/` and are referenced relative to it (`"src": "assets/media/logo.png"`). The full format is in [docs/COMPOSITION.md](docs/COMPOSITION.md).
+Press **Save** — it is stored as `storage/compositions/my-first-video.json`. Images, fonts and audio go under `dist/assets/` and are referenced relative to it (`"src": "assets/media/logo.png"`). The full format is in [docs/COMPOSITION.md](docs/COMPOSITION.md).
 
 ### 6. Narration (voice-over)
 
@@ -168,7 +168,7 @@ Then open the **Narrator** tab (top bar), or <http://127.0.0.1:8000/narrator>:
    - **Browser voice (record)** — a voice of your browser, recorded from the tab: when asked what to share, choose **this tab** and tick **Share tab audio**. In Chrome use a *Google* voice; voices that play through the operating system are not captured.
    - Speed, pitch, volume, and how long after the scene starts the voice begins. **Test voice** plays a sample.
 2. **Write the script** (right) — one box per scene. The bar under each box shows whether the text fits the scene (about 2.5 words per second); it turns red when it is too long.
-3. **Generate missing** (neural) / **● Record missing** (browser) — makes the voice of every scene that needs one, saves it to `public/assets/narration/` and saves the composition. The button on a card does one scene; **▶ Play** listens to it.
+3. **Generate missing** (neural) / **● Record missing** (browser) — makes the voice of every scene that needs one, saves it to `dist/assets/narration/` and saves the composition. The button on a card does one scene; **▶ Play** listens to it.
 4. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks the scene as *needs voice* again.
 
 From the terminal or from Claude: `php cast narrate --id=<id>` or the MCP tool `cineva_generate_narration`.
@@ -194,7 +194,7 @@ Files are saved in `storage/renders/<job>/`. Frames are uploaded as raw PNG and 
 
 ### Background music
 
-Open the **Music** tab (`/music`): search free music on [Openverse](https://openverse.org) — only **CC0**, **Public Domain** and **CC BY** licenses, all usable in videos — preview it with ▶, press **Use**. The track is downloaded into `public/assets/music/` (your library, reused offline) and set as the composition's music:
+Open the **Music** tab (`/music`): search free music on [Openverse](https://openverse.org) — only **CC0**, **Public Domain** and **CC BY** licenses, all usable in videos — preview it with ▶, press **Use**. The track is downloaded into `dist/assets/music/` (your library, reused offline) and set as the composition's music:
 
 ```json
 "audio": [{ "src": "assets/music/artist-title-1a2b3c4d.mp3", "music": true, "volume": 0.35, "loop": true,
@@ -203,7 +203,7 @@ Open the **Music** tab (`/music`): search free music on [Openverse](https://open
 
 - `loop` repeats it until the video ends, `duck` lowers it while a narration voice speaks (0.35 = 35 %), with smooth 0.3 s ramps — the same in the preview, the browser recording and the FFmpeg render.
 - **CC BY** tracks need the artist credited: the Music page shows the credit line with a **Copy** button — put it in the video description or an end card.
-- Your own files: drop MP3/OGG/WAV files into `public/assets/music/`.
+- Your own files: drop MP3/OGG/WAV files into `dist/assets/music/`.
 - From the terminal: `php cast music --search="calm piano"`, `php cast music --use=<id> --id=<composition>`; from an AI: `cineva_search_music`, `cineva_add_music`.
 
 ### 8. Connect an AI (MCP)
@@ -338,7 +338,15 @@ Checks a composition file and prints every problem, or its duration and frame co
 Copies `examples/*.json` into `storage/compositions/`. `--force` overwrites existing ones.
 
 #### `php cast music`
-Free background music. No option: lists the library (`public/assets/music`). `--search="calm piano"` searches Openverse (CC0 / Public Domain / CC BY; `--page=`, `--length=short|medium|long`). `--get=<id>` downloads a track into the library. `--use=<file|id> --id=<composition>` sets it as the composition's music (`--volume=`, `--duck=`).
+Free background music. No option: lists the library (`dist/assets/music`). `--search="calm piano"` searches Openverse (CC0 / Public Domain / CC BY; `--page=`, `--length=short|medium|long`). `--get=<id>` downloads a track into the library. `--use=<file|id> --id=<composition>` sets it as the composition's music (`--volume=`, `--duck=`).
+
+### Building the web
+
+#### `php cast build`
+Bundles `src/` into two files with Rune Crafter: `dist/index.php` (the UI: `src/vessel/` exura.css, exura.js, cineva.js + `src/index.*`) and `dist/api.php` (the API: `src/vessel/exura.php` + `src/api.php`, answering every `/api/*`). Edit only `src/`, then run it again — `dist/` is the web root that `php cast serve` serves.
+
+#### `php exura setup`
+The second runite: installs or updates the Exura series (CSS, JS, PHP) from the CDN into `src/vessel/` (`php exura css|js|php --install --tags=1.1.0`). Run `php cast build` afterwards.
 
 ### Tools
 
@@ -454,7 +462,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 |---|---|---|
 | `storage/compositions/` | Your compositions (JSON) | no |
 | `storage/renders/` | Render jobs and output files | no |
-| `public/assets/narration/` | Narration voice files generated in the Studio | no |
+| `dist/assets/narration/` | Narration voice files generated in the Studio | no |
 | `@liberation/` | Tools fetched by Rune Liberation (ffmpeg, cloudflared, python) | no |
 | `.echoes/` | Rune memory, incl. the remembered hostname | no |
 | `~/.cloudflared/` | Your Cloudflare login and tunnel credentials | — |
@@ -490,7 +498,7 @@ Run `php cast check` first — it names most problems and their fix.
 | Narrator: *recording is silent* | That voice plays through the operating system, outside the tab. Choose a voice that plays in the tab (Chrome: *Google Bahasa Indonesia*) and share this tab with **Share tab audio** |
 | Narrator: *No audio was shared* | Tick **Share tab audio** in the share dialog |
 | No voices in the Narrator list | Install the language in your OS (Windows: Settings → Time & language → Speech) |
-| Image / font / audio missing | Put it under `public/` and use a path relative to it |
+| Image / font / audio missing | Put it under `dist/assets/` and use a path relative to `dist/` (`assets/...`) |
 
 ---
 
@@ -515,12 +523,19 @@ cineva/
 │   ├── EdgeTts.php          neural voices through edge-tts (portable Python)
 │   ├── Liberation.php       finds tools kept by Rune Liberation
 │   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
-├── api/routes.php           HTTP API (ExuraPHP)
-├── public/                  web root
-│   ├── index.php            router: /api → ExuraPHP, files, Studio
-│   ├── index.html           Studio (ExuraCSS + ExuraJS modules)
-│   └── assets/cineva/       engine: Engine, Player, Exporter, Easing
-├── lib/exura/               ExuraPHP (vendored)
+├── src/                     the web, edited here — `php cast build` bundles it
+│   ├── index.head.html      <head>
+│   ├── index.html           <body>: <exura-studio-page>, <exura-narrator-page>, <exura-music-page>
+│   ├── index.css            the look (on top of ExuraCSS)
+│   ├── index.js             ExuraJS modules: one class per page, each routes itself
+│   ├── index.php            front door: /api/* → dist/api.php, files, the page
+│   ├── api.php              HTTP API (ExuraPHP routes)
+│   └── vessel/              libraries: exura.css, exura.js, exura.php (php exura setup), cineva.js (engine)
+├── dist/                    web root — built, do not edit
+│   ├── index.php            the UI in one file (php cast build)
+│   ├── api.php              the API in one file (php cast build)
+│   └── assets/              your media, narration voices, music library
+├── exura                    Rune runite — installs Exura into src/vessel/
 ├── examples/                sample compositions
 └── docs/                    composition format
 ```
