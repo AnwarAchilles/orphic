@@ -57,7 +57,7 @@
     </section>
 
     <!-- S T A G E -->
-    <section class="stage-wrap">
+    <section class="stage-wrap" id="stage-wrap">
       <div class="stage" id="stage">
         <canvas id="canvas" width="1280" height="720"></canvas>
       </div>
@@ -71,6 +71,7 @@
         <input type="range" id="scrubber" min="0" max="0" value="0" step="1" aria-label="Timeline">
         <span class="time" id="time">00:00.00 / 00:00.00</span>
         <span class="frame muted" id="frame">0 / 0</span>
+        <button button="sm" id="btn-full" title="Full screen (F)">⛶</button>
       </div>
 
       <exura-timeline>
@@ -91,6 +92,11 @@
           <dt>Audio</dt><dd>{{audio}}</dd>
         </dl>
       </exura-inspector>
+
+      <div class="formats-panel">
+        <div class="panel-head"><span text="bold">Format</span><span class="small muted" id="format-now"></span></div>
+        <div class="formats" id="formats"></div>
+      </div>
 
       <exura-narrator>
         <div class="panel-head"><span text="bold">Narration</span><span class="small">{{count}}</span></div>

@@ -18,7 +18,7 @@ core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normali
 api/routes.php            ExuraPHP routes (status, compositions, validate, render/*, narration*, mcp)
 public/index.php          router: /api → routes, files, /narrator → narrator.html, /music → music.html, else index.html (Studio)
 public/assets/cineva/cineva.js   engine: Easing/easingOf, THEMES, PRESETS, LOOPS, Engine (prepare → tokens/styles/fx, draw), Player, Exporter, Narrator, normalize, narrationHash
-public/assets/studio/     studio.js (Studio modules), narrator.js (Narrator page), music.js (Music page), studio.css (tokens, primary #5DA6E0)
+public/assets/studio/     studio.js (Studio modules + `formats` size presets + full screen on #stage-wrap), narrator.js (Narrator page), music.js (Music page), studio.css (tokens, primary #5DA6E0)
 examples/                 cineva-intro.json (with narration), hello-cineva.json
 storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
 ```

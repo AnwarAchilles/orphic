@@ -53,6 +53,7 @@
     Studio.player.seek(keepFrame ? frame : 0);
     $('#scrubber').max = Math.max(Studio.engine.totalFrames - 1, 0);
     inspector.show(c);
+    formats.paint(c);
     timeline.show(c);
     narrator.show(c);
     return c;
@@ -215,6 +216,53 @@
     };
   });
 
+  /* ───────────────────── formats: one click sets the video size ───────────────────── */
+
+  const formats = {
+    groups: [
+      ['Desktop', [
+        ['Full HD', 1920, 1080, '16:9'], ['HD', 1280, 720, '16:9'], ['2K', 2560, 1440, '16:9'],
+        ['4K', 3840, 2160, '16:9'], ['Ultrawide', 2560, 1080, '21:9'], ['Cinema', 2048, 858, '2.39:1'],
+      ]],
+      ['Mobile & social', [
+        ['Reels · TikTok · Shorts', 1080, 1920, '9:16'], ['Story HD', 720, 1280, '9:16'],
+        ['Instagram portrait', 1080, 1350, '4:5'], ['Square', 1080, 1080, '1:1'], ['Portrait 2:3', 1080, 1620, '2:3'],
+      ]],
+    ],
+
+    paint(c) {
+      const box = $('#formats');
+      if (!box) return;
+      $('#format-now').textContent = c ? `${c.width} × ${c.height}` : '';
+      box.innerHTML = this.groups.map(([group, list]) => `
+        <div class="format-group">${esc(group)}</div>
+        ${list.map(([name, w, h, ratio]) => `
+          <button class="format${c && c.width === w && c.height === h ? ' active' : ''}" data-w="${w}" data-h="${h}" title="${w} × ${h}">
+            <span class="format-shape" style="width:${Math.round(20 * Math.min(1, w / h))}px;height:${Math.round(20 * Math.min(1, h / w))}px"></span>
+            <span class="format-name">${esc(name)}</span><span class="format-size">${w}×${h} · ${ratio}</span>
+          </button>`).join('')}`).join('');
+    },
+
+    /** Change width/height in the JSON and preview it (positions in % follow the new frame). */
+    async set(w, h) {
+      const c = editor.read();
+      if (!c) return;
+      c.width = w;
+      c.height = h;
+      editor.setSource(c);
+      const applied = await editor.apply();
+      if (applied) editor.say(`Format ${w} × ${h} applied — <b>Save</b> to keep it. Sizes in px stay the same; positions in % follow the frame.`, 'ok');
+    },
+  };
+
+  /* ───────────────────── full screen preview ───────────────────── */
+
+  function toggleFullscreen() {
+    const wrap = $('#stage-wrap');
+    if (document.fullscreenElement) return document.exitFullscreen();
+    (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap);
+  }
+
   Exura.module(function timeline() {
     timeline.state.set('blocks', '');
     timeline.effect(() => timeline.render(), ['blocks']);
@@ -364,6 +412,12 @@
     $('#btn-play').addEventListener('click', () => player.toggle());
     $('#btn-start').addEventListener('click', () => player.seek(0));
     $('#btn-end').addEventListener('click', () => player.seek(Studio.engine.totalFrames - 1));
+    $('#btn-full').addEventListener('click', toggleFullscreen);
+    $('#canvas').addEventListener('dblclick', toggleFullscreen);
+    $('#formats').addEventListener('click', (e) => {
+      const b = e.target.closest('.format');
+      if (b) formats.set(Number(b.dataset.w), Number(b.dataset.h));
+    });
     $('#btn-prev').addEventListener('click', () => player.seek(player.frame - 1));
     $('#btn-next').addEventListener('click', () => player.seek(player.frame + 1));
     scrubber.addEventListener('input', () => player.seek(Number(scrubber.value)));
@@ -386,6 +440,7 @@
       if (e.key === 'ArrowRight') player.seek(player.frame + (e.shiftKey ? Studio.engine.fps : 1));
       if (e.key === 'Home') player.seek(0);
       if (e.key === 'End') player.seek(Studio.engine.totalFrames - 1);
+      if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     });
   }
 

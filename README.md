@@ -106,10 +106,11 @@ Open <http://127.0.0.1:8000> (or your public address).
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Pick a composition · **New** · ↻ reload · status dots for API and FFmpeg |
+| **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Studio / Narrator / Music** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
-| **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` |
+| **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **⛶** / `F` / double-click = full screen |
 | **Timeline** (bottom) | One block per scene — click to jump |
+| **Format** (right) | One click sets the video size — Desktop (Full HD, HD, 2K, 4K, Ultrawide, Cinema) or Mobile & social (Reels/TikTok/Shorts 9:16, Story, Instagram 4:5, Square, 2:3). Positions in `%` follow the frame; **Save** to keep it |
 | **Narration** (right) | How many scenes still need a voice · **Open Narrator →** |
 | **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
 
