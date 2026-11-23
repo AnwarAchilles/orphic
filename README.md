@@ -121,22 +121,29 @@ Press **New**, type an id (`my-first-video`), replace the JSON with this, and pr
 {
   "id": "my-first-video",
   "width": 1920, "height": 1080, "fps": 30,
+  "theme": "midnight",
+  "background": "$bg",
+  "overlay": { "grain": 0.05, "vignette": 0.45 },
   "scenes": [
     {
-      "duration": 3,
-      "background": { "gradient": ["#101030", "#4360CF"], "angle": 135 },
+      "duration": 3.5,
+      "background": { "base": "$bg", "blobs": ["$primary/60", "$accent/50"] },
+      "camera": { "zoom": [1, 1.06] },
       "elements": [
-        { "type": "text", "content": "Hello!", "x": "50%", "y": "50%", "fontSize": 140, "color": "#fff",
-          "animation": { "opacity": [0, 1], "scale": [0.8, 1], "duration": 1, "easing": "easeOutBack" } }
+        { "type": "particles", "mode": "bokeh", "colors": ["$primary", "$accent"] },
+        { "type": "text", "content": "Hello, Cineva!", "x": "50%", "y": "50%", "fontSize": 150, "fontWeight": 800,
+          "in": { "preset": "mask-up", "split": "word" }, "out": "fade" }
       ]
     },
     {
       "duration": 3,
-      "transition": { "type": "slide-left", "duration": 0.6 },
-      "background": "#0d0d12",
+      "transition": { "type": "circle", "duration": 0.7 },
+      "background": { "radial": ["#16224a", "$bg"], "dots": { "size": 48 } },
       "elements": [
-        { "type": "circle", "x": "50%", "y": "50%", "radius": 200, "fill": "#4360CF",
-          "animation": { "radius": [0, 200], "duration": 0.8, "easing": "spring" } }
+        { "type": "text", "x": "50%", "y": "50%", "fontSize": 160, "fontWeight": 800,
+          "counter": { "from": 0, "to": 100, "suffix": "%" }, "in": "zoom-in" },
+        { "type": "star", "x": "70%", "y": "30%", "radius": 30, "points": 4, "innerRadius": 7, "fill": "$accent", "glow": 30,
+          "in": { "preset": "pop", "delay": 0.8 }, "loop": "spin" }
       ]
     }
   ]
@@ -349,16 +356,21 @@ Syntax check of every PHP and JS file of the project (`php -l`, `node --check` w
 
 ## Composition Format
 
-A video is a list of **scenes** played one after another; each scene draws **elements**; element properties can be **animated**.
+A video is a list of **scenes** played one after another; each scene draws **elements**. Style comes from four layers: pick a **theme**, give elements **motion presets**, dress the scene (**background**, **camera**, **particles**, **overlay**), and use raw **keyframe animation** for anything else.
 
 | Level | Keys |
 |---|---|
-| Composition | `id`, `title`, `width`, `height`, `fps`, `background`, `fonts`, `scenes`, `audio` |
-| Scene | `id`, `duration`, `background` (color / gradient / image), `transition` (`fade`, `slide-left/right/up/down`, `zoom`), `elements` |
-| Element | `text`, `rect`, `circle`, `line`, `image` — with `x`, `y` (px or `"50%"`), `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, … |
-| Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — easings incl. `spring`, `easeOutBack`, `easeOutBounce` |
+| Composition | `id`, `title`, `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator` |
+| Theme tokens | `"$primary"`, `"$accent"`, `"$text"`, `"$muted"`, `"$surface"`, `"$bg"`, `"$display"`, `"$body"` — `"$primary/30"` = 30 % alpha |
+| Scene | `duration`, `background` (color / `gradient` + `spin` / `radial` / `blobs` mesh / `image` + `grid` / `dots`), `camera` (`zoom`, `x`, `y`, `rotation`, `shake`), `transition` (`fade` `slide-*` `zoom` `zoom-out` `wipe-*` `circle` `blur` `flash` `dip`), `overlay`, `elements`, `narration` |
+| Element | `text` `rect` `circle` `polygon` `star` `line` `path` (SVG) `image` `particles` — `x`, `y`, `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, `glow`, gradient `fill`/`color`/`stroke` |
+| Text extras | `split` letters / words / lines with a stagger, `typewriter`, `counter` (count-up), `box` (pill label), `stroke` outline, `transform` |
+| Motion | `in` / `out`: `fade` `fade-up/down/left/right` `pop` `zoom-in/out` `blur-in` `rise` `drop` `spin-in` `flip-x/y` `stretch` `elastic` `mask-up/down/left/right` `wipe*` `typewriter` `glitch` · `loop`: `float` `bounce` `pulse` `breathe` `spin` `wobble` `sway` `wave` `shake` `flicker` |
+| Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — 30+ easings, `spring`, `cubic-bezier(…)`, `steps(n)` |
 | Audio | `{ "src", "start", "volume", "fadeIn", "fadeOut", "trim" }` — mixed by FFmpeg on export |
 | Narration | scene `"narration": "text"` or `{ text, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — written and recorded on the **Narrator** page |
+
+Everything is deterministic (seeded particles, closed-form motion), so frame N is always the same picture in preview and export.
 
 Full reference: **[docs/COMPOSITION.md](docs/COMPOSITION.md)**. Examples: [`examples/`](examples).
 

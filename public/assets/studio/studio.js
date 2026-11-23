@@ -28,14 +28,17 @@
   const STARTER = {
     id: 'hello-cineva',
     title: 'Hello Cineva',
-    width: 1280, height: 720, fps: 30, background: '#0b0b12',
+    width: 1920, height: 1080, fps: 30, theme: 'midnight', background: '$bg',
+    overlay: { grain: 0.05, vignette: 0.45 },
     scenes: [{
-      id: 'intro', duration: 3,
-      background: { gradient: ['#101030', '#5DA6E0'], angle: 135 },
-      elements: [{
-        type: 'text', content: 'Hello, World!', x: '50%', y: '50%', fontSize: 96, fontWeight: 800, color: '#ffffff',
-        animation: [{ opacity: [0, 1], y: ['56%', '50%'], duration: 1, easing: 'easeOutCubic' }],
-      }],
+      id: 'intro', duration: 4,
+      background: { base: '$bg', blobs: ['$primary/60', '$accent/50', '$surface'] },
+      camera: { zoom: [1, 1.06] },
+      elements: [
+        { type: 'particles', mode: 'bokeh', colors: ['$primary', '$accent'], count: 14 },
+        { type: 'text', content: 'Hello, World!', x: '50%', y: '50%', fontSize: 150, fontWeight: 800,
+          in: { preset: 'mask-up', split: 'word', delay: 0.3 }, out: 'fade' },
+      ],
     }],
   };
 

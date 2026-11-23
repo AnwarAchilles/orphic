@@ -6,7 +6,7 @@ Programmatic video framework: JSON composition → browser canvas engine → FFm
 - **Rune** (`devneet/rune`, Composer): the runite `cast` is the CLI. Modes: Liberation unlocked (`Rune\Ethereal::liberation()`), tools kept in `@liberation/<name>@latest/` via `php cast sentinel --runtime-url=<url> --name=<name>@latest` (Rune unpacks only zip / tar.gz / tar.bz2 / tar by URL suffix; needs PHP ≥ 8.2).
 - **ExuraPHP** (`lib/exura/exura.php`, vendored): HTTP API, `Exura::module(method, route, fn)`, JSON with `data`.
 - **ExuraJS / ExuraCSS** (`public/assets/vendor/exura/`, vendored): Studio UI modules (`Exura.module(function name(){})` + `<exura-name>` templates, `{{x}}` escaped, `{{{x}}}` raw) and attribute styling.
-- No Node/Playwright (removed on purpose). No Motion lib (not deterministic for canvas).
+- No Node/Playwright (removed on purpose). No Motion / anime.js: they drive DOM in real time; the engine needs closed-form, seekable values per frame, so easings (incl. cubic-bezier/steps), stagger and presets are implemented natively in cineva.js.
 
 ## Layout
 ```
@@ -17,7 +17,7 @@ core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normali
                           Liberation (find kept binaries, shallowest), Mcp/{Server,Tools,Resources,Prompts,RpcException}
 api/routes.php            ExuraPHP routes (status, compositions, validate, render/*, narration*, mcp)
 public/index.php          router: /api → routes, files, /narrator → narrator.html, else index.html (Studio)
-public/assets/cineva/cineva.js   engine: Engine, Player, Exporter, Narrator, Easing, normalize, narrationHash
+public/assets/cineva/cineva.js   engine: Easing/easingOf, THEMES, PRESETS, LOOPS, Engine (prepare → tokens/styles/fx, draw), Player, Exporter, Narrator, normalize, narrationHash
 public/assets/studio/     studio.js (Studio modules), narrator.js (Narrator page), studio.css (tokens, primary #5DA6E0)
 examples/                 cineva-intro.json (with narration), hello-cineva.json
 storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
@@ -25,6 +25,9 @@ storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
 
 ## Casts
 `setup` (wizard: FFmpeg, examples, hostname, cloudflared login) · `start` (serve + tunnel in Specter windows; `--hostname` remembered via `Specter::soul('cineva-start')`, `--quick`, `--local`, `--forget`) · `check` (machine + MCP endpoint diagnosis, `--url`) · `serve` (`--port --url --public`) · `tunnel` (`--install --login --name --hostname --token`) · `ffmpeg` (`--install`, Windows via Liberation; brew/apt hint otherwise) · `voice` (`--install` portable Python + `pip install edge-tts`, `--test`) · `narrate --id [--all]` · `mcp` (stdio) · `mcp-config` · `new` · `seed [--force]` · `list` · `validate --file` · `lint` (php -l + node --check all files — run after edits).
+
+## Style system (composition)
+Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved in `Engine.prepare`, never in `content`) → `styles` (named, merged under the element; PHP `Composition::styled`) → `in`/`out`/`loop` presets (`effectOf` + `effectAt`; text `split` letter/word/line + `stagger`; `mask-*` clips, `wipe*` reveal, `typewriter`) → scene `background` (gradient+spin, radial, blobs, image, grid/dots), `camera`, `overlay` (grain/vignette/scanlines/letterbox/tint), transitions (16) → raw `animation`. Elements: text (box, counter, gradient color), rect, circle (progress ring), polygon, star, line, path (SVG d, progress draw-on), image, particles (seeded modes). Preset/theme/transition names exist in BOTH `cineva.js` and `Composition.php` constants — keep in sync, plus `describe()` and docs/COMPOSITION.md.
 
 ## Key decisions / gotchas
 - **Determinism**: engine draws frame N on canvas; export = Studio sends PNG frames → `/api/render/frame` → FFmpeg (`/api/render/finish`). Formats mp4/webm/mov/gif/png(zip). Audio + narration tracks mixed by FFmpeg (`Composition::narrationTracks`).

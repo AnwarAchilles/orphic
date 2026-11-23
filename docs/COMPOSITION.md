@@ -1,35 +1,44 @@
 # Composition format — `cineva/composition@1`
 
-A video is a list of **scenes** played one after another. Each scene holds **elements** drawn on a canvas, in order (later = on top). Element properties can be **animated**. Times are in seconds.
+A video is a list of **scenes** played one after another. Each scene holds **elements** drawn on a canvas, in order (later = on top). Times are in seconds; positions accept pixels (`960`) or percentages of the frame (`"50%"`); elements are centred on `(x, y)` unless `anchor: "top-left"`.
 
-The single source of truth is `core/Composition.php` (normalize + validate); the browser engine `public/assets/cineva/cineva.js` reads the same document. AI clients can fetch this description with the MCP tool `cineva_schema`.
+Style is built in layers — use as many as you like:
+
+1. **Theme** — a palette + fonts, referenced with `"$tokens"`.
+2. **Styles** — named looks you reuse (`"style": "title"`).
+3. **Motion presets** — `in`, `out`, `loop`; text can be split into letters, words or lines with a stagger.
+4. **Scene dressing** — animated backgrounds, camera, particles, overlays, transitions.
+5. **Keyframe animation** — any property, any easing, for everything else.
+
+The single source of truth is `core/Composition.php` (normalize + validate); the browser engine `public/assets/cineva/cineva.js` reads the same document. AI clients get this description with the MCP tool `cineva_schema`. Everything is deterministic (seeded particles, closed-form motion): frame N is always the same picture in preview and export.
 
 ```json
 {
   "id": "hello-cineva",
-  "title": "Hello Cineva",
-  "width": 1280,
-  "height": 720,
-  "fps": 30,
-  "background": "#0b0b12",
+  "width": 1920, "height": 1080, "fps": 30,
+  "theme": "midnight",
+  "background": "$bg",
+  "overlay": { "grain": 0.05, "vignette": 0.45 },
+  "styles": {
+    "title": { "type": "text", "fontSize": 150, "fontWeight": 800, "letterSpacing": -2 },
+    "label": { "type": "text", "fontSize": 34, "color": "$primary", "letterSpacing": 8, "transform": "uppercase" }
+  },
   "scenes": [
     {
       "id": "intro",
-      "duration": 3,
-      "background": { "gradient": ["#101030", "#4360CF"], "angle": 135 },
-      "transition": { "type": "fade", "duration": 0.5 },
+      "duration": 4,
+      "background": { "base": "$bg", "blobs": ["$primary/60", "$accent/50", "$surface"] },
+      "camera": { "zoom": [1, 1.06] },
       "elements": [
-        {
-          "type": "text", "content": "Hello, World!", "x": "50%", "y": "50%",
-          "fontSize": 96, "fontWeight": 800, "color": "#ffffff",
-          "animation": [
-            { "opacity": [0, 1], "y": ["56%", "50%"], "duration": 1, "easing": "easeOutCubic" }
-          ]
-        }
+        { "type": "particles", "mode": "bokeh", "colors": ["$primary", "$accent"], "count": 14 },
+        { "style": "label", "content": "Programmatic video", "x": "50%", "y": "36%", "in": { "preset": "fade-up", "delay": 0.2 } },
+        { "style": "title", "content": "Hello, World!", "x": "50%", "y": "50%",
+          "in": { "preset": "mask-up", "split": "word", "delay": 0.4 }, "out": "fade" },
+        { "type": "rect", "x": "50%", "y": "62%", "width": 220, "height": 8, "radius": 4,
+          "fill": { "gradient": ["$primary", "$accent"] }, "in": { "preset": "stretch", "delay": 0.9 } }
       ]
     }
-  ],
-  "audio": [{ "src": "assets/media/music.mp3", "start": 0, "volume": 0.8, "fadeIn": 1, "fadeOut": 1 }]
+  ]
 }
 ```
 
@@ -40,38 +49,115 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `id` | from `title` | slug, file name in `storage/compositions/` |
 | `width` × `height` | 1920 × 1080 | even numbers (H.264) |
 | `fps` | 30 | 1–120 |
-| `background` | `#000000` | CSS color |
-| `fonts` | `[]` | `{ family, src }` web fonts, loaded before rendering |
+| `theme` | — | `midnight` · `sunset` · `neon` · `paper` · `ocean` · `mono`, or `{ base, colors: {…}, fonts: {…} }` |
+| `background` | `#000000` | CSS color or token (`"$bg"`) |
+| `styles` | `{}` | named element styles, see [Styles](#styles) |
+| `overlay` | — | film look over every frame, see [Overlay](#overlay) |
+| `fonts` | `[]` | `{ family, src }` font files, or `{ google: "Family:wght@400;800" }` |
 | `scenes` | — | required |
 | `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim }`, `src` relative to `public/`; mixed by FFmpeg on export |
-| `narrator` | `{ lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3 }` | defaults for every scene narration |
+| `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every scene narration, see [Narration](#narration) |
+
+## Theme
+
+```json
+"theme": "neon"
+"theme": { "base": "paper", "colors": { "primary": "#0F766E" }, "fonts": { "display": "\"Fraunces\", serif" }, "google": ["Fraunces:wght@700"] }
+```
+
+| Theme | bg | primary | accent | Display font |
+|---|---|---|---|---|
+| `midnight` | `#07070b` | `#5DA6E0` | `#C86DD7` | Poppins |
+| `sunset` | `#1a0b1e` | `#FF7A59` | `#FFC857` | Playfair Display |
+| `neon` | `#05010d` | `#00F0FF` | `#FF2E88` | Space Grotesk |
+| `paper` | `#F5F1E8` | `#1F3A5F` | `#E4572E` | DM Serif Display |
+| `ocean` | `#03131f` | `#2EC4B6` | `#5DA6E0` | Montserrat |
+| `mono` | `#0a0a0a` | `#FFFFFF` | `#FFD400` | Archivo Black |
+
+**Tokens** — any string value: `$bg`, `$surface`, `$primary`, `$accent`, `$text`, `$muted`, `$display`, `$body`. Add `/NN` for alpha: `"$primary/30"`. Text content is never replaced.
+
+With a theme, text defaults to `$text` in `$body`, or `$display` when `fontWeight` ≥ 700; shapes default to `$primary`. Theme fonts load from Google Fonts (with a system fallback when offline).
+
+## Styles
+
+```json
+"styles": { "chip": { "type": "text", "fontSize": 44, "box": { "fill": "$surface" } } },
+"elements": [{ "style": "chip", "content": "Rune", "x": "30%", "y": "60%" }]
+```
+
+The element wins over its style; `"style": ["chip", "big"]` merges several (later wins).
 
 ## Scene
 
 | Key | Notes |
 |---|---|
 | `duration` | seconds (required) |
-| `background` | CSS color, `{ gradient: [...], angle }`, `{ color }`, `{ image, fit }` |
-| `transition` | how the scene enters: `none`, `fade`, `slide-left`, `slide-right`, `slide-up`, `slide-down`, `zoom` + `duration` |
+| `background` | see [Backgrounds](#backgrounds) |
+| `camera` | `{ zoom: [1, 1.08], x: [0, -40], y, rotation, easing, shake }` — moves the whole scene over its duration (Ken Burns). Values are a number or `[from, …, to]`; `shake` is an amplitude in px |
+| `transition` | how the scene enters: `{ type, duration, easing }` — `none` `fade` `slide-left` `slide-right` `slide-up` `slide-down` `zoom` `zoom-out` `wipe-left` `wipe-right` `wipe-up` `wipe-down` `circle` `blur` `flash` `dip` |
+| `overlay` | overrides the composition overlay for this scene |
 | `elements` | list of elements |
-| `narration` | voice-over: `"text"` or `{ text, voice, lang, rate, pitch, volume, delay }` (see below) |
+| `narration` | voice-over: `"text"` or `{ text, voice, lang, rate, pitch, volume, delay }` |
+
+### Backgrounds
+
+| Form | Example |
+|---|---|
+| color | `"#101010"`, `"$bg"` |
+| linear gradient | `{ "gradient": ["#07070b", "#101a33"], "angle": 120, "spin": 6 }` — `spin` rotates it (deg/s) |
+| radial gradient | `{ "radial": ["#16224a", "$bg"], "at": ["50%", "40%"], "size": 0.75 }` |
+| moving blobs (mesh gradient) | `{ "base": "$bg", "blobs": ["$primary/60", "$accent/50"], "speed": 1, "size": 0.55 }` |
+| image | `{ "image": "assets/media/bg.jpg", "fit": "cover" }` |
+| + grid / dots | add `"grid": { "size": 80, "color": "$primary/8", "move": [0, -20] }` or `"dots": { "size": 48, "radius": 2 }` |
+
+### Overlay
+
+`{ "grain": 0.06, "vignette": 0.5, "scanlines": 0.15, "letterbox": 0.1, "tint": "rgba(255,120,80,.08)" }` — all optional, 0–1 (letterbox = bar height as a fraction of the frame).
 
 ## Elements
 
-Positions accept pixels (`960`) or percentages of the frame (`"50%"`). Elements are centred on `(x, y)` unless `anchor: "top-left"`.
-
 | Type | Properties |
 |---|---|
-| all | `x`, `y`, `start`, `duration`, `opacity`, `rotation` (deg), `scale`, `scaleX`, `scaleY`, `blur`, `shadow { color, blur, x, y }`, `anchor`, `animation` |
-| `text` | `content` (`\n` for new lines), `color`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `lineHeight`, `maxWidth` (wraps), `letterSpacing`, `stroke` |
+| all | `x`, `y`, `start`, `duration`, `opacity`, `rotation` (deg), `scale`, `scaleX`, `scaleY`, `blur`, `shadow { color, blur, x, y }`, `glow` (px or `{ blur, color }`), `anchor`, `style`, `in`, `out`, `loop`, `animation` |
+| `text` | `content` (`\n` for new lines), `color`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `lineHeight`, `maxWidth` (wraps), `letterSpacing`, `transform` (`uppercase`/`lowercase`), `stroke`, `strokeWidth`, `fill: "none"` (outline only), `box`, `counter` |
 | `rect` | `width`, `height`, `fill`, `stroke`, `strokeWidth`, `radius` |
-| `circle` | `radius`, `fill`, `stroke`, `strokeWidth` |
+| `circle` | `radius`, `fill`, `stroke`, `strokeWidth`, `progress` (0–1 draws an arc: progress rings) |
+| `polygon` | `radius`, `sides` (6), `fill`, `stroke`, `strokeWidth` |
+| `star` | `radius`, `points` (5), `innerRadius`, `fill`, `stroke`, `strokeWidth` |
 | `line` | `x`, `y`, `x2`, `y2`, `stroke`, `strokeWidth`, `progress` (0–1) |
+| `path` | `d` (SVG path data), `width` / `height` (fit), `fill`, `stroke`, `strokeWidth`, `progress` (0–1 draws the stroke on) |
 | `image` | `src`, `width`, `height`, `fit` (`cover`/`contain`/`fill`), `radius` |
+| `particles` | `mode` (`float` `snow` `sparkle` `bokeh` `stars`), `count`, `colors` or `fill`, `size` `[min, max]`, `speed`, `seed`, `blend`, `width`/`height` (region around `x`,`y`; default the frame) |
+
+**Paint** — `fill`, `color` and `stroke` take a color, a token, `{ "gradient": [...], "angle": 90 }` or `{ "radial": [...] }`; gradients are laid over the element.
+
+**Text box** — `"box": { "fill": "$surface", "padding": [40, 22], "radius": 999, "stroke": "$primary/40" }` draws a pill/label behind the text (`"box": "$surface"` for short).
+
+**Counter** — `"counter": { "from": 0, "to": 1250, "duration": 1.5, "delay": 0, "decimals": 0, "prefix": "Rp ", "suffix": "+", "separator": ".", "decimal": ",", "easing": "easeOutCubic" }` replaces `content` with a number counting up.
+
+## Motion presets
+
+```json
+"in":   "pop"
+"in":   { "preset": "mask-up", "split": "word", "stagger": 0.08, "delay": 0.4, "duration": 0.9, "easing": "easeOutExpo", "amount": 1 }
+"out":  "fade"
+"loop": { "preset": "float", "delay": 0.2 }
+```
+
+| | Presets |
+|---|---|
+| `in` / `out` | `fade` `fade-up` `fade-down` `fade-left` `fade-right` `pop` `zoom-in` `zoom-out` `blur-in` `rise` `drop` `spin-in` `flip-x` `flip-y` `stretch` `elastic` `mask-up` `mask-down` `mask-left` `mask-right` `wipe` `wipe-left` `wipe-up` `wipe-down` `typewriter` `glitch` |
+| `loop` | `float` `bounce` `pulse` `breathe` `spin` `wobble` `sway` `wave` `shake` `flicker` |
+
+- `in` starts at `element.start + delay`. `out` plays the preset backwards and **ends** at the element end (`start + duration`, else the scene end).
+- `loop` starts when `in` has finished (+ its own `delay`) and repeats.
+- **Text split** (`split`: `letter` · `word` · `line`) animates every piece on its own, `stagger` seconds apart (defaults 0.035 / 0.08 / 0.16). A split `loop` with a `stagger` makes a wave.
+- `mask-*` slides the content in from behind an invisible edge (classic kinetic type); `wipe*` reveals it; `typewriter` types it with a caret.
+- `amount` scales the travel distance (`2` = twice as far). Presets combine with `animation`.
 
 ## Animation
 
-An object or a list of objects:
+Fine control, an object or a list of objects:
 
 ```json
 { "opacity": [0, 1], "scale": [0.8, 1.1, 1], "duration": 1, "delay": 0.2, "easing": "easeOutBack" }
@@ -79,9 +165,17 @@ An object or a list of objects:
 
 - Each animatable property takes `[from, …, to]`; more than two values are evenly spaced keyframes. Colors interpolate.
 - `delay` is relative to the element `start`. Before an animation starts the element holds its first value; afterwards its last.
-- Easings: `linear`, `easeIn/Out/InOut` + `Quad`, `Cubic`, `Quart`, `Expo`, `Back`, `easeOutElastic`, `easeOutBounce`, `spring` (with `spring: { stiffness, damping, mass }`).
+- Easings: `linear`, `easeIn/Out/InOut` + `Sine`, `Quad`, `Cubic`, `Quart`, `Expo`, `Circ`, `Back`, `Elastic`, `Bounce`; `spring` (with `spring: { stiffness, damping, mass }`); `cubic-bezier(a, b, c, d)`; `steps(n)`.
 - `loop: true` repeats, `yoyo: true` reverses every other round.
-- Animatable: `x y width height opacity rotation scale scaleX scaleY radius blur fill stroke strokeWidth color fontSize x2 y2 progress letterSpacing`.
+- Animatable: `x y width height opacity rotation scale scaleX scaleY radius blur fill stroke strokeWidth color fontSize x2 y2 progress letterSpacing innerRadius glow`.
+
+## Tips for a good-looking video
+
+- One theme, tokens everywhere; repeated looks in `styles`.
+- Every element gets an `in`; delay them so the eye follows one thing at a time; leave ~1 s of calm at the end of a scene.
+- Headlines: `mask-up` split by word, or `fade-up` split by letter. Labels: `typewriter` or `fade`.
+- One moving background (blobs or a slow `spin`), a gentle `camera` zoom, particles for depth, `overlay` grain + vignette for a filmic finish.
+- Big type (90–160 px at 1080p), at most ~8 words per scene.
 
 ## Narration
 

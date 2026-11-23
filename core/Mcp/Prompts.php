@@ -45,8 +45,10 @@ class Prompts
     1. Call cineva_schema to learn the composition format.
     2. Write a storyboard of 3–6 scenes that together last about {$duration} seconds.
        Give each scene one clear message, a background and a transition.
-    3. Build the composition at {$size}, 30 fps. Animate entrances with easings such as
-       easeOutCubic or spring, keep text large and readable, and stay inside the frame.
+    3. Build the composition at {$size}, 30 fps, and make it look designed: pick a theme and use its
+       "\$tokens", put repeated looks in "styles", give every element an "in" preset (headlines:
+       mask-up split by word), use a moving background (blobs or gradient spin), a gentle camera
+       zoom, particles and an overlay with grain + vignette. Keep text large and inside the frame.
     4. Save it with cineva_create_composition and share the preview URL.
     5. Tell the user to open the link and press Render video in the Studio to export it.
     TXT;

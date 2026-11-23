@@ -14,7 +14,7 @@
 
   /* ───────────────────────────── E A S I N G ───────────────────────────── */
 
-  const c1 = 1.70158, c2 = c1 * 1.525, c3 = c1 + 1, c4 = (2 * Math.PI) / 3;
+  const c1 = 1.70158, c2 = c1 * 1.525, c3 = c1 + 1, c4 = (2 * Math.PI) / 3, c5 = (2 * Math.PI) / 4.5;
   const bounceOut = (x) => {
     const n1 = 7.5625, d1 = 2.75;
     if (x < 1 / d1) return n1 * x * x;
@@ -25,6 +25,9 @@
 
   const Easing = {
     linear: (x) => x,
+    easeInSine: (x) => 1 - Math.cos((x * Math.PI) / 2),
+    easeOutSine: (x) => Math.sin((x * Math.PI) / 2),
+    easeInOutSine: (x) => -(Math.cos(Math.PI * x) - 1) / 2,
     easeInQuad: (x) => x * x,
     easeOutQuad: (x) => 1 - (1 - x) * (1 - x),
     easeInOutQuad: (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2),
@@ -37,14 +40,60 @@
     easeInExpo: (x) => (x === 0 ? 0 : Math.pow(2, 10 * x - 10)),
     easeOutExpo: (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x)),
     easeInOutExpo: (x) => x === 0 ? 0 : x === 1 ? 1 : x < 0.5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2,
+    easeInCirc: (x) => 1 - Math.sqrt(1 - x * x),
+    easeOutCirc: (x) => Math.sqrt(1 - Math.pow(x - 1, 2)),
+    easeInOutCirc: (x) => x < 0.5 ? (1 - Math.sqrt(1 - Math.pow(2 * x, 2))) / 2 : (Math.sqrt(1 - Math.pow(-2 * x + 2, 2)) + 1) / 2,
     easeInBack: (x) => c3 * x * x * x - c1 * x * x,
     easeOutBack: (x) => 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2),
     easeInOutBack: (x) => x < 0.5
       ? (Math.pow(2 * x, 2) * ((c2 + 1) * 2 * x - c2)) / 2
       : (Math.pow(2 * x - 2, 2) * ((c2 + 1) * (x * 2 - 2) + c2) + 2) / 2,
+    easeInElastic: (x) => x === 0 ? 0 : x === 1 ? 1 : -Math.pow(2, 10 * x - 10) * Math.sin((x * 10 - 10.75) * c4),
     easeOutElastic: (x) => x === 0 ? 0 : x === 1 ? 1 : Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * c4) + 1,
+    easeInOutElastic: (x) => x === 0 ? 0 : x === 1 ? 1 : x < 0.5
+      ? -(Math.pow(2, 20 * x - 10) * Math.sin((20 * x - 11.125) * c5)) / 2
+      : (Math.pow(2, -20 * x + 10) * Math.sin((20 * x - 11.125) * c5)) / 2 + 1,
+    easeInBounce: (x) => 1 - bounceOut(1 - x),
     easeOutBounce: bounceOut,
+    easeInOutBounce: (x) => (x < 0.5 ? (1 - bounceOut(1 - 2 * x)) / 2 : (1 + bounceOut(2 * x - 1)) / 2),
   };
+
+  /** CSS-like cubic-bezier(x1, y1, x2, y2): solve x for t (Newton, then bisection), return y. */
+  function cubicBezier(x1, y1, x2, y2) {
+    const bez = (t, a, b) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+    const slope = (t, a, b) => 3 * a * (1 - t) * (1 - t) + 6 * (b - a) * t * (1 - t) + 3 * (1 - b) * t * t;
+    return (x) => {
+      if (x <= 0 || x >= 1) return x <= 0 ? 0 : 1;
+      let t = x;
+      for (let i = 0; i < 8; i++) {
+        const d = slope(t, x1, x2);
+        if (Math.abs(d) < 1e-6) break;
+        t -= (bez(t, x1, x2) - x) / d;
+      }
+      if (t < 0 || t > 1 || Math.abs(bez(t, x1, x2) - x) > 1e-4) {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 30; i++) { t = (lo + hi) / 2; if (bez(t, x1, x2) < x) lo = t; else hi = t; }
+      }
+      return bez(t, y1, y2);
+    };
+  }
+
+  const easingCache = new Map();
+
+  /** An easing by name: a named curve, "cubic-bezier(a, b, c, d)" or "steps(n)". */
+  function easingOf(name, fallback = 'easeOutCubic') {
+    if (typeof name === 'function') return name;
+    if (typeof name !== 'string') return Easing[fallback];
+    if (Easing[name]) return Easing[name];
+    if (easingCache.has(name)) return easingCache.get(name);
+    let fn = Easing[fallback];
+    let m = name.match(/^cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)$/);
+    if (m) fn = cubicBezier(+m[1], +m[2], +m[3], +m[4]);
+    m = name.match(/^steps\(\s*(\d+)\s*\)$/);
+    if (m) { const n = Math.max(1, +m[1]); fn = (x) => (x >= 1 ? 1 : Math.floor(x * n) / n); }
+    easingCache.set(name, fn);
+    return fn;
+  }
 
   /** Damped spring from 0 to 1, evaluated at `t` seconds (closed form, so it is deterministic). */
   function spring(t, options = {}) {
@@ -140,7 +189,7 @@
       s.id = String(s.id ?? `scene-${i + 1}`);
       s.duration = +(s.duration ?? 3);
       if (typeof s.transition === 'string') s.transition = { type: s.transition };
-      if (s.transition) s.transition = { type: s.transition.type ?? 'fade', duration: +(s.transition.duration ?? 0.5) };
+      if (s.transition) s.transition = { ...s.transition, type: s.transition.type ?? 'fade', duration: +(s.transition.duration ?? 0.5) };
       if (typeof s.narration === 'string') s.narration = { text: s.narration };
       s.elements = (s.elements || []).map((el, j) => {
         const e = { ...el };
@@ -430,6 +479,177 @@
     }
   }
 
+  /* ───────────────────────────── S T Y L E ───────────────────────────── */
+
+  const SYSTEM_FONT = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+
+  /**
+   * Themes: a palette + fonts. Any string value "$primary" (or "$primary/40" for 40 % alpha)
+   * becomes the theme color; "$display" / "$body" become the theme fonts. Mirrors Composition::THEMES.
+   */
+  const THEMES = {
+    midnight: {
+      colors: { bg: '#07070b', surface: '#141826', primary: '#5DA6E0', accent: '#C86DD7', text: '#F4F6FB', muted: '#8B93A7' },
+      fonts: { display: `"Poppins", ${SYSTEM_FONT}`, body: `"Inter", ${SYSTEM_FONT}` },
+      google: ['Poppins:wght@500;700;800', 'Inter:wght@400;500;700'],
+    },
+    sunset: {
+      colors: { bg: '#1a0b1e', surface: '#2c1433', primary: '#FF7A59', accent: '#FFC857', text: '#FFF5EC', muted: '#C9A9B8' },
+      fonts: { display: `"Playfair Display", Georgia, serif`, body: `"Inter", ${SYSTEM_FONT}` },
+      google: ['Playfair Display:wght@600;800', 'Inter:wght@400;500;700'],
+    },
+    neon: {
+      colors: { bg: '#05010d', surface: '#120a24', primary: '#00F0FF', accent: '#FF2E88', text: '#F5F0FF', muted: '#8A7FA8' },
+      fonts: { display: `"Space Grotesk", ${SYSTEM_FONT}`, body: `"Space Grotesk", ${SYSTEM_FONT}` },
+      google: ['Space Grotesk:wght@400;500;700'],
+    },
+    paper: {
+      colors: { bg: '#F5F1E8', surface: '#FFFFFF', primary: '#1F3A5F', accent: '#E4572E', text: '#1B1B1B', muted: '#6B665E' },
+      fonts: { display: `"DM Serif Display", Georgia, serif`, body: `"DM Sans", ${SYSTEM_FONT}` },
+      google: ['DM Serif Display', 'DM Sans:wght@400;500;700'],
+    },
+    ocean: {
+      colors: { bg: '#03131f', surface: '#0b2537', primary: '#2EC4B6', accent: '#5DA6E0', text: '#EAF6FF', muted: '#7FA3B8' },
+      fonts: { display: `"Montserrat", ${SYSTEM_FONT}`, body: `"Inter", ${SYSTEM_FONT}` },
+      google: ['Montserrat:wght@600;800', 'Inter:wght@400;500;700'],
+    },
+    mono: {
+      colors: { bg: '#0a0a0a', surface: '#171717', primary: '#FFFFFF', accent: '#FFD400', text: '#FFFFFF', muted: '#8A8A8A' },
+      fonts: { display: `"Archivo Black", ${SYSTEM_FONT}`, body: `"Inter", ${SYSTEM_FONT}` },
+      google: ['Archivo Black', 'Inter:wght@400;500;700'],
+    },
+  };
+
+  function themeOf(spec) {
+    const own = spec && typeof spec === 'object' ? spec : {};
+    const name = typeof spec === 'string' ? spec : (own.base || 'midnight');
+    const base = THEMES[name] || THEMES.midnight;
+    return {
+      name,
+      colors: { ...base.colors, ...(own.colors || {}) },
+      fonts: { ...base.fonts, ...(own.fonts || {}) },
+      google: [...base.google, ...(own.google || [])],
+    };
+  }
+
+  const NO_TOKENS = new Set(['content', 'narration', 'narrator', 'title', 'id', 'src', 'd', 'audio']);
+
+  /** Replace "$token" strings with theme values, everywhere except text content. */
+  function applyTokens(value, theme, key) {
+    if (typeof value === 'string') {
+      const m = value.match(/^\$([a-zA-Z]+)(?:\/(\d{1,3}))?$/);
+      if (!m) return value;
+      const hit = theme.colors[m[1]] ?? theme.fonts[m[1]];
+      if (hit == null) return value;
+      if (m[2] == null) return hit;
+      const c = parseColor(hit);
+      return c ? rgba([c[0], c[1], c[2], c[3] * Math.min(+m[2], 100) / 100]) : hit;
+    }
+    if (Array.isArray(value)) return value.map((v) => applyTokens(v, theme, key));
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const k of Object.keys(value)) out[k] = NO_TOKENS.has(k) ? value[k] : applyTokens(value[k], theme, k);
+      return out;
+    }
+    return value;
+  }
+
+  /**
+   * Motion presets for `in` / `out` (out plays the preset backwards, ending at the element end).
+   * Tracks: opacity, dx, dy (px at 1080p, or % of the element box when `relative`), scale, scaleX,
+   * scaleY, rotation, blur, reveal (0–1 wipe, `dir`), typed (0–1 typewriter). Mirrors Composition::PRESETS.
+   */
+  const PRESETS = {
+    fade: { opacity: [0, 1] },
+    'fade-up': { opacity: [0, 1], dy: [60, 0] },
+    'fade-down': { opacity: [0, 1], dy: [-60, 0] },
+    'fade-left': { opacity: [0, 1], dx: [80, 0] },
+    'fade-right': { opacity: [0, 1], dx: [-80, 0] },
+    pop: { opacity: [0, 1, 1], scale: [0.3, 1.08, 1] },
+    'zoom-in': { opacity: [0, 1], scale: [0.5, 1] },
+    'zoom-out': { opacity: [0, 1], scale: [1.8, 1] },
+    'blur-in': { opacity: [0, 1], blur: [30, 0], scale: [1.15, 1], duration: 0.9 },
+    rise: { opacity: [0, 1], dy: [160, 0], rotation: [6, 0], easing: 'easeOutExpo', duration: 1 },
+    drop: { opacity: [0, 1, 1, 1], dy: [-240, 0, 0, 0], easing: 'easeOutBounce', duration: 1 },
+    'spin-in': { opacity: [0, 1], rotation: [-180, 0], scale: [0.2, 1], easing: 'easeOutBack', duration: 0.9 },
+    'flip-x': { opacity: [0, 1], scaleY: [0, 1], easing: 'easeOutBack' },
+    'flip-y': { opacity: [0, 1], scaleX: [0, 1], easing: 'easeOutBack' },
+    stretch: { scaleX: [0, 1], easing: 'easeOutExpo', duration: 0.8 },
+    elastic: { opacity: [0, 1, 1], scale: [0, 1, 1], easing: 'easeOutElastic', duration: 1.2 },
+    'mask-up': { dy: [110, 0], relative: true, mask: true, easing: 'easeOutExpo', duration: 0.9 },
+    'mask-down': { dy: [-110, 0], relative: true, mask: true, easing: 'easeOutExpo', duration: 0.9 },
+    'mask-left': { dx: [110, 0], relative: true, mask: true, easing: 'easeOutExpo', duration: 0.9 },
+    'mask-right': { dx: [-110, 0], relative: true, mask: true, easing: 'easeOutExpo', duration: 0.9 },
+    wipe: { reveal: [0, 1], dir: 'right', easing: 'easeInOutCubic', duration: 0.8 },
+    'wipe-left': { reveal: [0, 1], dir: 'left', easing: 'easeInOutCubic', duration: 0.8 },
+    'wipe-up': { reveal: [0, 1], dir: 'up', easing: 'easeInOutCubic', duration: 0.8 },
+    'wipe-down': { reveal: [0, 1], dir: 'down', easing: 'easeInOutCubic', duration: 0.8 },
+    typewriter: { typed: [0, 1], easing: 'linear', duration: 1.5 },
+    glitch: { opacity: [0, 1, 0.3, 1, 0.6, 1], dx: [-30, 22, -14, 9, -4, 0], easing: 'linear', duration: 0.6 },
+  };
+
+  /** Looping motion for `loop`, starting once the `in` animation is done. Mirrors Composition::LOOPS. */
+  const LOOPS = {
+    float: { dy: [0, -14, 0], duration: 3 },
+    bounce: { dy: [0, -24, 0], duration: 0.8, easing: 'easeInOutQuad' },
+    pulse: { scale: [1, 1.06, 1], duration: 1.6 },
+    breathe: { opacity: [1, 0.55, 1], duration: 2.4 },
+    spin: { rotation: [0, 360], duration: 6, easing: 'linear' },
+    wobble: { rotation: [0, -4, 4, 0], duration: 1.8 },
+    sway: { dx: [0, 14, -14, 0], duration: 4 },
+    wave: { dy: [0, -18, 0, 0], duration: 1.4 },
+    shake: { dx: [0, -6, 6, -4, 4, 0], duration: 0.5, easing: 'linear' },
+    flicker: { opacity: [1, 0.35, 1, 0.75, 1], duration: 0.9, easing: 'linear' },
+  };
+
+  const TRACKS = ['opacity', 'dx', 'dy', 'scale', 'scaleX', 'scaleY', 'rotation', 'blur', 'reveal', 'typed'];
+  const SPLIT_STAGGER = { letter: 0.035, word: 0.08, line: 0.16 };
+  const IDENTITY = Object.freeze({ opacity: 1, dx: 0, dy: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, blur: 0, reveal: 1, typed: 1, dir: 'right' });
+
+  const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
+
+  function numAt(values, t) {
+    if (!Array.isArray(values)) return Number(values);
+    if (values.length === 1) return Number(values[0]);
+    const span = values.length - 1;
+    const pos = clamp01(t) * span;
+    const i = Math.min(Math.floor(pos), span - 1);
+    return Number(values[i]) + (Number(values[i + 1]) - Number(values[i])) * (pos - i);
+  }
+
+  /** `in: "pop"` or `{ preset, duration, delay, easing, split, stagger, amount }` → a ready effect. */
+  function effectOf(spec, kind) {
+    if (!spec) return null;
+    const o = typeof spec === 'string' ? { preset: spec } : spec;
+    const def = (kind === 'loop' ? LOOPS : PRESETS)[o.preset];
+    if (!def) return null;
+    const fallback = { in: ['easeOutCubic', 0.7], out: ['easeInCubic', 0.5], loop: ['easeInOutSine', 2] }[kind];
+    const split = ['letter', 'word', 'line'].includes(o.split) ? o.split : null;
+    return {
+      kind, def,
+      duration: Math.max(+(o.duration ?? def.duration ?? fallback[1]), 0),
+      delay: +(o.delay ?? 0),
+      ease: easingOf(o.easing ?? def.easing, fallback[0]),
+      split,
+      stagger: +(o.stagger ?? (split ? SPLIT_STAGGER[split] : 0)),
+      amount: +(o.amount ?? 1),
+    };
+  }
+
+  /** Seeded random numbers (mulberry32): particle i of seed s always lands at the same place. */
+  function randoms(seed, i) {
+    let a = (Math.imul(seed | 0, 2654435761) ^ Math.imul(i + 1, 1597334677)) >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const wrap = (v, m) => ((v % m) + m) % m;
+
   /* ───────────────────────────── E N G I N E ───────────────────────────── */
 
   const ANIMATION_KEYS = new Set(['duration', 'delay', 'easing', 'spring', 'loop', 'yoyo']);
@@ -439,13 +659,17 @@
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d', { alpha: false });
       this.composition = null;
+      this.theme = themeOf(null);
+      this.themed = false;
       this.images = new Map();
+      this.paths = new Map();
+      this.grain = [];
       this.timeline = [];
     }
 
-    /** Load a composition: normalize it, build the timeline, wait for images and fonts. */
+    /** Load a composition: normalize it, apply theme + styles + presets, build the timeline, wait for assets. */
     async load(input) {
-      const c = normalize(input);
+      const c = this.prepare(normalize(input));
       this.composition = c;
       this.canvas.width = c.width;
       this.canvas.height = c.height;
@@ -457,25 +681,87 @@
         return entry;
       });
 
-      await Promise.all([this.loadFonts(c.fonts), this.loadImages(c)]);
+      await Promise.all([this.loadFonts(c), this.loadImages(c)]);
       this.renderFrame(0);
       return c;
+    }
+
+    /** The render copy: theme tokens resolved, named styles merged, in/out/loop presets ready. */
+    prepare(c) {
+      this.themed = !!c.theme;
+      this.theme = themeOf(c.theme);
+      const styles = c.styles || {};
+      c.scenes.forEach((s) => {
+        s.elements = s.elements.map((el) => {
+          const names = [].concat(el.style || []);
+          let e = el;
+          if (names.length) {
+            e = Object.assign({}, ...names.map((n) => styles[n] || {}), el);
+            if (e.animation && !Array.isArray(e.animation)) e.animation = [e.animation];
+            e.animation = e.animation || [];
+          }
+          return e;
+        });
+      });
+      const out = applyTokens(c, this.theme);
+      out.scenes.forEach((s) => {
+        s.elements.forEach((el) => {
+          const fx = { in: effectOf(el.in, 'in'), out: effectOf(el.out, 'out'), loop: effectOf(el.loop, 'loop') };
+          if (!fx.in && !fx.out && !fx.loop) return;
+          fx.start = el.start;
+          fx.end = el.duration != null ? el.start + Number(el.duration) : s.duration;
+          fx.split = el.type === 'text' ? (fx.in && fx.in.split) || (fx.out && fx.out.split) || (fx.loop && fx.loop.split) : null;
+          fx.mask = !!((fx.in && fx.in.def.mask) || (fx.out && fx.out.def.mask));
+          el._fx = fx;
+        });
+      });
+      return out;
     }
 
     get fps() { return this.composition ? this.composition.fps : 30; }
     get duration() { return this.composition ? this.composition.duration : 0; }
     get totalFrames() { return Math.ceil(this.duration * this.fps); }
 
-    async loadFonts(fonts) {
+    /** Web fonts: `{ family, src }` files, `{ google: "Family:wght@400;800" }` and the theme fonts. */
+    async loadFonts(c) {
       if (!global.FontFace || !document.fonts) return;
-      await Promise.all((fonts || []).map(async (font) => {
+      const google = new Set(this.themed ? this.theme.google : []);
+      const files = [];
+      (c.fonts || []).forEach((f) => (f.google ? google.add(f.google) : files.push(f)));
+
+      const jobs = files.map(async (font) => {
         try {
           const face = new FontFace(font.family, `url(${font.src})`, font.descriptors || {});
           document.fonts.add(await face.load());
         } catch (e) {
           console.warn(`Cineva: font "${font.family}" could not load`, e);
         }
-      }));
+      });
+
+      if (google.size) {
+        const query = [...google].map((g) => `family=${encodeURIComponent(g).replace(/%20/g, '+').replace(/%3A/g, ':').replace(/%40/g, '@').replace(/%3B/g, ';')}`).join('&');
+        const href = `https://fonts.googleapis.com/css2?${query}&display=block`;
+        jobs.push((async () => {
+          if (!document.querySelector(`link[href="${href}"]`)) {
+            await new Promise((done) => {
+              const link = document.createElement('link');
+              link.rel = 'stylesheet';
+              link.href = href;
+              link.onload = link.onerror = done;
+              document.head.appendChild(link);
+              setTimeout(done, 4000);
+            });
+          }
+          const loads = [];
+          google.forEach((g) => {
+            const [family, axis] = g.split(':');
+            const weights = (axis && axis.includes('@') ? axis.split('@')[1].split(';') : ['400']);
+            weights.forEach((w) => loads.push(document.fonts.load(`${w} 32px "${family}"`).catch(() => null)));
+          });
+          await Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 6000))]);
+        })());
+      }
+      await Promise.all(jobs);
       await document.fonts.ready;
     }
 
@@ -518,6 +804,7 @@
       if (!c) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
       ctx.filter = 'none';
       ctx.fillStyle = c.background;
       ctx.fillRect(0, 0, c.width, c.height);
@@ -526,52 +813,133 @@
       const { entry, local } = this.locate(time);
       const tr = entry.scene.transition;
       if (tr && tr.type !== 'none' && tr.duration > 0 && local < tr.duration) {
-        const p = Easing.easeInOutCubic(local / tr.duration);
+        const p = easingOf(tr.easing, 'easeInOutCubic')(local / tr.duration);
         const prev = this.timeline[entry.index - 1];
-        if (prev) this.withTransition(tr.type, p, false, () => this.drawScene(prev.scene, prev.scene.duration - 1e-6));
-        this.withTransition(tr.type, p, true, () => this.drawScene(entry.scene, local));
+        this.transition(tr.type, p,
+          () => prev && this.drawScene(prev.scene, prev.scene.duration - 1e-6),
+          () => this.drawScene(entry.scene, local));
       } else {
         this.drawScene(entry.scene, local);
       }
+      this.drawOverlay({ ...(c.overlay || {}), ...(entry.scene.overlay || {}) }, time);
     }
 
-    /** Apply the transform of a transition for the scene coming in (or going out). */
-    withTransition(type, p, incoming, draw) {
+    /** Scene transitions: how the scene comes in over the previous one (p = 0 → 1). */
+    transition(type, p, prev, next) {
       const ctx = this.ctx, { width: W, height: H } = this.composition;
-      ctx.save();
-      const q = incoming ? 1 - p : -p; // offset factor
+      const layer = (fn, setup) => { ctx.save(); setup(); fn(); ctx.restore(); };
+      const slide = (dx, dy) => {
+        layer(prev, () => ctx.translate(-dx * p * W, -dy * p * H));
+        layer(next, () => ctx.translate(dx * (1 - p) * W, dy * (1 - p) * H));
+      };
       switch (type) {
-        case 'fade': if (incoming) ctx.globalAlpha = p; break;
-        case 'slide-left': ctx.translate(q * W, 0); break;
-        case 'slide-right': ctx.translate(-q * W, 0); break;
-        case 'slide-up': ctx.translate(0, q * H); break;
-        case 'slide-down': ctx.translate(0, -q * H); break;
+        case 'slide-left': return slide(1, 0);
+        case 'slide-right': return slide(-1, 0);
+        case 'slide-up': return slide(0, 1);
+        case 'slide-down': return slide(0, -1);
         case 'zoom':
-          if (incoming) {
+          prev();
+          return layer(next, () => {
             const s = 1.25 - 0.25 * p;
             ctx.globalAlpha = p;
             ctx.translate(W / 2, H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -H / 2);
-          }
-          break;
+          });
+        case 'zoom-out':
+          next();
+          return layer(prev, () => {
+            const s = 1 + 0.35 * p;
+            ctx.globalAlpha = 1 - p;
+            ctx.translate(W / 2, H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -H / 2);
+          });
+        case 'wipe-left': case 'wipe-right': case 'wipe-up': case 'wipe-down': {
+          prev();
+          const r = {
+            'wipe-right': [0, 0, W * p, H], 'wipe-left': [W * (1 - p), 0, W * p, H],
+            'wipe-down': [0, 0, W, H * p], 'wipe-up': [0, H * (1 - p), W, H * p],
+          }[type];
+          return layer(next, () => { ctx.beginPath(); ctx.rect(...r); ctx.clip(); });
+        }
+        case 'circle':
+          prev();
+          return layer(next, () => { ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.hypot(W, H) / 2 * p, 0, Math.PI * 2); ctx.clip(); });
+        case 'blur':
+          layer(prev, () => { ctx.filter = `blur(${p * 40}px)`; });
+          return layer(next, () => { ctx.globalAlpha = p; ctx.filter = `blur(${(1 - p) * 40}px)`; });
+        case 'flash': case 'dip':
+          (p < 0.5 ? prev : next)();
+          ctx.save();
+          ctx.globalAlpha = 1 - Math.abs(2 * p - 1);
+          ctx.fillStyle = type === 'flash' ? '#ffffff' : '#000000';
+          ctx.fillRect(0, 0, W, H);
+          return ctx.restore();
+        case 'fade':
+        default:
+          prev();
+          return layer(next, () => { ctx.globalAlpha = p; });
       }
-      draw();
-      ctx.restore();
     }
 
     drawScene(scene, local) {
       const ctx = this.ctx, { width: W, height: H } = this.composition;
-      this.paintBackground(scene.background, W, H);
+      ctx.save();
+      this.applyCamera(scene.camera, local, scene.duration);
+      this.paintBackground(scene.background, W, H, local);
       for (const el of scene.elements) {
         if (local < el.start) continue;
         if (el.duration != null && local >= el.start + el.duration) continue;
         const props = this.evaluate(el, local);
         ctx.save();
-        this.drawElement(el, props);
+        this.drawElement(el, props, local);
         ctx.restore();
       }
+      ctx.restore();
     }
 
-    paintBackground(bg, W, H) {
+    /** Scene camera: zoom / pan / rotate the whole scene over its duration (Ken Burns), plus shake. */
+    applyCamera(cam, local, duration) {
+      if (!cam) return;
+      const frame = this.composition, { width: W, height: H } = frame;
+      const e = easingOf(cam.easing, 'easeInOutSine')(clamp01(local / (cam.duration ?? duration)));
+      const val = (v, prop, def) => (v == null ? def : Array.isArray(v) ? Number(keyframes(prop, v, e, frame)) : Number(resolve(prop, v, frame)));
+      const zoom = val(cam.zoom, 'scale', 1);
+      let x = val(cam.x, 'x', 0), y = val(cam.y, 'y', 0);
+      const rot = val(cam.rotation, 'rotation', 0);
+      if (cam.shake) {
+        const a = Number(cam.shake) * (H / 1080);
+        x += a * Math.sin(local * 21.7) * Math.sin(local * 7.3 + 1.1);
+        y += a * Math.sin(local * 17.3 + 2.4) * Math.sin(local * 5.1);
+      }
+      this.ctx.translate(W / 2 + x, H / 2 + y);
+      if (rot) this.ctx.rotate((rot * Math.PI) / 180);
+      this.ctx.scale(zoom, zoom);
+      this.ctx.translate(-W / 2, -H / 2);
+    }
+
+    /** A CSS color, or `{ gradient: [...], angle }` / `{ radial: [...] }`, laid over the box (x, y, w, h). */
+    paintOf(spec, x, y, w, h) {
+      if (!spec || typeof spec === 'string') return spec;
+      const ctx = this.ctx;
+      const stops = (g, list) => {
+        list.forEach((color, i) => g.addColorStop(i / Math.max(list.length - 1, 1), color));
+        return g;
+      };
+      if (Array.isArray(spec.gradient) && spec.gradient.length) {
+        const a = ((spec.angle ?? 90) - 90) * (Math.PI / 180);
+        const cx = x + w / 2, cy = y + h / 2;
+        const r = Math.abs(w * Math.cos(a)) / 2 + Math.abs(h * Math.sin(a)) / 2;
+        return stops(ctx.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r), spec.gradient);
+      }
+      if (Array.isArray(spec.radial) && spec.radial.length) {
+        const at = spec.at || ['50%', '50%'];
+        const px = (v, size) => (typeof v === 'string' && v.endsWith('%') ? (parseFloat(v) / 100) * size : Number(v));
+        const cx = x + px(at[0], w), cy = y + px(at[1], h);
+        const r = Math.max(w, h) * (spec.size ?? 0.75);
+        return stops(ctx.createRadialGradient(cx, cy, 0, cx, cy, r), spec.radial);
+      }
+      return spec.color ?? '#ffffff';
+    }
+
+    paintBackground(bg, W, H, t = 0) {
       if (!bg) return;
       const ctx = this.ctx;
       if (typeof bg === 'string') {
@@ -580,19 +948,132 @@
         return;
       }
       if (Array.isArray(bg.gradient) && bg.gradient.length) {
-        const a = ((bg.angle ?? 180) - 90) * (Math.PI / 180);
-        const r = Math.abs(W * Math.cos(a)) / 2 + Math.abs(H * Math.sin(a)) / 2;
-        const g = ctx.createLinearGradient(W / 2 - Math.cos(a) * r, H / 2 - Math.sin(a) * r, W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
-        bg.gradient.forEach((color, i) => g.addColorStop(i / Math.max(bg.gradient.length - 1, 1), color));
-        ctx.fillStyle = g;
+        ctx.fillStyle = this.paintOf({ gradient: bg.gradient, angle: (bg.angle ?? 180) + (bg.spin ?? 0) * t }, 0, 0, W, H);
         ctx.fillRect(0, 0, W, H);
-      } else if (bg.color) {
-        ctx.fillStyle = bg.color;
+      } else if (Array.isArray(bg.radial) && bg.radial.length) {
+        ctx.fillStyle = this.paintOf(bg, 0, 0, W, H);
+        ctx.fillRect(0, 0, W, H);
+      } else if (bg.color || bg.base) {
+        ctx.fillStyle = bg.color || bg.base;
         ctx.fillRect(0, 0, W, H);
       }
+      if (Array.isArray(bg.blobs)) this.paintBlobs(bg, W, H, t);
       if (bg.image && this.images.has(bg.image)) {
         this.drawImageFit(this.images.get(bg.image), 0, 0, W, H, bg.fit || 'cover');
       }
+      if (bg.grid) this.paintGrid(bg.grid, W, H, t, false);
+      if (bg.dots) this.paintGrid(bg.dots, W, H, t, true);
+    }
+
+    /** Soft colour blobs drifting slowly: a moving "mesh gradient". */
+    paintBlobs(bg, W, H, t) {
+      const ctx = this.ctx, speed = bg.speed ?? 1, size = bg.size ?? 0.55;
+      ctx.save();
+      bg.blobs.forEach((color, i) => {
+        const c = parseColor(color);
+        if (!c) return;
+        const cx = W * (0.5 + 0.38 * Math.sin(t * 0.21 * speed * (1 + i * 0.37) + i * 2.1));
+        const cy = H * (0.5 + 0.36 * Math.cos(t * 0.17 * speed * (1 + i * 0.29) + i * 1.3));
+        const r = Math.max(W, H) * size * (0.85 + 0.15 * Math.sin(t * 0.3 * speed + i));
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, rgba([c[0], c[1], c[2], c[3] * (bg.opacity ?? 0.85)]));
+        g.addColorStop(1, rgba([c[0], c[1], c[2], 0]));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      });
+      ctx.restore();
+    }
+
+    /** Grid lines or dots over the background; `{ size, color, width | radius, move: [dx, dy] px/s }`. */
+    paintGrid(spec, W, H, t, dots) {
+      const ctx = this.ctx, k = H / 1080;
+      const o = typeof spec === 'object' ? spec : {};
+      const size = (o.size ?? (dots ? 40 : 80)) * k;
+      const move = o.move || [0, 0];
+      const ox = wrap(move[0] * k * t, size), oy = wrap(move[1] * k * t, size);
+      ctx.save();
+      ctx.fillStyle = ctx.strokeStyle = o.color ?? 'rgba(255,255,255,0.07)';
+      ctx.lineWidth = (o.width ?? 1) * k;
+      ctx.beginPath();
+      if (dots) {
+        const r = (o.radius ?? 2) * k;
+        for (let x = ox - size; x <= W + size; x += size) {
+          for (let y = oy - size; y <= H + size; y += size) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+        }
+        ctx.fill();
+      } else {
+        for (let x = ox; x <= W; x += size) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+        for (let y = oy; y <= H; y += size) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /** Film look over the whole frame: vignette, grain, scanlines, tint, letterbox. */
+    drawOverlay(o, time) {
+      if (!o || !Object.keys(o).length) return;
+      const ctx = this.ctx, { width: W, height: H } = this.composition;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.filter = 'none';
+      if (o.tint) {
+        ctx.fillStyle = o.tint;
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (o.vignette) {
+        const d = Math.hypot(W, H) / 2;
+        const g = ctx.createRadialGradient(W / 2, H / 2, d * 0.35, W / 2, H / 2, d);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, `rgba(0,0,0,${clamp01(+o.vignette)})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (o.scanlines) {
+        if (!this.scan) {
+          this.scan = document.createElement('canvas');
+          this.scan.width = 1; this.scan.height = 4;
+          const s = this.scan.getContext('2d');
+          s.fillStyle = '#000'; s.fillRect(0, 0, 1, 2);
+        }
+        ctx.globalAlpha = clamp01(+o.scanlines);
+        ctx.fillStyle = ctx.createPattern(this.scan, 'repeat');
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = 1;
+      }
+      if (o.grain) {
+        const tile = this.grainTile(Math.floor(time * this.fps) % 6);
+        ctx.globalCompositeOperation = 'overlay';
+        ctx.globalAlpha = clamp01(+o.grain);
+        ctx.fillStyle = ctx.createPattern(tile, 'repeat');
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
+      if (o.letterbox) {
+        const bar = H * Math.min(+o.letterbox, 0.4);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, W, bar);
+        ctx.fillRect(0, H - bar, W, bar);
+      }
+      ctx.restore();
+    }
+
+    grainTile(i) {
+      if (!this.grain[i]) {
+        const tile = document.createElement('canvas');
+        tile.width = tile.height = 192;
+        const g = tile.getContext('2d');
+        const img = g.createImageData(192, 192);
+        const r = randoms(97, i);
+        for (let p = 0; p < img.data.length; p += 4) {
+          const v = Math.floor(r() * 255);
+          img.data[p] = img.data[p + 1] = img.data[p + 2] = v;
+          img.data[p + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+        this.grain[i] = tile;
+      }
+      return this.grain[i];
     }
 
     /** The properties of an element at `local` seconds of its scene, animations applied. */
@@ -611,10 +1092,8 @@
           t = t % duration;
           if (anim.yoyo && round % 2 === 1) t = duration - t;
         }
-        const linear = duration > 0 ? Math.min(Math.max(t / duration, 0), 1) : 1;
-        const eased = anim.easing === 'spring'
-          ? spring(Math.max(t, 0), anim.spring)
-          : (Easing[anim.easing] || Easing.easeOutCubic)(linear);
+        const linear = duration > 0 ? clamp01(t / duration) : 1;
+        const eased = anim.easing === 'spring' ? spring(Math.max(t, 0), anim.spring) : easingOf(anim.easing)(linear);
 
         for (const prop of Object.keys(anim)) {
           if (ANIMATION_KEYS.has(prop) || !Array.isArray(anim[prop])) continue;
@@ -627,31 +1106,114 @@
       return props;
     }
 
-    drawElement(el, p) {
+    /**
+     * The combined in/out/loop offsets at time t for unit i of n (a letter, word or line of a split
+     * text; otherwise the whole element, i = 0 of 1). `box` gives the size for relative moves.
+     */
+    effectAt(fx, t, i, n, box) {
+      const d = { ...IDENTITY };
+      const k = this.composition.height / 1080;
+      const apply = (f, e) => {
+        const def = f.def;
+        for (const key of TRACKS) {
+          if (!def[key]) continue;
+          const v = numAt(def[key], e);
+          switch (key) {
+            case 'opacity': case 'scale': case 'scaleX': case 'scaleY': d[key] *= v; break;
+            case 'rotation': case 'blur': d[key] += v * (key === 'blur' ? k : 1); break;
+            case 'dx': d.dx += def.relative ? (v / 100) * box().w : v * k * f.amount; break;
+            case 'dy': d.dy += def.relative ? (v / 100) * box().h : v * k * f.amount; break;
+            case 'reveal': d.reveal = Math.min(d.reveal, v); d.dir = def.dir || 'right'; break;
+            case 'typed': d.typed = Math.min(d.typed, v); break;
+          }
+        }
+      };
+      let inEnd = fx.start;
+      if (fx.in) {
+        const f = fx.in;
+        const begin = fx.start + f.delay + i * f.stagger;
+        inEnd = fx.start + f.delay + f.duration + (n - 1) * f.stagger;
+        apply(f, f.ease(f.duration > 0 ? clamp01((t - begin) / f.duration) : t >= begin ? 1 : 0));
+      }
+      if (fx.out) {
+        const f = fx.out;
+        const begin = fx.end - f.delay - f.duration - (n - 1 - i) * f.stagger;
+        if (t >= begin) apply(f, 1 - f.ease(f.duration > 0 ? clamp01((t - begin) / f.duration) : 1));
+      }
+      if (fx.loop && fx.loop.duration > 0) {
+        const f = fx.loop;
+        const begin = inEnd + f.delay + i * f.stagger;
+        if (t > begin) apply(f, f.ease(((t - begin) / f.duration) % 1));
+      }
+      return d;
+    }
+
+    drawElement(el, p, t) {
       const ctx = this.ctx;
-      ctx.globalAlpha *= Math.min(Math.max(p.opacity ?? 1, 0), 1);
-      if (ctx.globalAlpha <= 0) return;
-      if (p.blur) ctx.filter = `blur(${p.blur}px)`;
+      const fx = el._fx;
+      const split = fx && fx.split;
+      let box = null;
+      const boxOf = () => box || (box = this.bounds(el, p, t) || { x: 0, y: 0, w: 0, h: 0 });
+      const d = fx && !split ? this.effectAt(fx, t, 0, 1, boxOf) : IDENTITY;
+
+      ctx.globalAlpha *= clamp01((p.opacity ?? 1) * d.opacity);
+      if (ctx.globalAlpha <= 0.001) return;
+      const blur = (Number(p.blur) || 0) + d.blur;
+      if (blur > 0.05) ctx.filter = `blur(${blur}px)`;
       if (p.shadow) {
         ctx.shadowColor = p.shadow.color ?? 'rgba(0,0,0,.5)';
         ctx.shadowBlur = p.shadow.blur ?? 20;
         ctx.shadowOffsetX = p.shadow.x ?? 0;
         ctx.shadowOffsetY = p.shadow.y ?? 0;
       }
+      if (p.glow) {
+        const g = typeof p.glow === 'object' ? p.glow : { blur: Number(p.glow) };
+        const own = [p.color, p.fill, p.stroke].find((v) => typeof v === 'string' && v !== 'none');
+        ctx.shadowColor = g.color ?? own ?? this.theme.colors.primary;
+        ctx.shadowBlur = g.blur ?? 24;
+        ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
+      }
 
-      if (el.type === 'line') return this.drawLine(p);
+      if (el.type === 'line' || el.type === 'particles') {
+        if (d.dx || d.dy) ctx.translate(d.dx, d.dy);
+        return el.type === 'line' ? this.drawLine(p) : this.drawParticles(p, t);
+      }
 
       ctx.translate(Number(p.x ?? 0), Number(p.y ?? 0));
       if (p.rotation) ctx.rotate((p.rotation * Math.PI) / 180);
       const s = p.scale ?? 1;
       if (s !== 1 || p.scaleX != null || p.scaleY != null) ctx.scale(s * (p.scaleX ?? 1), s * (p.scaleY ?? 1));
 
+      if (!split && (fx && fx.mask || d.reveal < 1)) this.clipBox(boxOf(), fx && fx.mask ? 1 : d.reveal, d.dir, !!(fx && fx.mask));
+      this.applyDelta(d);
+
       switch (el.type) {
-        case 'text': return this.drawText(p);
+        case 'text': return this.drawText(el, p, t, d);
         case 'rect': return this.drawRect(p);
         case 'circle': return this.drawCircle(p);
+        case 'polygon': return this.drawPolygon(p, false);
+        case 'star': return this.drawPolygon(p, true);
+        case 'path': return this.drawPath(p);
         case 'image': return this.drawImage(p);
       }
+    }
+
+    applyDelta(d) {
+      const ctx = this.ctx;
+      if (d.dx || d.dy) ctx.translate(d.dx, d.dy);
+      if (d.rotation) ctx.rotate((d.rotation * Math.PI) / 180);
+      if (d.scale !== 1 || d.scaleX !== 1 || d.scaleY !== 1) ctx.scale(d.scale * d.scaleX, d.scale * d.scaleY);
+    }
+
+    /** Clip to a box: a mask (padded, whole box) or a wipe showing `r` of it in direction `dir`. */
+    clipBox(b, r, dir, mask) {
+      const ctx = this.ctx;
+      let { x, y, w, h } = b;
+      if (mask) { x -= w * 0.08; w *= 1.16; y -= h * 0.06; h *= 1.12; }
+      const rect = { right: [x, y, w * r, h], left: [x + w * (1 - r), y, w * r, h], down: [x, y, w, h * r], up: [x, y + h * (1 - r), w, h * r] }[dir] || [x, y, w * r, h];
+      ctx.beginPath();
+      ctx.rect(...rect);
+      ctx.clip();
     }
 
     /** Elements are centred on (x, y) unless anchor is "top-left". */
@@ -659,25 +1221,147 @@
       return p.anchor === 'top-left' ? [0, 0] : [-w / 2, -h / 2];
     }
 
-    drawText(p) {
+    /** The local box of an element (after its own x/y/rotation/scale), for masks, wipes and gradients. */
+    bounds(el, p, t) {
+      switch (el.type) {
+        case 'rect': case 'image': {
+          const img = el.type === 'image' ? this.images.get(p.src) : null;
+          const w = Number(p.width ?? (img ? img.naturalWidth : 100)), h = Number(p.height ?? (img ? img.naturalHeight : 100));
+          const [x, y] = this.box(p, w, h);
+          return { x, y, w, h };
+        }
+        case 'circle': case 'polygon': case 'star': {
+          const r = Math.max(Number(p.radius ?? 50), 0);
+          return p.anchor === 'top-left' ? { x: 0, y: 0, w: 2 * r, h: 2 * r } : { x: -r, y: -r, w: 2 * r, h: 2 * r };
+        }
+        case 'text': return this.textLayout(p, t).box;
+        case 'path': {
+          const g = this.pathGeometry(p);
+          return g ? { x: g.ox, y: g.oy, w: g.w, h: g.h } : null;
+        }
+        default: return null;
+      }
+    }
+
+    /* ── text ── */
+
+    textOf(p, t) {
+      const c = p.counter;
+      if (!c || typeof c !== 'object') return String(p.content ?? '');
+      const pr = clamp01((t - (p.start ?? 0) - (c.delay ?? 0)) / (c.duration ?? 1.5));
+      const from = Number(c.from ?? 0), to = Number(c.to ?? 100);
+      const value = from + (to - from) * easingOf(c.easing, 'easeOutCubic')(pr);
+      const decimals = Math.max(0, Math.min(6, c.decimals ?? 0));
+      const [int, frac] = Math.abs(value).toFixed(decimals).split('.');
+      const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, c.separator ?? ',');
+      return `${c.prefix ?? ''}${value < 0 ? '-' : ''}${grouped}${frac ? (c.decimal ?? '.') + frac : ''}${c.suffix ?? ''}`;
+    }
+
+    /** Set the font and lay the text out: lines, line height, start x of each line and the box. */
+    textLayout(p, t) {
       const ctx = this.ctx;
       const size = Number(p.fontSize ?? 64);
-      ctx.font = `${p.fontStyle ?? 'normal'} ${p.fontWeight ?? 600} ${size}px ${p.fontFamily ?? 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif'}`;
-      ctx.fillStyle = p.color ?? '#ffffff';
-      ctx.textAlign = p.align ?? 'center';
+      const weight = p.fontWeight ?? 600;
+      const family = p.fontFamily ?? (this.themed ? (Number(weight) >= 700 ? this.theme.fonts.display : this.theme.fonts.body) : SYSTEM_FONT);
+      ctx.font = `${p.fontStyle ?? 'normal'} ${weight} ${size}px ${family}`;
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       if ('letterSpacing' in ctx) ctx.letterSpacing = `${p.letterSpacing ?? 0}px`;
-
-      const lines = this.wrap(String(p.content ?? ''), p.maxWidth ? Number(p.maxWidth) : null);
+      let text = this.textOf(p, t);
+      if (p.transform === 'uppercase') text = text.toUpperCase();
+      if (p.transform === 'lowercase') text = text.toLowerCase();
+      const lines = this.wrap(text, p.maxWidth ? Number(p.maxWidth) : null).map((line) => ({ text: line, width: ctx.measureText(line).width }));
       const lh = size * (p.lineHeight ?? 1.2);
       const top = p.anchor === 'top-left' ? lh / 2 : -((lines.length - 1) * lh) / 2;
-      lines.forEach((line, i) => {
+      const align = p.align ?? 'center';
+      const startOf = (w) => (align === 'center' ? -w / 2 : align === 'right' ? -w : 0);
+      lines.forEach((l, i) => { l.x = startOf(l.width); l.y = top + i * lh; });
+      const maxW = Math.max(0, ...lines.map((l) => l.width));
+      const box = { x: startOf(maxW), y: top - lh / 2, w: maxW, h: lines.length * lh };
+      return { lines, lh, size, box };
+    }
+
+    drawText(el, p, t, d) {
+      const ctx = this.ctx;
+      const L = this.textLayout(p, t);
+      const fx = el._fx;
+      const { box } = L;
+
+      if (p.box) {
+        const b = typeof p.box === 'object' ? p.box : { fill: p.box };
+        const pad = [].concat(b.padding ?? [L.size * 0.45, L.size * 0.22]);
+        const px = Number(pad[0]), py = Number(pad[1] ?? pad[0]);
+        const bx = box.x - px, by = box.y - py, bw = box.w + 2 * px, bh = box.h + 2 * py;
+        ctx.save();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, Number(b.radius ?? Math.min(bh / 2, L.size * 0.3)));
+        else ctx.rect(bx, by, bw, bh);
+        ctx.fillStyle = this.paintOf(b.fill ?? this.theme.colors.surface, bx, by, bw, bh);
+        ctx.fill();
+        if (b.stroke) { ctx.shadowColor = 'transparent'; ctx.lineWidth = Number(b.strokeWidth ?? 2); ctx.strokeStyle = b.stroke; ctx.stroke(); }
+        ctx.restore();
+      }
+
+      const color = p.color ?? (this.themed ? this.theme.colors.text : '#ffffff');
+      const paint = (ox = 0, oy = 0) => this.paintOf(color, box.x - ox, box.y - oy, box.w, box.h);
+      const ink = (str, x, y) => {
         if (p.stroke) {
-          ctx.lineWidth = p.strokeWidth ?? 2;
+          ctx.save();
+          ctx.shadowColor = 'transparent';
+          ctx.lineWidth = Number(p.strokeWidth ?? 2);
           ctx.strokeStyle = p.stroke;
-          ctx.strokeText(line, 0, top + i * lh);
+          ctx.lineJoin = 'round';
+          ctx.strokeText(str, x, y);
+          ctx.restore();
         }
-        ctx.fillText(line, 0, top + i * lh);
+        if (p.fill !== 'none') ctx.fillText(str, x, y);
+      };
+
+      if (!fx || !fx.split) {
+        ctx.fillStyle = paint();
+        const total = L.lines.reduce((sum, l) => sum + [...l.text].length, 0);
+        let left = d.typed < 1 ? Math.floor(total * d.typed) : Infinity;
+        let caret = null;
+        for (const l of L.lines) {
+          if (left <= 0) break;
+          const chars = [...l.text];
+          const shown = left >= chars.length ? l.text : chars.slice(0, left).join('');
+          left -= chars.length;
+          ink(shown, l.x, l.y);
+          caret = { x: l.x + ctx.measureText(shown).width, y: l.y };
+        }
+        if (d.typed < 1 && d.typed > 0 && caret) {
+          ctx.fillRect(caret.x + L.size * 0.06, caret.y - L.size * 0.45, Math.max(2, L.size * 0.07), L.size * 0.9);
+        }
+        return;
+      }
+
+      // split text: every letter / word / line gets its own in/out/loop, with a stagger
+      const units = [];
+      L.lines.forEach((l) => {
+        if (fx.split === 'line') return units.push({ text: l.text, x: l.x, y: l.y, w: l.width });
+        const re = fx.split === 'word' ? /\S+/gu : /\S/gu;
+        let m;
+        while ((m = re.exec(l.text))) {
+          units.push({ text: m[0], x: l.x + ctx.measureText(l.text.slice(0, m.index)).width, y: l.y, w: ctx.measureText(m[0]).width });
+        }
+      });
+      const n = units.length;
+      const base = ctx.globalAlpha;
+      units.forEach((u, i) => {
+        const ub = { x: u.x, y: u.y - L.lh / 2, w: u.w, h: L.lh };
+        const ud = this.effectAt(fx, t, i, n, () => ub);
+        if (ud.opacity <= 0.001 || ud.typed <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = base * clamp01(ud.opacity);
+        if (ud.blur > 0.05) ctx.filter = `blur(${(Number(p.blur) || 0) + ud.blur}px)`;
+        if (fx.mask || ud.reveal < 1) this.clipBox(ub, fx.mask ? 1 : ud.reveal, ud.dir, fx.mask);
+        const cx = u.x + u.w / 2;
+        ctx.translate(cx, u.y);
+        this.applyDelta(ud);
+        ctx.fillStyle = paint(cx, u.y);
+        ink(u.text, -u.w / 2, 0);
+        ctx.restore();
       });
     }
 
@@ -700,6 +1384,8 @@
       return out;
     }
 
+    /* ── shapes ── */
+
     drawRect(p) {
       const ctx = this.ctx;
       const w = Number(p.width ?? 100), h = Number(p.height ?? 100);
@@ -707,21 +1393,101 @@
       ctx.beginPath();
       if (p.radius && ctx.roundRect) ctx.roundRect(x, y, w, h, Number(p.radius));
       else ctx.rect(x, y, w, h);
-      this.paint(p, '#ffffff');
+      this.paint(p, '#ffffff', { x, y, w, h });
     }
 
     drawCircle(p) {
       const ctx = this.ctx;
       const r = Math.max(Number(p.radius ?? 50), 0);
+      const c = p.anchor === 'top-left' ? r : 0;
       ctx.beginPath();
-      ctx.arc(p.anchor === 'top-left' ? r : 0, p.anchor === 'top-left' ? r : 0, r, 0, Math.PI * 2);
-      this.paint(p, '#ffffff');
+      const sweep = clamp01(p.progress ?? 1) * Math.PI * 2;
+      ctx.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + sweep);
+      if (sweep < Math.PI * 2 && p.fill && p.fill !== 'none') { ctx.lineTo(c, c); ctx.closePath(); }
+      this.paint(p, '#ffffff', { x: c - r, y: c - r, w: 2 * r, h: 2 * r });
+    }
+
+    /** Regular polygon (`sides`) or star (`points`, `innerRadius`), pointing up. */
+    drawPolygon(p, star) {
+      const ctx = this.ctx;
+      const r = Math.max(Number(p.radius ?? 50), 0);
+      const c = p.anchor === 'top-left' ? r : 0;
+      const count = star ? Math.max(2, Math.round(p.points ?? 5)) * 2 : Math.max(3, Math.round(p.sides ?? 6));
+      const inner = Number(p.innerRadius ?? r * 0.45);
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const a = -Math.PI / 2 + (i / count) * Math.PI * 2;
+        const rr = star && i % 2 ? inner : r;
+        ctx[i ? 'lineTo' : 'moveTo'](c + Math.cos(a) * rr, c + Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.lineJoin = 'round';
+      this.paint(p, '#ffffff', { x: c - r, y: c - r, w: 2 * r, h: 2 * r });
+    }
+
+    /** SVG path data: bounding box and length (measured once with a hidden <svg>). */
+    pathInfo(d) {
+      if (this.paths.has(d)) return this.paths.get(d);
+      let info = null;
+      try {
+        const NS = 'http://www.w3.org/2000/svg';
+        if (!this.svg) {
+          this.svg = document.createElementNS(NS, 'svg');
+          this.svg.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden');
+          document.body.appendChild(this.svg);
+        }
+        const el = document.createElementNS(NS, 'path');
+        el.setAttribute('d', d);
+        this.svg.appendChild(el);
+        const b = el.getBBox();
+        info = { path: new Path2D(d), x: b.x, y: b.y, w: b.width || 1, h: b.height || 1, length: el.getTotalLength() };
+        el.remove();
+      } catch (e) {
+        console.warn('Cineva: path could not be read', e);
+      }
+      this.paths.set(d, info);
+      return info;
+    }
+
+    /** Scale + offset of a path so it fits width/height and is centred (or top-left). */
+    pathGeometry(p) {
+      const info = p.d ? this.pathInfo(String(p.d)) : null;
+      if (!info) return null;
+      const sx = p.width != null ? Number(p.width) / info.w : p.height != null ? Number(p.height) / info.h : 1;
+      const sy = p.height != null ? Number(p.height) / info.h : sx;
+      const w = info.w * sx, h = info.h * sy;
+      const [ox, oy] = this.box(p, w, h);
+      return { info, sx, sy, w, h, ox, oy };
+    }
+
+    drawPath(p) {
+      const g = this.pathGeometry(p);
+      if (!g) return;
+      const ctx = this.ctx, { info, sx, sy } = g;
+      ctx.translate(g.ox, g.oy);
+      ctx.scale(sx, sy);
+      ctx.translate(-info.x, -info.y);
+      const fill = p.fill ?? (p.stroke ? 'none' : '#ffffff');
+      if (fill !== 'none') {
+        ctx.fillStyle = this.paintOf(fill, info.x, info.y, info.w, info.h);
+        ctx.fill(info.path);
+      }
+      if (p.stroke) {
+        const progress = clamp01(p.progress ?? 1);
+        ctx.shadowColor = p.glow ? ctx.shadowColor : 'transparent';
+        ctx.lineWidth = Number(p.strokeWidth ?? 4) / ((sx + sy) / 2);
+        ctx.lineCap = p.lineCap ?? 'round';
+        ctx.lineJoin = 'round';
+        if (progress < 1) ctx.setLineDash([info.length * progress, info.length + 1]);
+        ctx.strokeStyle = this.paintOf(p.stroke, info.x, info.y, info.w, info.h);
+        if (progress > 0) ctx.stroke(info.path);
+      }
     }
 
     drawLine(p) {
       const ctx = this.ctx;
       const x1 = Number(p.x ?? 0), y1 = Number(p.y ?? 0);
-      const progress = Math.min(Math.max(p.progress ?? 1, 0), 1);
+      const progress = clamp01(p.progress ?? 1);
       const x2 = x1 + (Number(p.x2 ?? x1) - x1) * progress;
       const y2 = y1 + (Number(p.y2 ?? y1) - y1) * progress;
       ctx.beginPath();
@@ -729,8 +1495,81 @@
       ctx.lineTo(x2, y2);
       ctx.lineCap = p.lineCap ?? 'round';
       ctx.lineWidth = Number(p.strokeWidth ?? 4);
-      ctx.strokeStyle = p.stroke ?? '#ffffff';
+      ctx.strokeStyle = this.paintOf(p.stroke ?? '#ffffff', Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1) || 1, Math.abs(y2 - y1) || 1);
       ctx.stroke();
+    }
+
+    /**
+     * Particles, deterministic (seeded): modes float (drift up), snow (fall), sparkle (twinkle in place),
+     * bokeh (big soft lights), stars (still, twinkling). Region = width × height around (x, y), else the frame.
+     */
+    drawParticles(p, t) {
+      const ctx = this.ctx, { width: W, height: H } = this.composition, k = H / 1080;
+      const rw = p.width != null ? Number(p.width) : W, rh = p.height != null ? Number(p.height) : H;
+      const rx = p.width != null ? Number(p.x ?? W / 2) - rw / 2 : 0, ry = p.height != null ? Number(p.y ?? H / 2) - rh / 2 : 0;
+      const mode = p.mode ?? 'float';
+      const count = Math.min(Math.max(Math.round(p.count ?? (mode === 'bokeh' ? 18 : 70)), 0), 2000);
+      const colors = [].concat(p.colors ?? p.fill ?? p.color ?? (this.themed ? this.theme.colors.text : '#ffffff'));
+      const size = [].concat(p.size ?? (mode === 'bokeh' ? [40, 120] : mode === 'stars' ? [1, 3] : [2, 6]));
+      const smin = Number(size[0]), smax = Number(size[1] ?? size[0]);
+      const speed = Number(p.speed ?? (mode === 'bokeh' ? 20 : mode === 'snow' ? 60 : 40)) * k;
+      const seed = Math.round(p.seed ?? 7);
+      ctx.globalCompositeOperation = p.blend ?? (mode === 'sparkle' || mode === 'bokeh' ? 'lighter' : 'source-over');
+      const base = ctx.globalAlpha;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx, ry, rw, rh);
+      ctx.clip();
+      for (let i = 0; i < count; i++) {
+        const r = randoms(seed, i);
+        const bx = r(), by = r(), bs = r(), ph = r() * Math.PI * 2, sf = 0.5 + r(), ci = Math.floor(r() * colors.length);
+        const s = (smin + (smax - smin) * bs) * k;
+        let x, y, a;
+        switch (mode) {
+          case 'snow':
+            y = wrap(by * (rh + 2 * s) + t * speed * sf, rh + 2 * s) - s;
+            x = bx * rw + Math.sin(t * 0.8 * sf + ph) * 22 * k;
+            a = 0.45 + 0.55 * bs;
+            break;
+          case 'sparkle': case 'stars':
+            x = bx * rw; y = by * rh;
+            a = mode === 'stars' ? 0.35 + 0.65 * Math.abs(Math.sin(t * sf * 1.4 + ph)) : Math.pow(Math.max(0, Math.sin(t * (1.2 + sf * 2) + ph)), 4);
+            break;
+          case 'bokeh':
+            x = wrap(bx * rw + Math.sin(t * 0.25 * sf + ph) * 70 * k + t * speed * (sf - 1), rw + 2 * s) - s;
+            y = wrap(by * (rh + 2 * s) - t * speed * 0.6 * sf, rh + 2 * s) - s;
+            a = 0.1 + 0.22 * bs;
+            break;
+          default: // float
+            y = wrap(by * (rh + 2 * s) - t * speed * sf, rh + 2 * s) - s;
+            x = bx * rw + Math.sin(t * 0.6 * sf + ph) * 26 * k;
+            a = 0.3 + 0.6 * (0.5 + 0.5 * Math.sin(t * 1.3 * sf + ph));
+        }
+        if (a <= 0.003) continue;
+        x += rx; y += ry;
+        ctx.globalAlpha = base * a * (p.particleOpacity ?? 1);
+        const color = colors[ci];
+        if (mode === 'bokeh') {
+          const c = parseColor(color) || [255, 255, 255, 1];
+          const g = ctx.createRadialGradient(x, y, 0, x, y, s);
+          g.addColorStop(0, rgba([c[0], c[1], c[2], 1]));
+          g.addColorStop(0.55, rgba([c[0], c[1], c[2], 0.6]));
+          g.addColorStop(1, rgba([c[0], c[1], c[2], 0]));
+          ctx.fillStyle = g;
+        } else {
+          ctx.fillStyle = color;
+        }
+        ctx.beginPath();
+        if (mode === 'sparkle') {
+          const L = s * 2.2;
+          ctx.moveTo(x, y - L); ctx.quadraticCurveTo(x, y, x + L, y); ctx.quadraticCurveTo(x, y, x, y + L);
+          ctx.quadraticCurveTo(x, y, x - L, y); ctx.quadraticCurveTo(x, y, x, y - L);
+        } else {
+          ctx.arc(x, y, s, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     drawImage(p) {
@@ -765,16 +1604,17 @@
       this.ctx.restore();
     }
 
-    paint(p, fallback) {
+    /** Fill and stroke the current path; fill / stroke may be gradients laid over `b`. */
+    paint(p, fallback, b) {
       const ctx = this.ctx;
       if (p.fill !== 'none') {
-        ctx.fillStyle = p.fill ?? fallback;
+        ctx.fillStyle = this.paintOf(p.fill ?? (this.themed ? this.theme.colors.primary : fallback), b.x, b.y, b.w, b.h);
         ctx.fill();
       }
       if (p.stroke) {
-        ctx.shadowColor = 'transparent';
+        if (!p.glow) ctx.shadowColor = 'transparent';
         ctx.lineWidth = Number(p.strokeWidth ?? 2);
-        ctx.strokeStyle = p.stroke;
+        ctx.strokeStyle = this.paintOf(p.stroke, b.x, b.y, b.w, b.h);
         ctx.stroke();
       }
     }
@@ -999,7 +1839,11 @@
     version: '0.1.0',
     schema: SCHEMA,
     Easing,
+    easingOf,
     spring,
+    THEMES,
+    PRESETS,
+    LOOPS,
     normalize,
     slug,
     Engine,

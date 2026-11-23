@@ -1,44 +1,98 @@
 {
     "id": "hello-cineva",
     "title": "Hello Cineva",
-    "width": 1280,
-    "height": 720,
+    "width": 1920,
+    "height": 1080,
     "fps": 30,
-    "background": "#0b0b12",
+    "theme": "midnight",
+    "background": "$bg",
+    "overlay": {
+        "grain": 0.05,
+        "vignette": 0.45
+    },
+    "styles": {
+        "title": {
+            "type": "text",
+            "fontSize": 150,
+            "fontWeight": 800,
+            "letterSpacing": -2
+        },
+        "label": {
+            "type": "text",
+            "fontSize": 34,
+            "fontWeight": 600,
+            "color": "$primary",
+            "letterSpacing": 8,
+            "transform": "uppercase"
+        }
+    },
     "scenes": [
         {
             "id": "intro",
-            "duration": 3,
+            "duration": 4,
             "background": {
-                "gradient": [
-                    "#101030",
-                    "#5DA6E0"
-                ],
-                "angle": 135
+                "base": "$bg",
+                "blobs": [
+                    "$primary/60",
+                    "$accent/50",
+                    "$surface"
+                ]
+            },
+            "camera": {
+                "zoom": [
+                    1,
+                    1.06
+                ]
             },
             "elements": [
                 {
-                    "type": "text",
+                    "type": "particles",
+                    "mode": "bokeh",
+                    "colors": [
+                        "$primary",
+                        "$accent"
+                    ],
+                    "count": 14
+                },
+                {
+                    "style": "label",
+                    "content": "Programmatic video",
+                    "x": "50%",
+                    "y": "36%",
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 0.2
+                    }
+                },
+                {
+                    "style": "title",
                     "content": "Hello, World!",
                     "x": "50%",
                     "y": "50%",
-                    "fontSize": 96,
-                    "fontWeight": 800,
-                    "color": "#ffffff",
-                    "animation": [
-                        {
-                            "opacity": [
-                                0,
-                                1
-                            ],
-                            "y": [
-                                "56%",
-                                "50%"
-                            ],
-                            "duration": 1,
-                            "easing": "easeOutCubic"
-                        }
-                    ]
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "word",
+                        "delay": 0.4
+                    },
+                    "out": "fade"
+                },
+                {
+                    "type": "rect",
+                    "x": "50%",
+                    "y": "62%",
+                    "width": 220,
+                    "height": 8,
+                    "radius": 4,
+                    "fill": {
+                        "gradient": [
+                            "$primary",
+                            "$accent"
+                        ]
+                    },
+                    "in": {
+                        "preset": "stretch",
+                        "delay": 0.9
+                    }
                 }
             ]
         }

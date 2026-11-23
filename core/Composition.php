@@ -14,18 +14,44 @@ class Composition
 {
   public const SCHEMA = 'cineva/composition@1';
 
-  public const ELEMENT_TYPES = ['text', 'rect', 'circle', 'line', 'image'];
+  public const ELEMENT_TYPES = ['text', 'rect', 'circle', 'polygon', 'star', 'line', 'path', 'image', 'particles'];
 
-  public const TRANSITIONS = ['none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom'];
+  public const TRANSITIONS = [
+    'none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom', 'zoom-out',
+    'wipe-left', 'wipe-right', 'wipe-up', 'wipe-down', 'circle', 'blur', 'flash', 'dip',
+  ];
+
+  /** Built-in themes (palette + fonts), mirrored by THEMES in cineva.js. Colors: bg surface primary accent text muted. */
+  public const THEMES = ['midnight', 'sunset', 'neon', 'paper', 'ocean', 'mono'];
+
+  public const THEME_TOKENS = ['bg', 'surface', 'primary', 'accent', 'text', 'muted', 'display', 'body'];
+
+  /** Motion presets for `in` / `out` (mirrors PRESETS in cineva.js). */
+  public const PRESETS = [
+    'fade', 'fade-up', 'fade-down', 'fade-left', 'fade-right', 'pop', 'zoom-in', 'zoom-out', 'blur-in',
+    'rise', 'drop', 'spin-in', 'flip-x', 'flip-y', 'stretch', 'elastic',
+    'mask-up', 'mask-down', 'mask-left', 'mask-right', 'wipe', 'wipe-left', 'wipe-up', 'wipe-down',
+    'typewriter', 'glitch',
+  ];
+
+  /** Looping motion for `loop` (mirrors LOOPS in cineva.js). */
+  public const LOOPS = ['float', 'bounce', 'pulse', 'breathe', 'spin', 'wobble', 'sway', 'wave', 'shake', 'flicker'];
+
+  public const SPLITS = ['letter', 'word', 'line'];
+
+  public const PARTICLE_MODES = ['float', 'snow', 'sparkle', 'bokeh', 'stars'];
 
   public const EASINGS = [
     'linear',
+    'easeInSine', 'easeOutSine', 'easeInOutSine',
     'easeInQuad', 'easeOutQuad', 'easeInOutQuad',
     'easeInCubic', 'easeOutCubic', 'easeInOutCubic',
     'easeInQuart', 'easeOutQuart', 'easeInOutQuart',
     'easeInExpo', 'easeOutExpo', 'easeInOutExpo',
+    'easeInCirc', 'easeOutCirc', 'easeInOutCirc',
     'easeInBack', 'easeOutBack', 'easeInOutBack',
-    'easeOutElastic', 'easeOutBounce',
+    'easeInElastic', 'easeOutElastic', 'easeInOutElastic',
+    'easeInBounce', 'easeOutBounce', 'easeInOutBounce',
     'spring',
   ];
 
@@ -33,7 +59,7 @@ class Composition
   public const ANIMATABLE = [
     'x', 'y', 'width', 'height', 'opacity', 'rotation', 'scale', 'scaleX', 'scaleY',
     'radius', 'blur', 'fill', 'stroke', 'strokeWidth', 'color', 'fontSize',
-    'x2', 'y2', 'progress', 'letterSpacing',
+    'x2', 'y2', 'progress', 'letterSpacing', 'innerRadius', 'glow',
   ];
 
   /**
@@ -133,6 +159,15 @@ class Composition
     if (empty($c['scenes'])) {
       $errors[] = 'scenes must contain at least one scene';
     }
+    if (isset($c['theme'])) {
+      $base = is_string($c['theme']) ? $c['theme'] : ($c['theme']['base'] ?? 'midnight');
+      if (!in_array($base, self::THEMES, true)) {
+        $errors[] = 'theme must be one of: ' . implode(', ', self::THEMES) . ' (or {"base": …, "colors": {…}, "fonts": {…}})';
+      }
+    }
+    if (isset($c['styles']) && (!is_array($c['styles']) || ($c['styles'] !== [] && !self::isAssoc($c['styles'])))) {
+      $errors[] = 'styles must be an object of named element styles, e.g. {"title": {"fontSize": 120}}';
+    }
 
     $ids = [];
     foreach ($c['scenes'] ?? [] as $i => $scene) {
@@ -148,6 +183,9 @@ class Composition
         if (!in_array($t['type'], self::TRANSITIONS, true)) {
           $errors[] = "$p.transition.type must be one of: " . implode(', ', self::TRANSITIONS);
         }
+        if (isset($t['easing']) && !self::isEasing($t['easing'])) {
+          $errors[] = "$p.transition.easing is not a known easing";
+        }
         // the first scene has nothing to transition from: it enters over the composition background
         if ($t['duration'] < 0 || $t['duration'] > $scene['duration']) {
           $errors[] = "$p.transition.duration must be between 0 and the scene duration";
@@ -156,13 +194,43 @@ class Composition
 
       foreach ($scene['elements'] ?? [] as $j => $el) {
         $q = "$p.elements[$j]";
+        $el = self::styled($el, $c['styles'] ?? []);
         $type = $el['type'] ?? null;
         if (!in_array($type, self::ELEMENT_TYPES, true)) {
           $errors[] = "$q.type must be one of: " . implode(', ', self::ELEMENT_TYPES);
           continue;
         }
-        if ($type === 'text' && !isset($el['content'])) {
-          $errors[] = "$q.content is required for a text element";
+        if ($type === 'text' && !isset($el['content']) && !isset($el['counter'])) {
+          $errors[] = "$q.content is required for a text element (or a counter)";
+        }
+        if ($type === 'path' && empty($el['d'])) {
+          $errors[] = "$q.d (SVG path data) is required for a path element";
+        }
+        if ($type === 'particles' && isset($el['mode']) && !in_array($el['mode'], self::PARTICLE_MODES, true)) {
+          $errors[] = "$q.mode must be one of: " . implode(', ', self::PARTICLE_MODES);
+        }
+        foreach ((array) ($el['style'] ?? []) as $name) {
+          if (!isset($c['styles'][$name])) {
+            $errors[] = "$q.style \"$name\" is not defined in styles";
+          }
+        }
+        foreach (['in' => self::PRESETS, 'out' => self::PRESETS, 'loop' => self::LOOPS] as $kind => $names) {
+          if (!isset($el[$kind])) {
+            continue;
+          }
+          $fx = is_string($el[$kind]) ? ['preset' => $el[$kind]] : (array) $el[$kind];
+          if (!in_array($fx['preset'] ?? null, $names, true)) {
+            $errors[] = "$q.$kind must be one of: " . implode(', ', $names);
+          }
+          if (isset($fx['split']) && !in_array($fx['split'], self::SPLITS, true)) {
+            $errors[] = "$q.$kind.split must be one of: " . implode(', ', self::SPLITS);
+          }
+          if (isset($fx['easing']) && !self::isEasing($fx['easing'])) {
+            $errors[] = "$q.$kind.easing is not a known easing";
+          }
+        }
+        if (isset($el['counter']) && (!is_array($el['counter']) || !is_numeric($el['counter']['to'] ?? null))) {
+          $errors[] = "$q.counter must be an object with a numeric \"to\", e.g. {\"from\": 0, \"to\": 100}";
         }
         if ($type === 'image' && empty($el['src'])) {
           $errors[] = "$q.src is required for an image element";
@@ -176,8 +244,8 @@ class Composition
             $errors[] = "$r must be an object";
             continue;
           }
-          if (isset($anim['easing']) && !in_array($anim['easing'], self::EASINGS, true)) {
-            $errors[] = "$r.easing must be one of: " . implode(', ', self::EASINGS);
+          if (isset($anim['easing']) && !self::isEasing($anim['easing'])) {
+            $errors[] = "$r.easing must be one of: " . implode(', ', self::EASINGS) . ', cubic-bezier(a, b, c, d) or steps(n)';
           }
           $driven = 0;
           foreach ($anim as $prop => $value) {
@@ -336,17 +404,33 @@ class Composition
   {
     return [
       'schema' => self::SCHEMA,
-      'summary' => 'A video is a list of scenes played one after another. Each scene holds elements drawn on a canvas; '
-        . 'element properties can be animated over time. Times are in seconds, relative to the scene (element.start) '
-        . 'or to the element (animation.delay). Positions accept pixels (960) or percentages of the frame ("50%").',
+      'summary' => 'A video is a list of scenes played one after another. Each scene holds elements drawn on a canvas. '
+        . 'Style comes from a theme (palette + fonts, used with "$tokens"), motion presets (in / out / loop, text split into '
+        . 'letters or words with a stagger), backgrounds (gradients, moving blobs, grids), a camera per scene, particles, '
+        . 'overlays (grain, vignette) and transitions. Fine control: keyframe animations on any property. Times are in seconds; '
+        . 'positions accept pixels (960) or percentages of the frame ("50%"). Elements are centred on (x, y).',
+      'style_guide' => [
+        'Pick a theme and use its tokens ("$primary", "$accent", "$text", "$muted", "$surface", "$bg", "$primary/30" = 30 % alpha) instead of raw colors.',
+        'Put repeated looks in "styles" and reference them with "style": "title".',
+        'Give every element an entrance ("in"); headlines look best with {"preset": "mask-up", "split": "word"} or {"preset": "fade-up", "split": "letter"}.',
+        'Stagger entrances with "delay" so the eye follows one thing at a time; leave 0.6–1 s of calm at the end of each scene.',
+        'Use one moving background (blobs or a slow gradient spin) and a gentle camera zoom, e.g. {"zoom": [1, 1.06]}.',
+        'Add depth with particles (bokeh / sparkle) and an overlay {"grain": 0.06, "vignette": 0.45}.',
+        'Big type (90–160 px at 1080p), fontWeight 700+ uses the theme display font, at most ~8 words per scene.',
+      ],
       'composition' => [
         'id' => 'string slug (optional, derived from title)',
         'title' => 'string',
         'width' => 'int, default 1920 (even)',
         'height' => 'int, default 1080 (even)',
         'fps' => 'int 1-120, default 30',
-        'background' => 'CSS color, default #000000',
-        'fonts' => 'list of {family, src} web fonts (src relative to public/ or URL), optional',
+        'theme' => implode('|', self::THEMES) . ' or {base, colors: {bg, surface, primary, accent, text, muted}, fonts: {display, body}}. '
+          . 'Tokens: ' . implode(', ', array_map(fn($t) => '$' . $t, self::THEME_TOKENS)) . '. Theme fonts load from Google Fonts; '
+          . 'text uses $body, or $display when fontWeight >= 700',
+        'background' => 'CSS color or token, default #000000 (use "$bg" with a theme)',
+        'styles' => 'named element styles: {"title": {"type": "text", "fontSize": 140, "fontWeight": 800}} — elements use "style": "title" (or a list)',
+        'overlay' => '{grain: 0-1, vignette: 0-1, scanlines: 0-1, letterbox: 0-0.4 (bar height), tint: color} over every frame; a scene may override',
+        'fonts' => 'list of {family, src} font files or {google: "Family:wght@400;800"}, optional',
         'scenes' => 'list of scenes (required)',
         'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim}, optional; src relative to public/',
         'narrator' => 'defaults for every scene narration: {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
@@ -355,29 +439,44 @@ class Composition
       'scene' => [
         'id' => 'string',
         'duration' => 'seconds (required)',
-        'background' => 'CSS color or {"gradient": ["#111", "#333"], "angle": 135}',
-        'transition' => '{type: ' . implode('|', self::TRANSITIONS) . ', duration: seconds} — how this scene enters',
+        'background' => 'color | {gradient: [colors], angle, spin: deg/s} | {radial: [colors], at: ["50%","40%"]} | '
+          . '{base: color, blobs: [colors], speed, size} (moving mesh gradient) | {image, fit}; add grid: {size, color, move: [dx, dy]} or dots: {size, radius, color}',
+        'camera' => '{zoom: [1, 1.08], x: [0, -40], y, rotation, easing, shake: px} — moves the whole scene over its duration (Ken Burns)',
+        'transition' => '{type: ' . implode('|', self::TRANSITIONS) . ', duration: seconds, easing} — how this scene enters',
+        'overlay' => 'like composition.overlay, for this scene only',
         'elements' => 'list of elements, drawn in order (later = on top)',
         'narration' => 'voice-over text: "text" or {text, engine, voice, lang, rate, pitch, volume, delay}. Keep it short enough for the scene '
           . '(about 2.5 words per second). Engine "edge" voices are made with cineva_generate_narration; "browser" voices are recorded on the Narrator page',
       ],
       'element' => [
         'type' => implode('|', self::ELEMENT_TYPES),
-        'common' => 'id, x, y, start, duration, opacity (0-1), rotation (deg), scale, scaleX, scaleY, blur (px), '
-          . 'shadow {color, blur, x, y}, anchor ("center"|"top-left"), animation',
-        'text' => 'content, color, fontSize, fontFamily, fontWeight, align (left|center|right), lineHeight, maxWidth, letterSpacing',
+        'common' => 'id, style, x, y, start, duration, opacity (0-1), rotation (deg), scale, scaleX, scaleY, blur (px), '
+          . 'shadow {color, blur, x, y}, glow (px or {blur, color}), anchor ("center"|"top-left"), in, out, loop, animation',
+        'paint' => 'fill / color / stroke take a color, a token, {gradient: [colors], angle} or {radial: [colors]}',
+        'text' => 'content, color, fontSize, fontFamily, fontWeight, align (left|center|right), lineHeight, maxWidth (wraps), letterSpacing, '
+          . 'transform (uppercase|lowercase), stroke, strokeWidth, fill: "none" (outline only), box {fill, padding, radius, stroke} (a pill/label behind), '
+          . 'counter {from, to, duration, delay, decimals, prefix, suffix, separator, decimal, easing} (counts up instead of content)',
         'rect' => 'width, height, fill, stroke, strokeWidth, radius',
-        'circle' => 'radius, fill, stroke, strokeWidth',
+        'circle' => 'radius, fill, stroke, strokeWidth, progress (0-1 draws an arc: progress rings)',
+        'polygon' => 'radius, sides (default 6), fill, stroke, strokeWidth',
+        'star' => 'radius, points (default 5), innerRadius, fill, stroke, strokeWidth',
         'line' => 'x, y, x2, y2, stroke, strokeWidth, progress (0-1 draws the line partially)',
+        'path' => 'd (SVG path data), width / height (scales the path to fit), fill, stroke, strokeWidth, progress (0-1 draws the stroke on)',
         'image' => 'src, width, height, fit (cover|contain|fill), radius',
+        'particles' => 'mode (' . implode('|', self::PARTICLE_MODES) . '), count, colors [..] or fill, size [min, max], speed, seed, blend, '
+          . 'width / height (region around x, y; default the whole frame) — deterministic',
       ],
-      'animation' => [
-        'shape' => 'object or list of objects: { <property>: [from, ..., to], duration, delay, easing, spring }',
-        'properties' => self::ANIMATABLE,
-        'easing' => self::EASINGS,
+      'motion' => [
+        'in' => '"preset" or {preset, duration, delay, easing, split: letter|word|line (text), stagger: seconds, amount: distance factor}. '
+          . 'Delay counts from element.start',
+        'out' => 'same presets played backwards, ending at the element end (start + duration, else the scene end)',
+        'presets' => self::PRESETS,
+        'loop' => '"preset" or {preset, duration, delay, easing, stagger}; starts when "in" ends. Presets: ' . implode(', ', self::LOOPS)
+          . '. With split text and a stagger, "wave" makes a wave',
+        'animation' => 'fine control: object or list { <property>: [from, ..., to], duration, delay, easing, spring, loop, yoyo }. '
+          . 'More than two values = evenly spaced keyframes; colors interpolate. Properties: ' . implode(', ', self::ANIMATABLE),
+        'easing' => array_merge(self::EASINGS, ['cubic-bezier(a, b, c, d)', 'steps(n)']),
         'spring' => '{stiffness: 100, damping: 12, mass: 1} when easing is "spring"',
-        'notes' => 'Values with more than two entries become evenly spaced keyframes. Colors interpolate as hex. '
-          . 'Before an animation starts the element holds the first value; after it ends, the last value.',
       ],
       'example' => self::example(),
     ];
@@ -388,27 +487,57 @@ class Composition
     return [
       'id' => 'hello-cineva',
       'title' => 'Hello Cineva',
-      'width' => 1280,
-      'height' => 720,
+      'width' => 1920,
+      'height' => 1080,
       'fps' => 30,
-      'background' => '#0b0b12',
+      'theme' => 'midnight',
+      'background' => '$bg',
+      'overlay' => ['grain' => 0.05, 'vignette' => 0.45],
+      'styles' => [
+        'title' => ['type' => 'text', 'fontSize' => 150, 'fontWeight' => 800, 'letterSpacing' => -2],
+        'label' => ['type' => 'text', 'fontSize' => 34, 'fontWeight' => 600, 'color' => '$primary', 'letterSpacing' => 8, 'transform' => 'uppercase'],
+      ],
       'scenes' => [
         [
           'id' => 'intro',
-          'duration' => 3,
-          'background' => ['gradient' => ['#101030', '#5DA6E0'], 'angle' => 135],
+          'duration' => 4,
+          'background' => ['base' => '$bg', 'blobs' => ['$primary/60', '$accent/50', '$surface']],
+          'camera' => ['zoom' => [1, 1.06]],
           'elements' => [
-            [
-              'type' => 'text', 'content' => 'Hello, World!', 'x' => '50%', 'y' => '50%',
-              'fontSize' => 96, 'fontWeight' => 800, 'color' => '#ffffff',
-              'animation' => [
-                ['opacity' => [0, 1], 'y' => ['56%', '50%'], 'duration' => 1, 'easing' => 'easeOutCubic'],
-              ],
-            ],
+            ['type' => 'particles', 'mode' => 'bokeh', 'colors' => ['$primary', '$accent'], 'count' => 14],
+            ['style' => 'label', 'content' => 'Programmatic video', 'x' => '50%', 'y' => '36%', 'in' => ['preset' => 'fade-up', 'delay' => 0.2]],
+            ['style' => 'title', 'content' => 'Hello, World!', 'x' => '50%', 'y' => '50%',
+              'in' => ['preset' => 'mask-up', 'split' => 'word', 'delay' => 0.4], 'out' => 'fade'],
+            ['type' => 'rect', 'x' => '50%', 'y' => '62%', 'width' => 220, 'height' => 8, 'radius' => 4,
+              'fill' => ['gradient' => ['$primary', '$accent']], 'in' => ['preset' => 'stretch', 'delay' => 0.9]],
           ],
         ],
       ],
     ];
+  }
+
+  /** An element with its named styles merged under it (the element wins), like the engine does. */
+  public static function styled(array $el, $styles): array
+  {
+    $merged = [];
+    foreach ((array) ($el['style'] ?? []) as $name) {
+      if (is_array($styles[$name] ?? null)) {
+        $merged = array_merge($merged, $styles[$name]);
+      }
+    }
+    $el = array_merge($merged, $el);
+    if (isset($el['animation']) && self::isAssoc($el['animation'])) {
+      $el['animation'] = [$el['animation']];
+    }
+    return $el;
+  }
+
+  /** A named easing, "cubic-bezier(a, b, c, d)" or "steps(n)". */
+  public static function isEasing($value): bool
+  {
+    return is_string($value) && (in_array($value, self::EASINGS, true)
+      || preg_match('/^cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/', $value)
+      || preg_match('/^steps\(\s*\d+\s*\)$/', $value));
   }
 
   private static function isAssoc($value): bool

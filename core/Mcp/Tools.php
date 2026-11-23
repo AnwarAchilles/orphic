@@ -36,7 +36,7 @@ class Tools
 
     return [
       self::tool('cineva_schema', 'Composition schema',
-        'Describe the Cineva composition format (scenes, elements, animations, easings) with an example. Call this before writing a composition.',
+        'Describe the Cineva composition format (themes, styles, motion presets, elements, backgrounds, camera, overlays, animations) with a style guide and an example. Call this before writing a composition.',
         [], [], true),
       self::tool('cineva_list_compositions', 'List compositions',
         'List the saved compositions with their size, fps, duration and scene count.',
