@@ -39,6 +39,25 @@ class Composition
 
   public const SPLITS = ['letter', 'word', 'line'];
 
+  /**
+   * Scene templates (mirror TEMPLATES in cineva.js): template => [required field, other fields].
+   * The engine lays them out on the grid for the format and colours them with the theme.
+   */
+  public const TEMPLATES = [
+    'title'       => ['title', 'kicker, subtitle'],
+    'lower-third' => ['title', 'subtitle (name + role over footage)'],
+    'quote'       => ['text', 'author'],
+    'list'        => ['items', 'title (items: up to 6 strings)'],
+    'stat'        => ['value', 'label, prefix, suffix, decimals, from, progress (0-1 ring)'],
+    'split'       => ['title', 'text, image or video, side (left|right — where the media goes; portrait: media on top)'],
+    'cta'         => ['title', 'subtitle, button'],
+    'credits'     => ['lines', 'title (rolls up over the scene)'],
+    'caption'     => ['text', '(a subtitle-like line at the bottom)'],
+  ];
+
+  /** `place` keywords: a 3×3 position inside the safe area (mirror PLACES in cineva.js). */
+  public const PLACES = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'];
+
   /** Color grades for `grade` (mirrors GRADES in cineva.js). */
   public const GRADES = ['cinema', 'teal-orange', 'warm', 'cool', 'noir', 'vintage', 'bleach', 'dream', 'matrix'];
 
@@ -213,6 +232,16 @@ class Composition
       $ids[$scene['id']] = true;
 
       $errors = array_merge($errors, self::lookErrors($scene, $p));
+      if (isset($scene['template'])) {
+        $tpl = self::TEMPLATES[$scene['template']] ?? null;
+        if (!$tpl) {
+          $errors[] = "$p.template must be one of: " . implode(', ', array_keys(self::TEMPLATES));
+        } elseif (empty($scene[$tpl[0]])) {
+          $errors[] = "$p.{$tpl[0]} is required for the \"{$scene['template']}\" template";
+        } elseif (in_array($tpl[0], ['items', 'lines'], true) && !is_array($scene[$tpl[0]])) {
+          $errors[] = "$p.{$tpl[0]} must be a list of strings";
+        }
+      }
       if (isset($scene['transition'])) {
         $t = $scene['transition'];
         if (!in_array($t['type'], self::TRANSITIONS, true)) {
@@ -266,6 +295,13 @@ class Composition
         }
         if (isset($el['counter']) && (!is_array($el['counter']) || !is_numeric($el['counter']['to'] ?? null))) {
           $errors[] = "$q.counter must be an object with a numeric \"to\", e.g. {\"from\": 0, \"to\": 100}";
+        }
+        if (isset($el['place']) && !in_array($el['place'], self::PLACES, true)) {
+          $errors[] = "$q.place must be one of: " . implode(', ', self::PLACES);
+        }
+        if (isset($el['cell']) && !(is_array($el['cell']) && $el['cell'] !== [] && (isset($el['cell']['col']) || isset($el['cell']['row'])
+            || count(array_filter($el['cell'], 'is_numeric')) === count($el['cell'])))) {
+          $errors[] = "$q.cell must be [colStart, colEnd, rowStart, rowEnd] on the 12×12 grid, e.g. [1, 12, 5, 6]";
         }
         if (in_array($type, ['image', 'video'], true) && empty($el['src'])) {
           $errors[] = "$q.src is required for an $type element (a URL, or a path under dist/, e.g. assets/media/clip.mp4)";
@@ -517,6 +553,8 @@ class Composition
         'Use one moving background (blobs or a slow gradient spin) and a gentle camera zoom, e.g. {"zoom": [1, 1.06]}.',
         'Add depth with particles (bokeh / sparkle) and an overlay {"grain": 0.06, "vignette": 0.45}.',
         'Big type (90–160 px at 1080p), fontWeight 700+ uses the theme display font, at most ~8 words per scene.',
+        'Prefer scene templates (title, quote, list, stat, split, cta, lower-third, credits, caption) — they are laid out for every format — '
+          . 'and "cell"/"place" over raw x/y for your own elements.',
         'Keep text inside the safe area (default margins: 6 % left/right and 8 % top/bottom, 7 % / 10 % in portrait): x between ~10 % and ~90 %. '
           . 'The engine wraps text at the safe width and pulls it back inside, but design for it: one idea per line, short lines.',
         'For a cinematic look: footage or photos (video / image elements, fit cover, a slow camera zoom), a "grade" (cinema, teal-orange, noir …), '
@@ -537,6 +575,7 @@ class Composition
         'overlay' => '{grain: 0-1, vignette: 0-1, scanlines: 0-1, letterbox: 0-0.4 (bar height), tint: color} over every frame; a scene may override',
         'fonts' => 'Google Fonts by name, e.g. ["Bebas Neue", "Playfair Display"] (or {google: "Inter:wght@400;800"}, or {family, src} files). '
           . 'Any fontFamily used by a text is also loaded from Google Fonts automatically',
+        'grid' => 'layout grid over the safe area: {columns: 12, rows: 12, gap: 0} (default); a scene may override. Elements use "cell" or "place"',
         'safe' => 'safe area (default on): {x: 0.06, y: 0.08} margins as fractions of the frame, or false. Text wraps at the safe width and is kept inside',
         'grade' => 'color grade over every frame: ' . implode('|', self::GRADES) . ' or {preset, amount 0-1, brightness, contrast, saturation, hue (deg), '
           . 'sepia, grayscale, temperature -1..1, tint -1..1, fade 0-0.5}; a scene may override ("none" to switch it off)',
@@ -551,6 +590,9 @@ class Composition
         'duration' => 'seconds (required)',
         'background' => 'color | {gradient: [colors], angle, spin: deg/s} | {radial: [colors], at: ["50%","40%"]} | '
           . '{base: color, blobs: [colors], speed, size} (moving mesh gradient) | {image, fit}; add grid: {size, color, move: [dx, dy]} or dots: {size, radius, color}',
+        'template' => 'a designed scene: ' . implode(' | ', array_map(fn($k, $v) => "$k ({$v[0]}*; {$v[1]})", array_keys(self::TEMPLATES), self::TEMPLATES))
+          . '. Put the fields on the scene, e.g. {"template": "quote", "duration": 5, "text": "…", "author": "…"}; extra "elements" are drawn on top',
+        'grid' => 'overrides composition.grid for this scene',
         'grade' => 'overrides composition.grade for this scene',
         'lens' => 'overrides composition.lens for this scene',
         'camera' => '{zoom: [1, 1.08], x: [0, -40], y, rotation, easing, shake: px} — moves the whole scene over its duration (Ken Burns)',
@@ -562,7 +604,9 @@ class Composition
       ],
       'element' => [
         'type' => implode('|', self::ELEMENT_TYPES),
-        'common' => 'id, style, x, y, start, duration, opacity (0-1), rotation (deg), scale, scaleX, scaleY, blur (px), '
+        'layout' => 'instead of x/y: "cell": [colStart, colEnd, rowStart, rowEnd] on the 12×12 grid of the safe area (text: aligned in the cell, '
+          . 'maxWidth = cell width; shapes/media: cell size unless width/height are set) or "place": ' . implode('|', self::PLACES),
+        'common' => 'id, style, x, y, cell, place, start, duration, opacity (0-1), rotation (deg), scale, scaleX, scaleY, blur (px), '
           . 'shadow {color, blur, x, y}, glow (px or {blur, color}), anchor ("center"|"top-left"), in, out, loop, animation',
         'paint' => 'fill / color / stroke take a color, a token, {gradient: [colors], angle} or {radial: [colors]}',
         'text' => 'content, color, fontSize, fontFamily, fontWeight, align (left|center|right), lineHeight, maxWidth (wraps), letterSpacing, '

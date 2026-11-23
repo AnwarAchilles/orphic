@@ -55,6 +55,7 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `styles` | `{}` | named element styles, see [Styles](#styles) |
 | `overlay` | — | film look over every frame, see [Overlay](#overlay) |
 | `fonts` | `[]` | Google Fonts by name: `["Bebas Neue", "Inter"]` (or `{ google: "Inter:wght@400;800" }`, or `{ family, src }` files) — see [Fonts](#fonts) |
+| `grid` | 12 × 12 | the layout grid over the safe area — see [Layout grid](#layout-grid) |
 | `safe` | on | the safe area: `{ x: 0.06, y: 0.08 }` or `false` — see [Safe area](#safe-area) |
 | `grade` | — | color grade over every frame — see [Color grading](#color-grading) |
 | `lens` | — | lens effects — see [Lens](#lens) |
@@ -108,11 +109,48 @@ With a theme, text defaults to `$text` in `$body`, or `$display` when `fontWeigh
 
 The element wins over its style; `"style": ["chip", "big"]` merges several (later wins).
 
+## Scene templates
+
+The fastest way to a good-looking scene: pick a `template`, fill its fields on the scene, done. The engine lays it out on the grid for the format (landscape, portrait, square) and colours it with the theme; your own `elements` are drawn on top (e.g. a video behind a lower third).
+
+```json
+{ "id": "words", "template": "quote", "duration": 5, "text": "Simplicity is the ultimate sophistication.", "author": "Leonardo da Vinci" }
+```
+
+| `template` | Fields (* required) |
+|---|---|
+| `title` | `title`*, `kicker`, `subtitle` |
+| `lower-third` | `title`* (name), `subtitle` (role) — over footage |
+| `quote` | `text`*, `author` |
+| `list` | `items`* (up to 6), `title` |
+| `stat` | `value`*, `label`, `prefix`, `suffix`, `decimals`, `from`, `progress` (0–1 ring) |
+| `split` | `title`*, `text`, `image` or `video`, `side` (`left`/`right`: where the media goes; portrait stacks it on top) |
+| `cta` | `title`*, `subtitle`, `button` |
+| `credits` | `lines`*, `title` — rolls up over the scene |
+| `caption` | `text`* — a subtitle-like line at the bottom |
+
+The scene keeps everything else: `background`, `transition`, `camera`, `grade`, `lens`, `narration`. See `examples/templates-showcase.json`.
+
+## Layout grid
+
+Instead of guessing pixels, place elements on a **12 × 12 grid laid over the safe area** (`grid: { columns, rows, gap }` on the composition or a scene changes it):
+
+```json
+{ "type": "text", "content": "Big idea", "cell": [1, 12, 5, 6], "fontSize": 120 }
+{ "type": "image", "src": "assets/media/photo.jpg", "cell": [7, 12, 1, 12], "fit": "cover" }
+{ "type": "text", "content": "@yourname", "place": "bottom-right" }
+```
+
+- `cell: [colStart, colEnd, rowStart, rowEnd]` (1-based, inclusive). A text is aligned in the cell (`align`, default centre) and wraps at the cell width; shapes and media take the cell size unless they set `width` / `height`.
+- `place`: `top-left` `top` `top-right` `left` `center` `right` `bottom-left` `bottom` `bottom-right` — a 3 × 3 position in the safe area (text aligns to its side).
+- `cell` / `place` win over `x` / `y`; animations and presets still move the element from there.
+
 ## Scene
 
 | Key | Notes |
 |---|---|
 | `duration` | seconds (required) |
+| `template` | a designed scene — see [Scene templates](#scene-templates) |
 | `background` | see [Backgrounds](#backgrounds) |
 | `camera` | `{ zoom: [1, 1.08], x: [0, -40], y, rotation, easing, shake }` — moves the whole scene over its duration (Ken Burns). Values are a number or `[from, …, to]`; `shake` is an amplitude in px |
 | `transition` | how the scene enters: `{ type, duration, easing }` — `none` `fade` `slide-left` `slide-right` `slide-up` `slide-down` `zoom` `zoom-out` `wipe-left` `wipe-right` `wipe-up` `wipe-down` `circle` `blur` `flash` `dip` |
@@ -198,7 +236,7 @@ Media (`image`, `video`, audio) can be a URL: the Cineva server downloads it onc
 
 | Type | Properties |
 |---|---|
-| all | `x`, `y`, `start`, `duration`, `opacity`, `rotation` (deg), `scale`, `scaleX`, `scaleY`, `blur`, `shadow { color, blur, x, y }`, `glow` (px or `{ blur, color }`), `anchor`, `style`, `in`, `out`, `loop`, `animation` |
+| all | `x`, `y` (or `cell` / `place`, see [Layout grid](#layout-grid)), `start`, `duration`, `opacity`, `rotation` (deg), `scale`, `scaleX`, `scaleY`, `blur`, `shadow { color, blur, x, y }`, `glow` (px or `{ blur, color }`), `anchor`, `style`, `in`, `out`, `loop`, `animation` |
 | `text` | `content` (`\n` for new lines), `color`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `lineHeight`, `maxWidth` (wraps), `letterSpacing`, `transform` (`uppercase`/`lowercase`), `stroke`, `strokeWidth`, `fill: "none"` (outline only), `box`, `counter` |
 | `rect` | `width`, `height`, `fill`, `stroke`, `strokeWidth`, `radius` |
 | `circle` | `radius`, `fill`, `stroke`, `strokeWidth`, `progress` (0–1 draws an arc: progress rings) |

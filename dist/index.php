@@ -7260,6 +7260,179 @@ if (document.readyState === 'loading') {
 
   const wrap = (v, m) => ((v % m) + m) % m;
 
+  /* ─────────────────────────── L A Y O U T ─────────────────────────── */
+
+  /**
+   * Layout grid: 12 columns × 12 rows over the safe area (composition or scene `grid: { columns, rows, gap }`).
+   *   element `cell: [colStart, colEnd, rowStart, rowEnd]` (1-based, inclusive) → x / y, width / height, text maxWidth
+   *   element `place: "top-left" | "top" | "top-right" | "left" | "center" | "right" | "bottom-left" | "bottom" | "bottom-right"`
+   * Mirrors Composition::PLACES / TEMPLATES.
+   */
+  function gridOf(c, safe, own) {
+    const spec = { columns: 12, rows: 12, gap: 0, ...(c.grid || {}), ...(own || {}) };
+    const area = safe ? { x: safe.x, y: safe.y, w: c.width - 2 * safe.x, h: c.height - 2 * safe.y } : { x: 0, y: 0, w: c.width, h: c.height };
+    const cols = Math.max(1, Math.round(spec.columns)), rows = Math.max(1, Math.round(spec.rows)), gap = Number(spec.gap) || 0;
+    const cw = (area.w - gap * (cols - 1)) / cols, rh = (area.h - gap * (rows - 1)) / rows;
+    const clampTo = (v, max) => Math.min(Math.max(Math.round(Number(v) || 1), 1), max);
+    return {
+      area, cols, rows, portrait: c.height > c.width * 1.05, width: c.width, height: c.height,
+      cell(c1, c2 = c1, r1 = 1, r2 = r1) {
+        [c1, c2] = [clampTo(c1, cols), clampTo(c2, cols)].sort((a, b) => a - b);
+        [r1, r2] = [clampTo(r1, rows), clampTo(r2, rows)].sort((a, b) => a - b);
+        const left = area.x + (c1 - 1) * (cw + gap), right = area.x + c2 * cw + (c2 - 1) * gap;
+        const top = area.y + (r1 - 1) * (rh + gap), bottom = area.y + r2 * rh + (r2 - 1) * gap;
+        return { left, right, top, bottom, w: right - left, h: bottom - top, x: (left + right) / 2, y: (top + bottom) / 2 };
+      },
+    };
+  }
+
+  const PLACES = {
+    'top-left': ['left', 'top'], top: ['center', 'top'], 'top-right': ['right', 'top'],
+    left: ['left', 'middle'], center: ['center', 'middle'], right: ['right', 'middle'],
+    'bottom-left': ['left', 'bottom'], bottom: ['center', 'bottom'], 'bottom-right': ['right', 'bottom'],
+  };
+
+  /** Resolve `cell` / `place` into plain x, y, sizes (the element keeps any size it sets itself). */
+  function placed(el, g) {
+    let b = null, align = null;
+    if (Array.isArray(el.cell) || (el.cell && typeof el.cell === 'object')) {
+      const cl = Array.isArray(el.cell) ? el.cell : [...[].concat(el.cell.col ?? 1, el.cell.col ?? 1).slice(0, 2), ...[].concat(el.cell.row ?? 1, el.cell.row ?? 1).slice(0, 2)];
+      b = g.cell(cl[0], cl[1] ?? cl[0], cl[2] ?? 1, cl[3] ?? cl[2] ?? 1);
+    } else if (PLACES[el.place]) {
+      const [h, v] = PLACES[el.place];
+      const cols = { left: [1, 8], center: [1, 12], right: [5, 12] }[h];
+      const rows = { top: [1, 3], middle: [5, 8], bottom: [10, 12] }[v];
+      b = g.cell(cols[0], cols[1], rows[0], rows[1]);
+      align = h;
+    } else {
+      return el;
+    }
+    const e = { ...el };
+    if (e.type === 'text') {
+      e.align = e.align ?? align ?? 'center';
+      e.x = e.align === 'left' ? b.left : e.align === 'right' ? b.right : b.x;
+      e.y = b.y;
+      if (e.maxWidth == null) e.maxWidth = b.w;
+    } else if (e.type === 'line') {
+      e.x = b.left; e.y = b.y; e.x2 = b.right; e.y2 = b.y;
+    } else {
+      if (['rect', 'image', 'video', 'particles'].includes(e.type)) {
+        e.width = e.width ?? b.w;
+        e.height = e.height ?? b.h;
+      }
+      if (['circle', 'polygon', 'star'].includes(e.type)) e.radius = e.radius ?? Math.min(b.w, b.h) / 2;
+      const w = Number(String(e.width ?? 0).endsWith('%') ? 0 : e.width ?? 0);
+      e.x = align === 'left' && w ? b.left + w / 2 : align === 'right' && w ? b.right - w / 2 : b.x;
+      e.y = b.y;
+    }
+    delete e.cell;
+    delete e.place;
+    return e;
+  }
+
+  /**
+   * Scene templates: `"template": "quote", "text": "…", "author": "…"` becomes designed elements laid on the
+   * grid (landscape and portrait), coloured by the theme tokens. The scene's own `elements` are drawn on top.
+   */
+  const TEMPLATES = {
+    title(s, g) {
+      const P = g.portrait;
+      return [
+        s.kicker && { type: 'text', content: s.kicker, cell: [1, 12, P ? 4 : 3, P ? 4 : 3], fontSize: 32, fontWeight: 600, letterSpacing: 10, transform: 'uppercase', color: '$primary', in: { preset: 'fade-up', delay: 0.2 } },
+        { type: 'text', content: s.title ?? '', cell: [1, 12, P ? 5 : 4, P ? 7 : 7], fontSize: P ? 120 : 140, fontWeight: 800, lineHeight: 1.05, in: { preset: 'mask-up', split: 'word', delay: 0.35 }, out: { preset: 'fade', duration: 0.4 } },
+        { type: 'rect', cell: [1, 12, 8, 8], width: 160, height: 6, radius: 3, fill: { gradient: ['$primary', '$accent'] }, in: { preset: 'stretch', delay: 0.8 } },
+        s.subtitle && { type: 'text', content: s.subtitle, cell: [2, 11, 9, 9], fontSize: P ? 40 : 42, fontWeight: 500, color: '$muted', in: { preset: 'fade', delay: 1 } },
+      ];
+    },
+    'lower-third'(s, g) {
+      const span = g.portrait ? [1, 12] : [1, 6];
+      const box = g.cell(span[0], span[1], 10, 11);
+      return [
+        { type: 'rect', x: box.x, y: box.y, width: box.w, height: box.h, radius: 18, fill: '$bg/80', in: { preset: 'wipe', delay: 0.2 }, out: { preset: 'wipe-left', duration: 0.5 } },
+        { type: 'rect', x: box.left + 4, y: box.y, width: 8, height: box.h * 0.7, radius: 4, fill: '$primary', in: { preset: 'flip-x', delay: 0.35 }, out: 'fade' },
+        { type: 'text', content: s.title ?? s.name ?? '', x: box.left + 40, y: box.top + box.h * 0.36, align: 'left', maxWidth: box.w - 60, fontSize: 52, fontWeight: 800, in: { preset: 'mask-up', delay: 0.45 }, out: 'fade' },
+        (s.subtitle ?? s.role) && { type: 'text', content: s.subtitle ?? s.role, x: box.left + 40, y: box.top + box.h * 0.72, align: 'left', maxWidth: box.w - 60, fontSize: 30, fontWeight: 600, color: '$primary', letterSpacing: 2, in: { preset: 'fade', delay: 0.7 }, out: 'fade' },
+      ];
+    },
+    quote(s, g) {
+      const P = g.portrait;
+      return [
+        { type: 'text', content: '“', cell: [1, 12, P ? 3 : 2, P ? 3 : 3], fontSize: 260, fontWeight: 800, color: '$primary/60', fontFamily: 'Georgia, serif', in: { preset: 'pop', delay: 0.1 } },
+        { type: 'text', content: s.text ?? s.title ?? '', cell: [P ? 1 : 2, P ? 12 : 11, P ? 4 : 4, P ? 8 : 8], fontSize: P ? 66 : 72, fontWeight: 600, lineHeight: 1.3, in: { preset: 'fade-up', split: 'line', stagger: 0.25, delay: 0.4 } },
+        s.author && { type: 'text', content: `— ${s.author}`, cell: [1, 12, P ? 10 : 10, P ? 10 : 10], fontSize: 34, fontWeight: 600, color: '$muted', letterSpacing: 2, in: { preset: 'fade', delay: 1.2 } },
+      ];
+    },
+    list(s, g) {
+      const items = (s.items || []).slice(0, 6);
+      const P = g.portrait;
+      // even rows below the title: the free height split by the number of items (at most 1.5 grid rows each)
+      const first = P ? 4.5 : 3.5, step = Math.min(1.5, (11.5 - first) / Math.max(items.length, 1));
+      return [
+        { type: 'text', content: s.title ?? '', cell: [1, 12, P ? 2 : 1, P ? 3 : 2], align: P ? 'center' : 'left', fontSize: P ? 92 : 96, fontWeight: 800, in: { preset: 'mask-up', split: 'word' } },
+        ...items.flatMap((item, i) => {
+          const full = g.cell(1, 12, 1, 12);
+          const y = full.top + (full.h * (first + i * step)) / g.rows;
+          const b = { left: full.left, w: full.w, y };
+          return [
+            { type: 'circle', x: b.left + 18, y: b.y, radius: 9, fill: '$primary', in: { preset: 'pop', delay: 0.5 + i * 0.25 } },
+            { type: 'text', content: String(item), x: b.left + 52, y: b.y, align: 'left', maxWidth: b.w - 60, fontSize: P ? 50 : 54, fontWeight: 600, in: { preset: 'fade-left', delay: 0.55 + i * 0.25 } },
+          ];
+        }),
+      ];
+    },
+    stat(s, g) {
+      const P = g.portrait;
+      const ring = g.cell(1, 12, P ? 3 : 2, P ? 8 : 9);
+      const r = Math.min(ring.w, ring.h) / 2 * 0.9;
+      return [
+        { type: 'circle', x: ring.x, y: ring.y, radius: r, fill: 'none', stroke: '$surface', strokeWidth: 16 },
+        { type: 'circle', x: ring.x, y: ring.y, radius: r, fill: 'none', stroke: { gradient: ['$primary', '$accent'], angle: 45 }, strokeWidth: 16, glow: 24,
+          animation: { progress: [0, Math.min(Math.max(Number(s.progress ?? 1), 0), 1)], delay: 0.3, duration: 1.8, easing: 'easeInOutCubic' } },
+        { type: 'text', x: ring.x, y: ring.y, fontSize: P ? 150 : 140, fontWeight: 800, safe: false,
+          counter: { from: Number(s.from ?? 0), to: Number(s.value ?? 100), duration: 1.8, delay: 0.3, decimals: s.decimals ?? 0, prefix: s.prefix ?? '', suffix: s.suffix ?? '', separator: s.separator ?? ',', decimal: s.decimal ?? '.' },
+          in: 'zoom-in' },
+        s.label && { type: 'text', content: s.label, cell: [1, 12, P ? 10 : 11, P ? 10 : 11], fontSize: 40, fontWeight: 600, color: '$muted', in: { preset: 'fade', delay: 0.9 } },
+      ];
+    },
+    split(s, g) {
+      const P = g.portrait;
+      const mediaRight = s.side === 'right';
+      const media = P ? g.cell(1, 12, 1, 7) : mediaRight ? g.cell(7, 12, 1, 12) : g.cell(1, 6, 1, 12);
+      const text = P ? [1, 12, 8, 12] : mediaRight ? [1, 6, 1, 12] : [7, 12, 1, 12];
+      const t = g.cell(...text);
+      const src = s.video || s.image;
+      return [
+        src && { type: s.video ? 'video' : 'image', src, x: media.x, y: media.y, width: media.w, height: media.h, fit: 'cover', radius: 24, loop: s.video ? true : undefined,
+          in: { preset: 'zoom-out', duration: 1 } },
+        { type: 'text', content: s.title ?? '', x: P ? t.x : t.left, y: t.top + t.h * (P ? 0.3 : 0.4), align: P ? 'center' : 'left', maxWidth: t.w, fontSize: P ? 84 : 88, fontWeight: 800, lineHeight: 1.08, in: { preset: 'mask-up', split: 'word', delay: 0.3 } },
+        s.text && { type: 'text', content: s.text, x: P ? t.x : t.left, y: t.top + t.h * (P ? 0.68 : 0.62), align: P ? 'center' : 'left', maxWidth: t.w, fontSize: P ? 40 : 38, lineHeight: 1.45, color: '$muted', in: { preset: 'fade', delay: 0.8 } },
+      ];
+    },
+    cta(s, g) {
+      const P = g.portrait;
+      return [
+        { type: 'text', content: s.title ?? '', cell: [1, 12, P ? 4 : 3, P ? 6 : 6], fontSize: P ? 110 : 120, fontWeight: 800, lineHeight: 1.05, in: { preset: 'mask-up', split: 'word' } },
+        s.subtitle && { type: 'text', content: s.subtitle, cell: [2, 11, 7, 7], fontSize: 40, color: '$muted', in: { preset: 'fade', delay: 0.6 } },
+        s.button && { type: 'text', content: s.button, cell: [1, 12, 9, 9], fontSize: 46, fontWeight: 700, color: '$bg', box: { fill: '$primary', padding: [52, 26], radius: 999 },
+          in: { preset: 'pop', delay: 0.9 }, loop: { preset: 'pulse', delay: 0.4 } },
+      ];
+    },
+    credits(s, g) {
+      const lines = [].concat(s.title ? [s.title, ''] : [], s.lines || []);
+      const lh = 64;
+      const h = lines.length * lh;
+      return lines.map((line, i) => ({
+        type: 'text', content: String(line), x: g.width / 2, fontSize: s.title && i === 0 ? 64 : 40, fontWeight: s.title && i === 0 ? 800 : 500,
+        color: s.title && i === 0 ? '$text' : '$muted', safe: false,
+        animation: { y: [g.height + 80 + i * lh, -h - 80 + i * lh], duration: s.duration, easing: 'linear' },
+      }));
+    },
+    caption(s, g) {
+      return [{ type: 'text', content: s.text ?? s.title ?? '', cell: [1, 12, g.portrait ? 10 : 11, g.portrait ? 10 : 11], fontSize: g.portrait ? 46 : 42, fontWeight: 600, lineHeight: 1.3,
+        box: { fill: '$bg/75', padding: [28, 14], radius: 12 }, in: { preset: 'fade-up', duration: 0.4 }, out: { preset: 'fade', duration: 0.3 } }];
+    },
+  };
+
   /* ───────────────────────────── E N G I N E ───────────────────────────── */
 
   const ANIMATION_KEYS = new Set(['duration', 'delay', 'easing', 'spring', 'loop', 'yoyo']);
@@ -7311,15 +7484,20 @@ if (document.readyState === 'loading') {
       this.safe = safe ? { x: safe.x * c.width, y: safe.y * c.height } : null;
       const styles = c.styles || {};
       c.scenes.forEach((s) => {
+        const g = gridOf(c, this.safe, s.grid);
+        // a template scene: its designed elements first, the scene's own elements on top
+        if (s.template && TEMPLATES[s.template]) {
+          const made = TEMPLATES[s.template](s, g).filter(Boolean).map((e, i) => ({ id: `${s.id}-${s.template}-${i + 1}`, start: 0, ...e }));
+          s.elements = [...made, ...s.elements];
+        }
         s.elements = s.elements.map((el) => {
           const names = [].concat(el.style || []);
           let e = el;
-          if (names.length) {
-            e = Object.assign({}, ...names.map((n) => styles[n] || {}), el);
-            if (e.animation && !Array.isArray(e.animation)) e.animation = [e.animation];
-            e.animation = e.animation || [];
-          }
-          return e;
+          if (names.length) e = Object.assign({}, ...names.map((n) => styles[n] || {}), el);
+          if (e.animation && !Array.isArray(e.animation)) e.animation = [e.animation];
+          e.animation = e.animation || [];
+          e.start = Number(e.start ?? 0);
+          return placed(e, g);
         });
       });
       const out = applyTokens(c, this.theme);
@@ -8894,6 +9072,8 @@ if (document.readyState === 'loading') {
     easingOf,
     spring,
     FORMATS,
+    TEMPLATES,
+    PLACES,
     GRADES,
     MEDIA,
     mediaSrc,

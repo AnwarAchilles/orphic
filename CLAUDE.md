@@ -29,7 +29,8 @@ src/                      THE WEB — edit here, then `php cast build` (Rune Cra
 dist/                     web root, BUILT (git-ignored, run php cast build): index.php = UI (vessel css/js + src/index.*), api.php = vessel exura.php + src/api.php;
                           dist/assets/ = user media, narration (git-ignored), music (git-ignored)
 exura                     runite: installs Exura into src/vessel/ (EXURA_DIST)
-examples/                 hello-cineva, cineva-intro (narration), travel-reel (portrait, images+video), cinematic-trailer (video, grade, lens)
+examples/                 hello-cineva, cineva-intro (narration), travel-reel (portrait, images+video), cinematic-trailer (video, grade, lens), templates-showcase
+COMPOSITION.md            the composition format (root; there is no docs/)
 storage/, dist/assets/narration|music/, @liberation/, .echoes/   git-ignored
 ```
 
@@ -37,7 +38,10 @@ storage/, dist/assets/narration|music/, @liberation/, .echoes/   git-ignored
 `build` (src/ → dist/index.php + dist/api.php; run after every UI/API edit) · `setup` (wizard: FFmpeg, examples, hostname, cloudflared login) · `start` (serve + tunnel in Specter windows; `--hostname` remembered via `Specter::soul('cineva-start')`, `--quick`, `--local`, `--forget`) · `check` (machine + MCP endpoint diagnosis, `--url`) · `serve` (`--port --url --public`) · `tunnel` (`--install --login --name --hostname --token`) · `ffmpeg` (`--install`, Windows via Liberation; brew/apt hint otherwise) · `voice` (`--install` portable Python + `pip install edge-tts`, `--test`) · `narrate --id [--all]` · `music` (`--search --get --use --id`) · `mcp` (stdio) · `mcp-config` · `new` · `seed [--force]` · `list` · `validate --file` · `lint` (php -l + node --check all files — run after edits).
 
 ## Style system (composition)
-Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved in `Engine.prepare`, never in `content`) → `styles` (named, merged under the element; PHP `Composition::styled`) → `in`/`out`/`loop` presets (`effectOf` + `effectAt`; text `split` letter/word/line + `stagger`; `mask-*` clips, `wipe*` reveal, `typewriter`) → scene `background` (gradient+spin, radial, blobs, image, grid/dots), `camera`, `overlay` (grain/vignette/scanlines/letterbox/tint), transitions (16) → raw `animation`. Elements: text (box, counter, gradient color), rect, circle (progress ring), polygon, star, line, path (SVG d, progress draw-on), image, particles (seeded modes). Preset/theme/transition names exist in BOTH `cineva.js` and `Composition.php` constants — keep in sync, plus `describe()` and docs/COMPOSITION.md.
+Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved in `Engine.prepare`, never in `content`) → `styles` (named, merged under the element; PHP `Composition::styled`) → `in`/`out`/`loop` presets (`effectOf` + `effectAt`; text `split` letter/word/line + `stagger`; `mask-*` clips, `wipe*` reveal, `typewriter`) → scene `background` (gradient+spin, radial, blobs, image, grid/dots), `camera`, `overlay` (grain/vignette/scanlines/letterbox/tint), transitions (16) → raw `animation`. Elements: text (box, counter, gradient color), rect, circle (progress ring), polygon, star, line, path (SVG d, progress draw-on), image, particles (seeded modes). Preset/theme/transition names exist in BOTH `cineva.js` and `Composition.php` constants — keep in sync, plus `describe()` and COMPOSITION.md.
+
+## Layout & templates
+`gridOf` = 12×12 over the safe area (`grid` on composition/scene); element `cell: [c1,c2,r1,r2]` / `place` (3×3 keywords) → `placed()` in `Engine.prepare` (after styles, before tokens) sets x/y/size/maxWidth/align. Scene `template` (TEMPLATES in JS: title, lower-third, quote, list, stat, split, cta, credits, caption) expands to elements first (scene elements on top), layout varies by `g.portrait`. PHP mirrors names/required fields in `Composition::TEMPLATES` / `PLACES` (validate + describe).
 
 ## Media & finish
 `image`/`video` src = URL or path under dist/; with the server online (`Cineva.MEDIA.proxy`) they load via `GET /api/media?src=` (`core/Media.php`: remote → dist/assets/media/remote/<sha1>.<ext>, byte-range streaming; Render::asset uses it for FFmpeg audio). Video: one <video> per element id, `videoTime` (trim/speed/loop), `renderExact(frame)` seeks visible videos then draws (Exporter + paused preview), `playVideos` in real time; `volume>0` → `videoTracks` (PHP + JS, `end` → atrim). Fonts: any non-local fontFamily + `fonts: ["Name"]` load from Google Fonts per family (weights used; fallback plain family). Safe area (default 6%/8%, portrait 7%/10%; `safe:false`): text wraps at safe width, shrinks long words, `keepSafe` pulls boxes inside unless x/y animated; Studio ▭ = `engine.guides`. Finish order: scene → `drawLens` (bloom ¼-size blur, aberration via channel buffers, flare, leak) → `applyGrade` (`gradeOf`: GRADES presets + adjustments + washes + fade) → overlay → guides. GRADES/LENS lists in PHP + JS.
@@ -61,7 +65,7 @@ Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `d
 - Users fixed PHP SSL with `curl.cainfo`/`openssl.cafile` → existing `cacert.pem` in their PHP folder; Sentinel downloads need `-d memory_limit=-1` (big zips) — `cineva_liberate()` does it.
 
 ## Workflow
-Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (dist/index.php + dist/api.php are git-ignored), push to `main`. Keep README (tutorial + cast reference) and `docs/COMPOSITION.md` in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
+Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (dist/index.php + dist/api.php are git-ignored), push to `main`. Keep README (tutorial + cast reference) and `COMPOSITION.md` (root) in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
 
 ## Open ideas
 Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.

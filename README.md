@@ -151,7 +151,7 @@ Press **New**, type an id (`my-first-video`), choose what the video is for (the 
 }
 ```
 
-Press **Save** — it is stored as `storage/compositions/my-first-video.json`. Images, fonts and audio go under `dist/assets/` and are referenced relative to it (`"src": "assets/media/logo.png"`). The full format is in [docs/COMPOSITION.md](docs/COMPOSITION.md).
+Press **Save** — it is stored as `storage/compositions/my-first-video.json`. Images, fonts and audio go under `dist/assets/` and are referenced relative to it (`"src": "assets/media/logo.png"`). The full format is in [COMPOSITION.md](COMPOSITION.md).
 
 ### 6. Narration (voice-over)
 
@@ -336,7 +336,7 @@ Lists saved compositions with size, fps, duration and scene count.
 Checks a composition file and prints every problem, or its duration and frame count.
 
 #### `php cast seed`
-Copies `examples/*.json` into `storage/compositions/`: `hello-cineva`, `cineva-intro` (motion + narration), `travel-reel` (portrait, photos + video, teal-orange grade) and `cinematic-trailer` (video, cinema grade, lens flare, letterbox). `--force` overwrites existing ones.
+Copies `examples/*.json` into `storage/compositions/`: `hello-cineva`, `cineva-intro` (motion + narration), `travel-reel` (portrait, photos + video, teal-orange grade) `cinematic-trailer` (video, cinema grade, lens flare, letterbox) and `templates-showcase` (every scene template). `--force` overwrites existing ones.
 
 #### `php cast music`
 Free background music. No option: lists the library (`dist/assets/music`). `--search="calm piano"` searches Openverse (CC0 / Public Domain / CC BY; `--page=`, `--length=short|medium|long`). `--get=<id>` downloads a track into the library. `--use=<file|id> --id=<composition>` sets it as the composition's music (`--volume=`, `--duck=`).
@@ -387,6 +387,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 | Level | Keys |
 |---|---|
 | Composition | `id`, `title`, `format` (`landscape` `portrait` `instagram` `square` `pinterest` `ultrawide` `landscape-4k` `landscape-hd`), `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator` |
+| Layout | scene `template` (`title` `lower-third` `quote` `list` `stat` `split` `cta` `credits` `caption`) · element `cell: [col, col, row, row]` on a 12×12 grid or `place: "bottom-right"` |
 | Look | `fonts` (any Google Fonts by name) · `safe` area margins (text wraps and stays inside) · `grade` (`cinema` `teal-orange` `warm` `cool` `noir` `vintage` `bleach` `dream` `matrix`) · `lens` (`bloom` `leak` `flare` `aberration`) |
 | Theme tokens | `"$primary"`, `"$accent"`, `"$text"`, `"$muted"`, `"$surface"`, `"$bg"`, `"$display"`, `"$body"` — `"$primary/30"` = 30 % alpha |
 | Scene | `duration`, `background` (color / `gradient` + `spin` / `radial` / `blobs` mesh / `image` + `grid` / `dots`), `camera` (`zoom`, `x`, `y`, `rotation`, `shake`), `transition` (`fade` `slide-*` `zoom` `zoom-out` `wipe-*` `circle` `blur` `flash` `dip`), `overlay`, `elements`, `narration` |
@@ -399,7 +400,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 
 Everything is deterministic (seeded particles, closed-form motion), so frame N is always the same picture in preview and export.
 
-Full reference: **[docs/COMPOSITION.md](docs/COMPOSITION.md)**. Examples: [`examples/`](examples).
+Full reference: **[COMPOSITION.md](COMPOSITION.md)**. Examples: [`examples/`](examples).
 
 ---
 
@@ -539,7 +540,7 @@ cineva/
 │   └── assets/              your media, narration voices, music library
 ├── exura                    Rune runite — installs Exura into src/vessel/
 ├── examples/                sample compositions
-└── docs/                    composition format
+└── COMPOSITION.md           the composition format
 ```
 
 ---
