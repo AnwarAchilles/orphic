@@ -182,6 +182,9 @@
     pinterest: [1080, 1620, '2:3', 'Pinterest pin'],
   };
 
+  /** A literal "\\n" (as some AI clients write it) becomes a real new line (mirror Composition::newlines). */
+  const newlines = (text) => text.replace(/\\r\\n|\\n|\r\n/g, '\n');
+
   /** Fill defaults exactly like core/Composition.php::normalize(). */
   function normalize(input) {
     const c = clone(input || {});
@@ -204,10 +207,12 @@
       if (typeof s.transition === 'string') s.transition = { type: s.transition };
       if (s.transition) s.transition = { ...s.transition, type: s.transition.type ?? 'fade', duration: +(s.transition.duration ?? 0.5) };
       if (typeof s.narration === 'string') s.narration = { text: s.narration };
+      if (s.narration && typeof s.narration.text === 'string') s.narration.text = newlines(s.narration.text);
       s.elements = (s.elements || []).map((el, j) => {
         const e = { ...el };
         e.id = String(e.id ?? `${s.id}-${e.type ?? 'el'}-${j + 1}`);
         e.start = +(e.start ?? 0);
+        if (typeof e.content === 'string') e.content = newlines(e.content);
         if (e.animation && !Array.isArray(e.animation)) e.animation = [e.animation];
         e.animation = e.animation || [];
         return e;
