@@ -139,6 +139,9 @@ class Composition
         $el = is_array($el) ? $el : [];
         $el['id'] = (string) ($el['id'] ?? $scene['id'] . '-' . ($el['type'] ?? 'el') . '-' . ($j + 1));
         $el['start'] = (float) ($el['start'] ?? 0);
+        if (isset($el['content']) && is_string($el['content'])) {
+          $el['content'] = self::newlines($el['content']);
+        }
         if (isset($el['animation']) && self::isAssoc($el['animation'])) {
           $el['animation'] = [$el['animation']]; // one animation is a list of one
         }
@@ -346,7 +349,7 @@ class Composition
     if (!is_array($n)) {
       return null;
     }
-    $n['text'] = (string) ($n['text'] ?? '');
+    $n['text'] = self::newlines((string) ($n['text'] ?? ''));
     if (isset($n['src']) && ($n['hash'] ?? '') !== self::narrationHash(self::voiceOf($n, $narrator))) {
       unset($n['src'], $n['hash'], $n['length'], $n['lead']); // the text or the voice changed: generate it again
     }
@@ -640,6 +643,12 @@ class Composition
       $el['animation'] = [$el['animation']];
     }
     return $el;
+  }
+
+  /** A literal "\\n" (as some AI clients write it, escaped twice) becomes a real new line. */
+  public static function newlines(string $text): string
+  {
+    return str_replace(['\\r\\n', '\\n', "\r\n"], "\n", $text);
   }
 
   /** A named easing, "cubic-bezier(a, b, c, d)" or "steps(n)". */
