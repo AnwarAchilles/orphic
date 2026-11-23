@@ -1,5 +1,5 @@
 # rune (sentinel)
-vendor/
+/vendor/
 .echoes/
 # /rune
 
