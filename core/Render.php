@@ -95,9 +95,8 @@ class Render
       $output = $dir . '/' . $meta['id'] . '.' . $format;
       $c = json_decode((string) file_get_contents($dir . '/composition.json'), true);
       $command = self::command($ffmpeg, $dir . "/frames/frame_%06d.$ext", $output, $format, $c);
-      $log = [];
-      exec($command . ' 2>&1', $log, $code);
-      file_put_contents($dir . '/ffmpeg.log', $command . "\n\n" . implode("\n", $log));
+      [$code, $log] = self::run($command);
+      file_put_contents($dir . '/ffmpeg.log', implode(' ', $command) . "\n\n" . implode("\n", $log));
       if ($code !== 0 || !is_file($output)) {
         $meta['status'] = 'failed';
         self::meta($job, $meta);
@@ -119,12 +118,13 @@ class Render
   }
 
   /** Build the FFmpeg command line for a format, mixing the audio tracks when there are any. */
-  public static function command(string $ffmpeg, string $pattern, string $output, string $format, array $c): string
+  public static function command(string $ffmpeg, string $pattern, string $output, string $format, array $c): array
   {
     $fps = (int) $c['fps'];
     $duration = (float) $c['duration'];
-    $args = [escapeshellarg($ffmpeg), '-y', '-hide_banner', '-loglevel error',
-      '-framerate', $fps, '-i', escapeshellarg($pattern)];
+    // a list of arguments, run without a shell: no quoting, so "%06d" survives on Windows too
+    $args = [$ffmpeg, '-y', '-hide_banner', '-loglevel', 'error',
+      '-framerate', (string) $fps, '-i', $pattern];
 
     // audio: every local track becomes an input, delayed/faded/leveled, then mixed
     $filters = [];
@@ -137,7 +137,7 @@ class Render
           continue;
         }
         $args[] = '-i';
-        $args[] = escapeshellarg($src);
+        $args[] = $src;
         $chain = [];
         if (!empty($track['trim'])) {
           $chain[] = 'atrim=start=' . (float) $track['trim'];
@@ -163,31 +163,45 @@ class Render
     if ($format === 'gif') {
       $gifFps = min($fps, 25);
       $args[] = '-filter_complex';
-      $args[] = escapeshellarg("[0:v]fps=$gifFps,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a");
-      $args[] = '-loop 0';
+      $args[] = "[0:v]fps=$gifFps,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a";
+      array_push($args, '-loop', '0');
     } else {
       if ($labels) {
         $filters[] = implode('', $labels) . 'amix=inputs=' . count($labels) . ':normalize=0:duration=longest[aout]';
         $args[] = '-filter_complex';
-        $args[] = escapeshellarg(implode(';', $filters));
-        $args[] = '-map 0:v -map [aout]';
+        $args[] = implode(';', $filters);
+        array_push($args, '-map', '0:v', '-map', '[aout]');
       }
-      $args[] = match ($format) {
+      array_push($args, ...explode(' ', match ($format) {
         'mp4'  => '-c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -movflags +faststart',
         'webm' => '-c:v libvpx-vp9 -b:v 0 -crf 32 -row-mt 1 -pix_fmt yuv420p',
         'mov'  => '-c:v prores_ks -profile:v 3 -pix_fmt yuv422p10le',
-      };
+      }));
       if ($labels) {
-        $args[] = match ($format) {
+        array_push($args, ...explode(' ', match ($format) {
           'webm'  => '-c:a libopus -b:a 160k',
           'mov'   => '-c:a pcm_s16le',
           default => '-c:a aac -b:a 192k',
-        };
+        }));
       }
     }
-    $args[] = '-t ' . $duration;
-    $args[] = escapeshellarg($output);
-    return implode(' ', $args);
+    array_push($args, '-t', (string) $duration, $output);
+    return $args;
+  }
+
+  /** Run a command given as a list of arguments, without a shell. Returns [exit code, output lines]. */
+  public static function run(array $command): array
+  {
+    $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    if (!is_resource($process)) {
+      return [127, ['could not start ' . $command[0]]];
+    }
+    fclose($pipes[0]);
+    $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $code = proc_close($process);
+    return [$code, array_values(array_filter(explode("\n", str_replace("\r", '', $output)), 'strlen'))];
   }
 
   public static function meta(string $job, ?array $meta = null): array
