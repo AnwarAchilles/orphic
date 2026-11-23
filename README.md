@@ -1,35 +1,67 @@
 # Cineva
 
-**Programmatic Video Framework**
+**Programmatic Video Framework** — create videos through code.
 
-Create videos through code.
+Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Cineva is also an **MCP server**, so an AI such as Claude can write and render videos for you — from your own machine, on your own domain.
 
-Cineva is a programmatic video framework designed to create, compose, animate, and render videos using web technologies.
+Built on the DEVNEET ecosystem: **Rune** (the `cast` CLI), **ExuraCSS** + **ExuraJS** (the Studio), **ExuraPHP** (the HTTP API), with native HTML, CSS and JavaScript underneath.
 
-Built upon the DEVNEET development ecosystem, Cineva utilizes native HTML, CSS, and JavaScript as its foundation, with ExuraCSS, ExuraJS and ExuraPHP helping organize and structure its implementation.
+```text
+JSON composition ──► Studio preview ──► Render ──► FFmpeg ──► video file
+        ▲                                   ▲
+        └──────────── Claude (MCP) ─────────┘
+```
 
-Cineva aims to provide a developer-friendly environment for creating videos through code, without requiring traditional video editing workflows.
+---
+
+## Contents
+
+1. [Requirements](#requirements)
+2. [Quick Start](#quick-start)
+3. [Guide](#guide) — install · setup · run · Studio · first video · export · connect an AI · check
+4. [Cast Reference](#cast-reference) — every `php cast` command
+5. [Composition Format](#composition-format)
+6. [MCP Reference](#mcp-reference)
+7. [HTTP API](#http-api)
+8. [Configuration](#configuration)
+9. [Security](#security)
+10. [Troubleshooting](#troubleshooting)
+11. [How It Works](#how-it-works)
+12. [About Cineva](#about-cineva) — vision, architecture, roadmap
+
+---
+
+## Requirements
+
+| Need | For | Get it |
+|---|---|---|
+| **PHP 8.2+** with `curl` | everything | [php.net](https://www.php.net/downloads) |
+| **Composer** | installing Rune | [getcomposer.org](https://getcomposer.org) |
+| **FFmpeg** | exporting video | Windows: `php cast ffmpeg --install` · macOS: `brew install ffmpeg` · Linux: `sudo apt install ffmpeg` |
+| A domain on **Cloudflare** *(optional)* | using Cineva from Claude.ai | any domain whose DNS is on Cloudflare (free plan is fine) |
+| **Node.js + Playwright** *(optional)* | rendering without a browser (`php cast render`, MCP render tool) | `npm install && npx playwright install chromium` |
+
+`cloudflared` (the tunnel) and FFmpeg on Windows are downloaded for you by **Rune Liberation** into `@liberation/`.
 
 ---
 
 ## Quick Start
 
 ```bash
+git clone https://github.com/AnwarAchilles/cineva
+cd cineva
 composer install
-php cast ffmpeg --install
-php cast seed
-php cast serve
+php cast setup
+php cast start
 ```
 
-Open <http://127.0.0.1:8000>, pick **Cineva Intro**, press **Render video**. The MP4 lands in `storage/renders/`.
+Open <http://127.0.0.1:8000>, choose **Cineva Intro**, press **Render video**. The file appears in the Export panel and in `storage/renders/`.
 
 ---
 
-## Tutorial
+## Guide
 
 ### 1. Install
-
-You need **PHP 8.2+** and **Composer**. Tools Cineva fetches for you (FFmpeg on Windows, cloudflared) are downloaded by **Rune Liberation** (`php cast sentinel --runtime-url`).
 
 ```bash
 git clone https://github.com/AnwarAchilles/cineva
@@ -37,45 +69,53 @@ cd cineva
 composer install
 ```
 
-**FFmpeg** turns frames into video. On **Windows**, let Rune Liberation fetch a static build into `@liberation/ffmpeg@latest/` (Cineva uses it before the system PATH):
+Run `php cast` at any time to see every command with a short note.
+
+### 2. Setup
 
 ```bash
-php cast ffmpeg --install
+php cast setup
 ```
 
-On **macOS** run `brew install ffmpeg`; on **Linux** `sudo apt install ffmpeg` (or dnf / pacman).
+The setup walks you through everything once:
 
-Check which FFmpeg is used:
+1. checks PHP,
+2. finds FFmpeg — or offers to fetch it (Windows) / tells you the install command (macOS, Linux),
+3. loads the example compositions,
+4. asks for a **hostname** for Claude.ai, e.g. `cineva.example.com` — leave it empty to stay local,
+5. if you gave one: fetches `cloudflared`, opens the browser to authorize your Cloudflare account, and remembers the hostname.
+
+The tunnel and its DNS record are created on the first `php cast start`. Run `php cast setup` again whenever you want to change the hostname.
+
+### 3. Run
 
 ```bash
-php cast ffmpeg
+php cast start
 ```
 
-Load the example compositions:
+Opens two windows — **Cineva - Serve** (Studio + API + MCP) and **Cineva - Tunnel** (your public address) — and prints the URLs. Close both windows to stop.
 
-```bash
-php cast seed
-```
+| You want | Command |
+|---|---|
+| Studio on this computer only | `php cast start --local` |
+| A quick public address, no domain | `php cast start --quick` → random `https://….trycloudflare.com` |
+| Your own domain (remembered after the first time) | `php cast start --hostname=cineva.example.com` |
 
-### 2. Open the Studio
+### 4. The Studio
 
-```bash
-php cast serve
-```
-
-Open <http://127.0.0.1:8000>. Use another port with `--port=8080`, or `--public` to allow other devices on your network.
+Open <http://127.0.0.1:8000> (or your public address).
 
 | Area | What it does |
 |---|---|
-| Top bar | Pick a composition, **New** creates one, the dots show API and FFmpeg status |
-| Left — Composition | The JSON of the video. **Apply** (Ctrl+Enter) previews, **Save** (Ctrl+S) stores it |
-| Center — Stage | The live preview. Space play/pause, ← → step a frame (Shift = 1 second), Home / End |
-| Bottom — Timeline | One block per scene; click to jump |
-| Right — Export | Format, **Render video**, **Record WebM**, **Snapshot**, and links to finished files |
+| **Top bar** | Pick a composition · **New** · ↻ reload · status dots for API and FFmpeg |
+| **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
+| **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` |
+| **Timeline** (bottom) | One block per scene — click to jump |
+| **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
 
-### 3. Make your first video
+### 5. Your first video
 
-Press **New**, give it an id, and edit the JSON. A video is a list of **scenes**; each scene has **elements**; elements have **animations**:
+Press **New**, type an id (`my-first-video`), replace the JSON with this, and press **Apply**:
 
 ```json
 {
@@ -103,33 +143,28 @@ Press **New**, give it an id, and edit the JSON. A video is a list of **scenes**
 }
 ```
 
-Press **Apply** to preview, **Save** to keep it in `storage/compositions/my-first-video.json`. Elements: `text`, `rect`, `circle`, `line`, `image`. Transitions: `fade`, `slide-left/right/up/down`, `zoom`. Every property, easing and option is in [docs/COMPOSITION.md](docs/COMPOSITION.md).
+Press **Save** — it is stored as `storage/compositions/my-first-video.json`. Images, fonts and audio go under `public/` and are referenced relative to it (`"src": "assets/media/logo.png"`). The full format is in [docs/COMPOSITION.md](docs/COMPOSITION.md).
 
-Images, fonts and audio go in `public/` (for example `public/assets/media/`) and are referenced relative to it: `"src": "assets/media/logo.png"`.
+### 6. Export
 
-### 4. Export
+| Button | Result | Needs |
+|---|---|---|
+| **Render video** | Exact frames encoded by FFmpeg, audio mixed in: MP4 · WebM · MOV (ProRes) · GIF · PNG sequence (zip) | FFmpeg |
+| **Record WebM** | Records the canvas in real time in the browser (no audio) | nothing |
+| **Snapshot** | The current frame as PNG | nothing |
 
-In the Export panel:
+Files are saved in `storage/renders/<job>/`. From the terminal: `php cast render --id=my-first-video --format=mp4`.
 
-| Button | Result |
-|---|---|
-| **Render video** | Exact frames encoded by FFmpeg, with audio: **MP4**, **WebM**, **MOV** (ProRes), **GIF**, **PNG sequence** (zip) |
-| **Record WebM** | Records the canvas in real time in the browser — no server or FFmpeg needed, no audio |
-| **Snapshot** | The current frame as PNG |
+### 7. Connect an AI (MCP)
 
-Files are saved in `storage/renders/<job>/`, and appear as links in the panel.
+**Claude.ai (web, mobile)** — needs a public address (step 2 with a hostname, or `--quick`):
 
-Render without opening a browser (needs Node.js and Playwright):
+1. `php cast start`
+2. `php cast check` — must end with **Ready** and print the connector URL
+3. Claude.ai → **Settings → Connectors → Add custom connector** → paste `https://<your-hostname>/api/mcp` → **Add**
+4. In a chat, enable **Cineva** in the tools menu and ask: *"Make a 10-second video about our coffee launch with 3 scenes, then give me the preview link."*
 
-```bash
-npm install
-npx playwright install chromium
-php cast render --id=my-first-video --format=mp4
-```
-
-### 5. Let an AI make videos (MCP)
-
-Cineva is an MCP server: an AI can read the schema, write compositions, and render them.
+The connector is private to your Claude account. You can stop Cineva any time; the connector stays registered and works again after the next `php cast start` (same hostname).
 
 **Claude Code**
 
@@ -137,95 +172,256 @@ Cineva is an MCP server: an AI can read the schema, write compositions, and rend
 claude mcp add cineva -- php /full/path/to/cineva/cast mcp
 ```
 
-**Claude Desktop** — print the config block for your machine and paste it into `claude_desktop_config.json`:
+**Claude Desktop, Cursor and other clients** — print the exact configuration for your machine:
 
 ```bash
 php cast mcp-config
 ```
 
-Then ask, for example: *"Make a 15-second video about our product launch with 4 scenes, then render it to MP4."* Keep `php cast serve` running to open the preview links the AI gives you.
-
-### 6. Connect from Claude.ai (web)
-
-Claude.ai needs a public HTTPS address. `php cast tunnel` fetches `cloudflared` through Rune Liberation and opens a Cloudflare Tunnel — no port forwarding.
-
-**Quick test** (random `https://*.trycloudflare.com` address, no account):
+### 8. Check
 
 ```bash
-php cast start --quick
+php cast check
 ```
 
-**Your own domain on Cloudflare** — authorize once:
+Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, Playwright, local server) and the MCP endpoint (API, `initialize`, `tools/list`, a real `tools/call`, resources, prompts), and tells you how to fix anything that fails. It checks your remembered hostname, or the local server; check any address with `--url`:
 
-```bash
-php cast tunnel --login
+```text
+ CINEVA :: CHECK https://cineva.example.com
+
+ This machine
+ ✓ PHP          8.2.36
+ ✓ FFmpeg       …\@liberation\ffmpeg@latest\bin\ffmpeg.exe
+ ✓ cloudflared  cloudflared@latest
+ ✓ Cloudflare   authorized
+ ✓ Local server http://127.0.0.1:8000
+
+ MCP endpoint
+ ✓ API          Cineva 0.1.0 · 84 ms · FFmpeg on
+ ✓ initialize   protocol 2025-06-18 · cineva 0.1.0
+ ✓ tools/list   9 tools — schema, list_compositions, …
+ ✓ tools/call   cineva_list_compositions → 3 composition(s)
+ ✓ resources    4 resource(s)
+ ✓ prompts      1 prompt(s)
+
+ [√] Ready. Connector URL: https://cineva.example.com/api/mcp
 ```
-
-Then start everything with one command — the server and the tunnel open in their own windows (Rune Specter), and the hostname is remembered:
-
-```bash
-php cast start --hostname=cineva.example.com
-```
-
-Next times, just:
-
-```bash
-php cast start
-```
-
-Close the two windows to stop. Other modes: `php cast start --quick` (random trycloudflare address), `--local` (server only), `--forget` (forget the hostname).
-
-In Claude.ai open **Settings → Connectors → Add custom connector** and enter `https://cineva.example.com/api/mcp`.
-
-> ⚠️ The API has no authentication yet: anyone with the address can create, delete and render compositions. Run the tunnel only while you use it.
 
 ---
 
-## Commands
+## Cast Reference
 
-| Command | Purpose |
+Every command is a cast of the Rune runite `cast`. Options are written `--name=value`; a bare `--name` means "on".
+
+### Getting started
+
+#### `php cast setup`
+Guided first-time setup: PHP, FFmpeg, example compositions, hostname + Cloudflare login.
+
+| Option | Meaning |
 |---|---|
-| `php cast` | List every command |
-| `php cast start [--hostname=] [--quick] [--local]` | Server + tunnel in their own windows; hostname remembered |
-| `php cast serve [--port=8000] [--public] [--url=]` | Studio + HTTP API + MCP over HTTP (in this window) |
-| `php cast seed [--force]` | Copy `examples/*.json` into storage |
-| `php cast new --id=<id>` | New composition from the starter example |
-| `php cast list` | List saved compositions |
-| `php cast validate --file=<path>` | Check a composition file |
-| `php cast render --id=<id> [--format=mp4]` | Headless export (mp4, webm, mov, gif, png) |
-| `php cast ffmpeg [--install]` | Show / fetch FFmpeg |
-| `php cast mcp` | MCP server over stdio |
-| `php cast mcp-config` | MCP client configuration for this machine |
-| `php cast tunnel [--install] [--login] [--name= --hostname=] [--token=]` | Cloudflare Tunnel |
+| `--hostname=cineva.example.com` | Skip the question and use this hostname |
+| `--name=cineva` | Tunnel name in your Cloudflare account (default: first part of the hostname) |
+| `--port=8000` | Local port |
+| `--yes` | Accept the defaults, ask nothing |
 
-Environment variables: `CINEVA_URL` (public address used in links), `CINEVA_FFMPEG` (FFmpeg path), `CINEVA_NODE` (Node.js path), `CINEVA_KEEP_FRAMES=1` (keep PNG frames after encoding), `CINEVA_MODE=production` (hide API trace).
+#### `php cast start`
+Starts the server and the tunnel, each in its own window (Rune Specter). Waits until the server answers before opening the tunnel. Remembers hostname, tunnel name and port.
+
+| Option | Meaning |
+|---|---|
+| `--hostname=cineva.example.com` | Use (and remember) this hostname |
+| `--quick` | Random `trycloudflare.com` address, no account needed |
+| `--local` | Server only, no tunnel |
+| `--port=8000` | Local port |
+| `--name=cineva` | Tunnel name |
+| `--forget` | Forget the remembered settings |
+
+Without a desktop (a Linux server), the two processes run in the background instead of windows.
+
+#### `php cast check`
+Diagnoses this machine and the MCP endpoint (see [Guide § 8](#8-check)).
+
+| Option | Meaning |
+|---|---|
+| `--url=https://cineva.example.com` | Address to check (default: remembered hostname, else `http://127.0.0.1:<port>`) |
+| `--port=8000` | Local port |
+
+### Running pieces by hand
+
+#### `php cast serve`
+Runs the Studio, HTTP API and MCP endpoint in the current window.
+
+| Option | Meaning |
+|---|---|
+| `--port=8000` | Port |
+| `--host=127.0.0.1` | Interface to listen on |
+| `--public` | Listen on all interfaces (other devices on your network) |
+| `--url=https://cineva.example.com` | Public address used in links given to AI clients |
+
+#### `php cast tunnel`
+Cloudflare Tunnel with `cloudflared` (fetched through Rune Liberation on first use). Start `serve` first.
+
+| Usage | Meaning |
+|---|---|
+| `php cast tunnel` | Quick tunnel, random `trycloudflare.com` address |
+| `php cast tunnel --login` | Authorize your Cloudflare account (once) |
+| `php cast tunnel --name=cineva --hostname=cineva.example.com` | Named tunnel on your domain (creates the tunnel and its DNS record) |
+| `php cast tunnel --token=<token>` | Run a tunnel made in the Cloudflare dashboard |
+| `php cast tunnel --install` | Fetch / refresh `cloudflared` |
+| `--port=8000` | Local port to expose |
+
+### Video
+
+#### `php cast new --id=my-video`
+Creates a composition from the starter example. Options: `--title=`, `--width=`, `--height=`, `--fps=`.
+
+#### `php cast list`
+Lists saved compositions with size, fps, duration and scene count.
+
+#### `php cast validate --file=path/to/video.json`
+Checks a composition file and prints every problem, or its duration and frame count.
+
+#### `php cast seed`
+Copies `examples/*.json` into `storage/compositions/`. `--force` overwrites existing ones.
+
+#### `php cast render --id=my-video --format=mp4`
+Exports without opening the Studio: a private server + headless Chromium run the same pipeline as **Render video**. Formats: `mp4`, `webm`, `mov`, `gif`, `png`. Needs Node.js + Playwright.
+
+### Tools
+
+#### `php cast ffmpeg`
+Shows which FFmpeg Cineva uses. `--install` fetches a static build through Rune Liberation (Windows); on macOS / Linux it prints the package-manager command.
+
+#### `php cast mcp`
+The MCP server over stdio — what Claude Code / Claude Desktop launch. You do not run it by hand.
+
+#### `php cast mcp-config`
+Prints the MCP client configuration (stdio and HTTP) for this machine.
+
+### Rune built-ins
+
+| Command | Meaning |
+|---|---|
+| `php cast` | Main screen: every cast with its note |
+| `php cast grimoire` | Inspect the runes behind the runite |
+| `php cast sentinel --runtime-list` | Tools kept in `@liberation/` |
+| `php cast sentinel --runtime-remove=ffmpeg@latest` | Remove a kept tool (then `--install` again to refresh) |
+
+---
+
+## Composition Format
+
+A video is a list of **scenes** played one after another; each scene draws **elements**; element properties can be **animated**.
+
+| Level | Keys |
+|---|---|
+| Composition | `id`, `title`, `width`, `height`, `fps`, `background`, `fonts`, `scenes`, `audio` |
+| Scene | `id`, `duration`, `background` (color / gradient / image), `transition` (`fade`, `slide-left/right/up/down`, `zoom`), `elements` |
+| Element | `text`, `rect`, `circle`, `line`, `image` — with `x`, `y` (px or `"50%"`), `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, … |
+| Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — easings incl. `spring`, `easeOutBack`, `easeOutBounce` |
+| Audio | `{ "src", "start", "volume", "fadeIn", "fadeOut", "trim" }` — mixed by FFmpeg on export |
+
+Full reference: **[docs/COMPOSITION.md](docs/COMPOSITION.md)**. Examples: [`examples/`](examples).
+
+---
+
+## MCP Reference
+
+Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answers). Protocol versions 2025-06-18, 2025-03-26, 2024-11-05.
+
+| Tool | What it does |
+|---|---|
+| `cineva_schema` | Describes the composition format with an example — AI clients call it first |
+| `cineva_list_compositions` | Lists saved compositions |
+| `cineva_get_composition` | Reads one composition |
+| `cineva_validate_composition` | Checks a composition without saving |
+| `cineva_create_composition` | Saves a composition (`overwrite: true` replaces) and returns the preview link |
+| `cineva_add_scene` | Appends or inserts a scene |
+| `cineva_delete_composition` | Deletes a composition |
+| `cineva_render_composition` | Exports to mp4 / webm / mov / gif / png (needs Playwright on the server) |
+| `cineva_list_renders` | Recent render jobs |
+
+Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard` (topic, duration, format).
+
+---
+
+## HTTP API
+
+Built with ExuraPHP; answers are JSON with a `data` key.
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/status` | Version, FFmpeg, formats, MCP URL |
+| GET | `/api/schema` | Composition schema |
+| GET | `/api/compositions` | List compositions |
+| GET · POST · DELETE | `/api/composition?id=` | Read · save · delete |
+| POST | `/api/validate` | Validate a composition |
+| POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
+| GET | `/api/render/job?job=` · `/api/render/file?job=` · `/api/renders` | Job status · output file · history |
+| POST | `/api/mcp` | MCP (JSON-RPC 2.0) |
+
+---
+
+## Configuration
+
+| Environment variable | Default | Meaning |
+|---|---|---|
+| `CINEVA_URL` | set by `start` / `serve --url` | Public address used in preview links |
+| `CINEVA_FFMPEG` | auto | Path to an FFmpeg binary |
+| `CINEVA_NODE` | `node` | Path to Node.js |
+| `CINEVA_CHROMIUM` | Playwright's | Chromium for headless rendering |
+| `CINEVA_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
+| `CINEVA_MODE` | `development` | `production` hides the API trace block |
+
+| Folder | Holds | In git |
+|---|---|---|
+| `storage/compositions/` | Your compositions (JSON) | no |
+| `storage/renders/` | Render jobs and output files | no |
+| `@liberation/` | Tools fetched by Rune Liberation (ffmpeg, cloudflared) | no |
+| `.echoes/` | Rune memory, incl. the remembered hostname | no |
+| `~/.cloudflared/` | Your Cloudflare login and tunnel credentials | — |
+
+---
+
+## Security
+
+- The Claude.ai connector is **private to your account**, but the server behind it is **public**: anyone who knows the address can open the Studio and call the API — including creating, deleting and rendering compositions. Cineva has **no authentication yet**.
+- Hostnames are not secret (HTTPS certificates are published in public logs).
+- So: run `php cast start` only while you use it, and close the windows afterwards. Use `--local` when you do not need Claude.ai.
 
 ---
 
 ## Troubleshooting
 
+Run `php cast check` first — it names most problems and their fix.
+
 | Problem | Fix |
 |---|---|
-| `FFmpeg was not found` | Windows: `php cast ffmpeg --install`; macOS/Linux: install it with brew / apt; or set `CINEVA_FFMPEG` to your ffmpeg path |
-| Studio says **API offline** | Open it through `php cast serve`, not as a file |
-| `Address already in use` | Another program uses the port: `php cast serve --port=8080` |
-| `php cast render` → Playwright is not installed | `npm install` then `npx playwright install chromium` — or export from the Studio |
-| `tunnel` → Nothing answers on 127.0.0.1:8000 | Start `php cast serve` first (same `--port`) |
-| `Undefined constant "CURLOPT_XFERINFOFUNCTION"` | Rune Liberation downloads need PHP 8.2+ — upgrade PHP |
-| `... is already in @liberation/` | The tool is already kept; to refresh it: `php cast sentinel --runtime-remove=ffmpeg@latest` (or `cloudflared@latest`), then `--install` again |
-| Image/font/audio does not load | Put the file under `public/` and use a path relative to it |
+| `FFmpeg was not found` | Windows: `php cast ffmpeg --install` · macOS / Linux: `brew` / `apt install ffmpeg` · or set `CINEVA_FFMPEG` |
+| `error adding trust anchors` / `unable to get local issuer certificate` | PHP cannot verify HTTPS. Download [cacert.pem](https://curl.se/ca/cacert.pem) into your PHP folder and set `curl.cainfo` and `openssl.cafile` in `php.ini` (see `php --ini`) to that file |
+| `Undefined constant "CURLOPT_XFERINFOFUNCTION"` | Use PHP 8.2+ |
+| `Allowed memory size … exhausted` while fetching | Update Cineva (`git pull`); the fetch now lifts the memory limit |
+| `… is already in @liberation/` | `php cast sentinel --runtime-remove=ffmpeg@latest` (or `cloudflared@latest`), then `--install` |
+| Studio says **API offline** | Open it through `php cast start` / `serve`, not as a file |
+| `Address already in use` | Use another port: `php cast start --port=8080` |
+| `check` → HTTP 502 / 530 | The tunnel runs but the server does not — `php cast start` |
+| `check` → domain does not resolve | Run `php cast start` once with `--hostname` (it creates the DNS record); the domain must be on Cloudflare |
+| Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/api/mcp` |
+| `cineva_render_composition` fails | Install Playwright on the server, or render from the Studio |
+| Image / font / audio missing | Put it under `public/` and use a path relative to it |
 
 ---
 
 ## How It Works
 
 ```text
-composition.json ─► Engine (canvas, deterministic frame N) ─► PNG frames ─► POST api/render/frame
-                                                                                │
-                              video file ◄── FFmpeg (encode + mix audio) ◄── api/render/finish
+composition.json ─► Engine (canvas, deterministic frame N) ─► PNG frames ─► POST /api/render/frame
+                                                                                 │
+                              video file ◄── FFmpeg (encode + mix audio) ◄── /api/render/finish
 ```
 
-The same pipeline runs from the Studio button, `php cast render`, and the MCP tool `cineva_render_composition`.
+The engine draws every frame on a canvas; frame N is always the same picture, so renders are reproducible. The same pipeline runs from the Studio button, `php cast render`, and the MCP render tool.
 
 ```text
 cineva/
@@ -235,47 +431,18 @@ cineva/
 │   ├── Store.php            compositions as JSON files
 │   ├── Render.php           render jobs: frames → FFmpeg (+ audio)
 │   ├── Headless.php         drives tools/render.mjs
-│   ├── Liberation.php       finds tools kept by Rune Liberation (ffmpeg, cloudflared)
+│   ├── Liberation.php       finds tools kept by Rune Liberation
 │   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
 ├── api/routes.php           HTTP API (ExuraPHP)
-├── public/                  web root: Studio (ExuraCSS + ExuraJS) and engine (assets/cineva/cineva.js)
+├── public/                  web root
+│   ├── index.php            router: /api → ExuraPHP, files, Studio
+│   ├── index.html           Studio (ExuraCSS + ExuraJS modules)
+│   └── assets/cineva/       engine: Engine, Player, Exporter, Easing
 ├── lib/exura/               ExuraPHP (vendored)
 ├── tools/render.mjs         headless renderer (Playwright)
 ├── examples/                sample compositions
-├── docs/                    composition format
-├── storage/                 compositions/ and renders/ (git-ignored)
-└── @liberation/             fetched tools (git-ignored)
+└── docs/                    composition format
 ```
-
-### MCP tools
-
-| Tool | Purpose |
-|---|---|
-| `cineva_schema` | Describe the composition format (call first) |
-| `cineva_list_compositions` / `cineva_get_composition` | Read compositions |
-| `cineva_validate_composition` | Check without saving |
-| `cineva_create_composition` | Save (or replace with `overwrite`) |
-| `cineva_add_scene` | Append / insert a scene |
-| `cineva_delete_composition` | Delete |
-| `cineva_render_composition` | Export to mp4 / webm / mov / gif / png |
-| `cineva_list_renders` | Recent render jobs |
-
-Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard`. Transports: stdio (`php cast mcp`) and HTTP (`POST /api/mcp`).
-
-### HTTP API
-
-Built with ExuraPHP; every answer is JSON with a `data` key.
-
-| Method | Route | Purpose |
-|---|---|---|
-| GET | `api/status` | Version, FFmpeg availability, formats |
-| GET | `api/schema` | Composition schema |
-| GET | `api/compositions` | List |
-| GET / POST / DELETE | `api/composition?id=` | Read / save / delete |
-| POST | `api/validate` | Validate a composition |
-| POST | `api/render/start` → `api/render/frame` → `api/render/finish` | Render job |
-| GET | `api/render/job?job=` · `api/render/file?job=` · `api/renders` | Job status, output file, history |
-| POST | `api/mcp` | MCP (JSON-RPC 2.0) |
 
 ---
 
@@ -379,94 +546,6 @@ Video
 
 ---
 
-### Planned Features
-
-#### Composition
-
-- Video composition definition.
-- Resolution configuration.
-- Frame rate configuration.
-- Duration management.
-- Reusable compositions.
-
-#### Scene System
-
-- Multiple scenes.
-- Scene duration.
-- Scene sequencing.
-- Scene transitions.
-- Scene-level configuration.
-
-#### Timeline
-
-- Time-based element positioning.
-- Frame-based evaluation.
-- Timeline sequencing.
-- Parallel animations.
-- Sequential animations.
-- Timeline synchronization.
-
-#### Animation
-
-- Property animation.
-- Keyframes.
-- Interpolation.
-- Easing functions.
-- Spring animation.
-- Animation sequencing.
-- Animation synchronization.
-
-#### Visual Elements
-
-- Text.
-- Images.
-- Shapes.
-- HTML elements.
-- SVG.
-- Canvas.
-
-#### Audio
-
-- Audio tracks.
-- Background music.
-- Voice-over.
-- Sound effects.
-- Volume control.
-- Fade in/out.
-- Audio synchronization.
-- Multiple audio tracks.
-
-#### Effects
-
-- Opacity.
-- Transform.
-- Blur.
-- Color adjustments.
-- Filters.
-- Transitions.
-- Custom effects.
-
-#### Rendering
-
-- Frame rendering.
-- Rendering pipeline.
-- Video encoding.
-- Audio processing.
-- Rendering progress.
-- Error handling.
-
-#### Export
-
-Planned output formats:
-
-- MP4
-- WebM
-- MOV
-- GIF
-- Image sequences
-
----
-
 ### Architecture
 
 The architecture is planned to separate composition, timeline evaluation, rendering, and media processing.
@@ -541,6 +620,7 @@ The architecture is planned to separate composition, timeline evaluation, render
 - [x] Establish ExuraJS integration.
 - [x] Establish ExuraPHP integration (HTTP API).
 - [x] MCP server foundation (stdio via Rune, HTTP via ExuraPHP).
+- [x] Setup wizard, one-command start and public address (Cloudflare Tunnel via Rune Liberation).
 - [x] Define development conventions.
 - [x] Establish project documentation.
 
@@ -611,9 +691,9 @@ The architecture is planned to separate composition, timeline evaluation, render
 - [x] CLI.
 - [x] Preview mode.
 - [x] Development server.
-- [ ] Debugging tools.
-- [ ] Documentation.
-- [ ] Examples.
+- [x] Debugging tools (`php cast check`).
+- [x] Documentation.
+- [x] Examples.
 
 #### Phase 9 — Advanced Features
 
@@ -661,7 +741,7 @@ These integrations are not part of the initial core scope.
 
 ### Project Status
 
-**Status: Foundation (v0.1.0)**
+**Status: Ready to use (v0.1.0)**
 
 The foundation is in place: the Studio, the deterministic canvas engine, export through FFmpeg, and the MCP server. The engine draws on a canvas today; DOM/SVG elements are next.
 

@@ -64,6 +64,8 @@ Keeper::begin();
 /**
  * C I N E V A
  * Programmatic video framework — the casts of this runite:
+ *   php cast setup                     guided first-time setup (FFmpeg, examples, your domain)
+ *   php cast check                     check the tools and the MCP endpoint
  *   php cast start                     serve + tunnel in their own windows (Specter)
  *   php cast serve                     Studio + HTTP API (+ MCP over HTTP) on http://127.0.0.1:8000
  *   php cast mcp                       MCP server over stdio (for Claude Desktop, Claude Code, ...)
@@ -420,6 +422,243 @@ Chanter::cast('start --port --name --hostname --quick --local --forget', functio
   }
   Whisper::echo(" {{color-secondary}}Close the windows to stop.{{color-end}}{{nl}}");
 }, 'Start serve + tunnel in their own windows (--hostname= remembered, --quick, --local, --port=, --forget)');
+
+/**
+ * C H E C K  &  S E T U P  —  for anyone, on their own machine and domain
+ *   php cast setup                          guided first-time setup (FFmpeg, examples, domain + tunnel)
+ *   php cast check                          check the tools and the MCP endpoint (remembered domain, else local)
+ *   php cast check --url=https://my.domain  check a given address
+ */
+function cineva_http(string $method, string $url, ?string $body = null, int $timeout = 15): array
+{
+  $start = microtime(true);
+  if (function_exists('curl_init')) {
+    $curl = curl_init($url);
+    curl_setopt_array($curl, [
+      CURLOPT_CUSTOMREQUEST => $method,
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_FOLLOWLOCATION => true,
+      CURLOPT_TIMEOUT => $timeout,
+      CURLOPT_CONNECTTIMEOUT => 8,
+      CURLOPT_USERAGENT => 'cineva-check',
+      CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json, text/event-stream'],
+    ]);
+    if ($body !== null) {
+      curl_setopt($curl, CURLOPT_POSTFIELDS, $body);
+    }
+    $response = curl_exec($curl);
+    $code = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    $error = curl_error($curl);
+    curl_close($curl);
+  } else {
+    $context = stream_context_create(['http' => ['method' => $method, 'header' => "Content-Type: application/json\r\n",
+      'content' => $body ?? '', 'timeout' => $timeout, 'ignore_errors' => true]]);
+    $response = @file_get_contents($url, false, $context);
+    $code = 0;
+    foreach ($http_response_header ?? [] as $line) {
+      if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) {
+        $code = (int) $m[1];
+      }
+    }
+    $error = $response === false ? 'connection failed' : '';
+  }
+  return ['code' => $code, 'body' => $response === false ? '' : (string) $response, 'error' => $error,
+    'ms' => (int) round((microtime(true) - $start) * 1000)];
+}
+
+/** One readable reason for a failed request. */
+function cineva_http_hint(array $r): string
+{
+  $e = strtolower($r['error']);
+  return match (true) {
+    str_contains($e, 'certificate') || str_contains($e, 'trust anchors') || str_contains($e, 'ssl')
+      => 'SSL: PHP cannot verify HTTPS — set curl.cainfo in php.ini to an existing cacert.pem',
+    str_contains($e, 'resolve') => 'the domain does not resolve — check the DNS record (php cast tunnel creates it)',
+    str_contains($e, 'refused') || str_contains($e, 'connect') => 'nothing answers — start it: php cast start',
+    str_contains($e, 'timed out') => 'timed out — the server or the tunnel is not running',
+    in_array($r['code'], [502, 503, 504, 530], true) => "HTTP {$r['code']} from Cloudflare — the tunnel is up but the local server is not (php cast start)",
+    $r['code'] === 404 => 'HTTP 404 — this address is not a Cineva server (wrong hostname or path?)',
+    $r['code'] > 0 => "HTTP {$r['code']}",
+    default => $r['error'] ?: 'no answer',
+  };
+}
+
+function cineva_cloudflared_cert(): string
+{
+  $home = getenv('USERPROFILE') ?: getenv('HOME') ?: '';
+  return $home . DIRECTORY_SEPARATOR . '.cloudflared' . DIRECTORY_SEPARATOR . 'cert.pem';
+}
+
+function cineva_playwright(): bool
+{
+  $node = getenv('CINEVA_NODE') ?: 'node';
+  $probe = escapeshellarg($node) . ' -e ' . escapeshellarg("require.resolve('playwright')") . (PHP_OS_FAMILY === 'Windows' ? ' 2>NUL' : ' 2>/dev/null');
+  exec('cd ' . escapeshellarg(__DIR__) . ' && ' . $probe, $out, $code);
+  return $code === 0;
+}
+
+Chanter::cast('check --url --port', function () {
+  $saved = (array) (Specter::soul('cineva-start') ?: []);
+  $port = (int) ((Chanter::spell('port') && Chanter::spell('port') !== '1') ? Chanter::spell('port') : ($saved['port'] ?? 8000));
+  $url = Chanter::spell('url');
+  $url = ($url && $url !== '1') ? $url : (!empty($saved['hostname']) ? 'https://' . $saved['hostname'] : "http://127.0.0.1:$port");
+  $url = rtrim(preg_match('#^https?://#', $url) ? $url : 'https://' . $url, '/');
+
+  $failed = 0;
+  $line = function (bool $ok, string $label, string $detail, bool $soft = false) use (&$failed) {
+    if (!$ok && !$soft) {
+      $failed++;
+    }
+    $mark = $ok ? '{{color-success}}✓{{color-end}}' : ($soft ? '{{color-warning}}!{{color-end}}' : '{{color-danger}}✕{{color-end}}');
+    Whisper::echo(" $mark " . str_pad($label, 13) . "{{color-secondary}}$detail{{color-end}}{{nl}}");
+  };
+  $rpc = function (int $id, string $method, array $params = []) use ($url) {
+    $r = cineva_http('POST', "$url/api/mcp", json_encode(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params ?: new stdClass()]));
+    $r['json'] = json_decode($r['body'], true);
+    return $r;
+  };
+
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} CHECK {{color-secondary}}$url{{color-end}}{{nl}}{{nl}}");
+
+  // this machine
+  Whisper::echo(" {{color-info}}This machine{{color-end}}{{nl}}");
+  $line(version_compare(PHP_VERSION, '8.2', '>='), 'PHP', PHP_VERSION . (version_compare(PHP_VERSION, '8.2', '>=') ? '' : ' — 8.2+ needed for Rune Liberation downloads'));
+  $ffmpeg = Cineva::ffmpeg();
+  $line((bool) $ffmpeg, 'FFmpeg', $ffmpeg ?: 'missing — php cast ffmpeg --install (Windows) or brew / apt install ffmpeg');
+  $cf = cineva_cloudflared();
+  $line((bool) $cf, 'cloudflared', $cf ? basename(dirname($cf)) : 'missing — php cast tunnel --install (needed for a public address)', true);
+  if (!empty($saved['hostname'])) {
+    $line(is_file(cineva_cloudflared_cert()), 'Cloudflare', is_file(cineva_cloudflared_cert()) ? 'authorized' : 'not authorized — php cast tunnel --login', true);
+  }
+  $line(cineva_playwright(), 'Playwright', cineva_playwright() ? 'headless render ready' : 'optional — npm install && npx playwright install chromium (for cineva_render_composition)', true);
+  $local = (bool) @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
+  $line($local, 'Local server', $local ? "http://127.0.0.1:$port" : "not running on port $port — php cast start", !str_starts_with($url, 'http://127.0.0.1'));
+
+  // the endpoint
+  Whisper::echo("{{nl}} {{color-info}}MCP endpoint{{color-end}}{{nl}}");
+  $status = cineva_http('GET', "$url/api/status");
+  $data = json_decode($status['body'], true)['data'] ?? null;
+  $isCineva = $status['code'] === 200 && ($data['name'] ?? '') === 'cineva';
+  $line($isCineva, 'API', $isCineva ? "Cineva {$data['version']} · {$status['ms']} ms · FFmpeg " . ($data['ffmpeg'] ? 'on' : 'off') : cineva_http_hint($status));
+
+  if ($isCineva) {
+    $init = $rpc(1, 'initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => new stdClass(), 'clientInfo' => ['name' => 'cineva-check', 'version' => Cineva::VERSION]]);
+    $info = $init['json']['result'] ?? null;
+    $line((bool) $info, 'initialize', $info ? "protocol {$info['protocolVersion']} · {$info['serverInfo']['name']} {$info['serverInfo']['version']}" : cineva_http_hint($init));
+
+    $tools = $rpc(2, 'tools/list')['json']['result']['tools'] ?? [];
+    $line(count($tools) > 0, 'tools/list', count($tools) . ' tools' . (count($tools) ? ' — ' . implode(', ', array_map(fn($t) => str_replace('cineva_', '', $t['name']), $tools)) : ''));
+
+    $call = $rpc(3, 'tools/call', ['name' => 'cineva_list_compositions', 'arguments' => new stdClass()])['json']['result'] ?? null;
+    $count = isset($call['structuredContent']['compositions']) ? count($call['structuredContent']['compositions']) : 0;
+    $line($call && empty($call['isError']), 'tools/call', $call ? "cineva_list_compositions → $count composition(s)" : 'no answer');
+
+    $resources = $rpc(4, 'resources/list')['json']['result']['resources'] ?? null;
+    $line(is_array($resources), 'resources', is_array($resources) ? count($resources) . ' resource(s)' : 'no answer');
+
+    $prompts = $rpc(5, 'prompts/list')['json']['result']['prompts'] ?? null;
+    $line(is_array($prompts), 'prompts', is_array($prompts) ? count($prompts) . ' prompt(s)' : 'no answer');
+
+    if ($data && ($data['mcp'] ?? '') !== "$url/api/mcp" && str_starts_with($url, 'https://')) {
+      $line(false, 'Public links', "preview links point to " . dirname($data['mcp'], 2) . " — start with php cast start (it sets --url)", true);
+    }
+  }
+
+  Whisper::echo("{{nl}}");
+  if ($failed === 0 && $isCineva) {
+    Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/api/mcp{{color-end}}{{nl}}");
+    if (str_starts_with($url, 'https://')) {
+      Whisper::echo(" {{color-secondary}}Claude.ai → Settings → Connectors → Add custom connector → paste the URL.{{color-end}}{{nl}}");
+    } else {
+      Whisper::echo(" {{color-secondary}}Local only. For Claude.ai you need a public address: php cast setup{{color-end}}{{nl}}");
+    }
+  } else {
+    Whisper::echo(" {{color-danger}}{{icon-warning}} $failed problem(s) — fix the ✕ lines above, then run php cast check again.{{color-end}}{{nl}}");
+  }
+}, 'Check the tools and the MCP endpoint (--url=https://your.domain, default: remembered domain or local)');
+
+Chanter::cast('setup --hostname --name --port --yes', function () {
+  $yes = (bool) Chanter::spell('yes');
+  $ask = function (string $question, string $default = '') use ($yes) {
+    if ($yes) {
+      return $default;
+    }
+    $answer = Whisper::call($question . ($default !== '' ? " [$default]" : '') . ': ');
+    return $answer === '' ? $default : $answer;
+  };
+  $spell = fn($key) => (($v = Chanter::spell($key)) && $v !== '1') ? $v : null;
+  $saved = (array) (Specter::soul('cineva-start') ?: []);
+
+  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} SETUP{{nl}}{{nl}}");
+
+  // 1. PHP
+  if (version_compare(PHP_VERSION, '8.2', '<')) {
+    Whisper::echo(" {{color-danger}}✕{{color-end}} PHP " . PHP_VERSION . " — Cineva needs PHP 8.2+{{nl}}");
+    return;
+  }
+  Whisper::echo(" {{color-success}}✓{{color-end}} PHP " . PHP_VERSION . "{{nl}}");
+
+  // 2. FFmpeg
+  if ($ffmpeg = Cineva::ffmpeg()) {
+    Whisper::echo(" {{color-success}}✓{{color-end}} FFmpeg {{color-secondary}}$ffmpeg{{color-end}}{{nl}}");
+  } elseif (cineva_ffmpeg_url()) {
+    if (strtolower($ask(' FFmpeg is missing. Fetch it now through Rune Liberation? (y/n)', 'y')) === 'y') {
+      cineva_liberate('ffmpeg', cineva_ffmpeg_url());
+    }
+    Whisper::echo(Cineva::ffmpeg() ? " {{color-success}}✓{{color-end}} FFmpeg{{nl}}" : " {{color-warning}}!{{color-end}} FFmpeg still missing — php cast ffmpeg --install{{nl}}");
+  } else {
+    $hint = PHP_OS_FAMILY === 'Darwin' ? 'brew install ffmpeg' : 'sudo apt install ffmpeg';
+    Whisper::echo(" {{color-warning}}!{{color-end}} FFmpeg missing — install it: {{color-danger}}$hint{{color-end}}{{nl}}");
+  }
+
+  // 3. examples
+  if (!Store::all()) {
+    passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' seed');
+  }
+  Whisper::echo(" {{color-success}}✓{{color-end}} Compositions: " . count(Store::all()) . "{{nl}}{{nl}}");
+
+  // 4. public address
+  Whisper::echo(" {{color-info}}Public address{{color-end}} {{color-secondary}}(needed for Claude.ai; your domain must use Cloudflare DNS){{color-end}}{{nl}}");
+  $hostname = $spell('hostname') ?? $ask(' Hostname, e.g. cineva.example.com (empty = local only)', $saved['hostname'] ?? '');
+  $hostname = strtolower(trim(preg_replace('#^https?://#', '', $hostname), '/ '));
+  $port = (int) ($spell('port') ?? $saved['port'] ?? 8000);
+
+  if ($hostname === '') {
+    Whisper::echo(" {{color-secondary}}Local only. Run it with: php cast start --local{{color-end}}{{nl}}");
+    return;
+  }
+  if (!preg_match('/^([a-z0-9-]+\.)+[a-z]{2,}$/', $hostname)) {
+    Whisper::echo(" {{color-danger}}✕{{color-end}} \"$hostname\" is not a hostname{{nl}}");
+    return;
+  }
+  $name = $spell('name') ?? $saved['name'] ?? Composition::slug(explode('.', $hostname)[0]);
+
+  if (!cineva_cloudflared()) {
+    cineva_liberate('cloudflared', cineva_cloudflared_url());
+  }
+  if (!cineva_cloudflared()) {
+    Whisper::echo(" {{color-danger}}✕{{color-end}} cloudflared could not be fetched — php cast tunnel --install{{nl}}");
+    return;
+  }
+  Whisper::echo(" {{color-success}}✓{{color-end}} cloudflared{{nl}}");
+
+  if (!is_file(cineva_cloudflared_cert())) {
+    Whisper::echo(" {{color-secondary}}A browser opens: sign in to Cloudflare and pick the zone of $hostname.{{color-end}}{{nl}}");
+    passthru(escapeshellarg(cineva_cloudflared()) . ' tunnel login');
+  }
+  if (!is_file(cineva_cloudflared_cert())) {
+    Whisper::echo(" {{color-danger}}✕{{color-end}} Cloudflare is not authorized — php cast tunnel --login{{nl}}");
+    return;
+  }
+  Whisper::echo(" {{color-success}}✓{{color-end}} Cloudflare authorized{{nl}}");
+
+  Specter::soul('cineva-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
+  Whisper::echo(" {{color-success}}✓{{color-end}} Remembered: tunnel \"$name\" → https://$hostname (port $port){{nl}}{{nl}}");
+  Whisper::echo(" {{color-info}}Next{{color-end}}{{nl}}");
+  Whisper::echo("  1. php cast start{{nl}}");
+  Whisper::echo("  2. php cast check{{nl}}");
+  Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/api/mcp{{nl}}");
+}, 'Guided first-time setup: FFmpeg, examples, your domain + Cloudflare Tunnel (--hostname= --yes)');
 
 #sentinel-codex
 Chanter::end();
