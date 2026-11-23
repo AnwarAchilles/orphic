@@ -19,7 +19,8 @@ src/                      THE WEB — edit here, then `php cast build` (Rune Cra
   index.head.html         <head>
   index.html              <body>: <exura-studio-page> / <exura-narrator-page> / <exura-music-page> templates
   index.css               look (tokens, primary #5DA6E0)
-  index.js                bootStudio/bootNarrator/bootMusic + classes PageStudio/PageNarrator/PageMusic
+  index.js                Keep (localStorage: current composition, no ?composition= in URLs; sessionStorage: cached status/compositions/music, Keep.drop after changes) +
+                          bootStudio/bootNarrator/bootMusic + classes PageStudio/PageNarrator/PageMusic; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
                           (ExuraJS class modules, `static name`, `routed()` → this.router(path) else dom.remove())
   index.php               front door: /api/* → require dist/api.php; static files; else the page
   api.php                 ExuraPHP routes (status, compositions, validate, render/*, narration*, music*, mcp)

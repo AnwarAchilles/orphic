@@ -18,7 +18,7 @@
       <div class="library">
         {{{select}}}
         <button button="sm" onclick="library.create()" title="New composition from the starter example">New</button>
-        <button button="sm" onclick="library.refresh()" title="Reload the list">↻</button>
+        <button button="sm" onclick="Keep.drop('cache.compositions'); library.refresh()" title="Reload the list">↻</button>
       </div>
     </exura-library>
 
@@ -75,15 +75,8 @@
     <!-- E X P O R T -->
     <aside class="panel side">
       <exura-inspector>
-        <div class="panel-head"><span text="bold">{{title}}</span></div>
-        <dl class="facts">
-          <dt>Resolution</dt><dd>{{width}} × {{height}}</dd>
-          <dt>Frame rate</dt><dd>{{fps}} fps</dd>
-          <dt>Duration</dt><dd>{{duration}} s</dd>
-          <dt>Frames</dt><dd>{{frames}}</dd>
-          <dt>Scenes</dt><dd>{{scenes}}</dd>
-          <dt>Audio</dt><dd>{{audio}}</dd>
-        </dl>
+        <div class="panel-head"><span text="bold">{{name}}</span><span class="small muted">settings</span></div>
+        {{{facts}}}
       </exura-inspector>
 
 

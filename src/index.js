@@ -11,6 +11,44 @@
  * boots, the others are removed (so their ids never clash).
  */
 
+/* K E E P — what the browser remembers (never required: every read/write may fail quietly)
+ *   localStorage    the composition you work on, across pages and reloads (no ?composition= in the URL)
+ *   sessionStorage  API answers that rarely change, reused for a while in this tab
+ */
+const Keep = {
+  read(key, store = sessionStorage) {
+    try { return JSON.parse(store.getItem(`cineva.${key}`)); } catch (e) { return null; }
+  },
+  write(key, value, store = sessionStorage) {
+    try { store.setItem(`cineva.${key}`, JSON.stringify(value)); } catch (e) { /* private mode, quota */ }
+  },
+  drop(key) {
+    try { sessionStorage.removeItem(`cineva.${key}`); } catch (e) { /* ignore */ }
+  },
+
+  /** The composition to open: a ?composition= link (from MCP) wins once, then the remembered one. */
+  current() {
+    const url = new URL(location.href);
+    const linked = url.searchParams.get('composition');
+    if (linked) {
+      this.use(linked);
+      url.searchParams.delete('composition');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    return linked || this.read('composition', localStorage);
+  },
+  use(id) { if (id) this.write('composition', id, localStorage); },
+
+  /** An API answer kept for `ms` in this tab; drop(key) after a change forces a fresh one. */
+  async fresh(key, fetch, ms = 15000) {
+    const kept = this.read(`cache.${key}`);
+    if (kept && Date.now() - kept.at < ms) return kept.data;
+    const data = await fetch();
+    this.write(`cache.${key}`, { at: Date.now(), data });
+    return data;
+  },
+};
+
 /* bootStudio — the page as it boots (runs only on its route) */
 function bootStudio() {
 /*
@@ -83,7 +121,7 @@ function bootStudio() {
 
     health.check = async () => {
       try {
-        const data = await Cineva.api(Studio.base, 'status', null, 'GET');
+        const data = await Keep.fresh('status', () => Cineva.api(Studio.base, 'status', null, 'GET'), 30000);
         Studio.online = true;
         Studio.ffmpeg = data.ffmpeg;
         health.state.set('api', 'on');
@@ -114,7 +152,7 @@ function bootStudio() {
 
     library.refresh = async () => {
       if (!Studio.online) return library.paint(Studio.composition && Studio.composition.id);
-      library.list = await Cineva.api(Studio.base, 'compositions', null, 'GET').catch(() => []);
+      library.list = await Keep.fresh('compositions', () => Cineva.api(Studio.base, 'compositions', null, 'GET')).catch(() => []);
       library.paint(Studio.composition && Studio.composition.id);
     };
 
@@ -124,7 +162,7 @@ function bootStudio() {
         await load(c);
         editor.setSource(c);
         editor.say(`Opened <b>${esc(c.title)}</b>.`, 'ok');
-        history.replaceState(null, '', `?composition=${encodeURIComponent(c.id)}`);
+        Keep.use(c.id);
         library.paint(c.id);
       } catch (e) {
         editor.say(esc(e.message), 'error');
@@ -204,7 +242,8 @@ function bootStudio() {
       try {
         const saved = await Cineva.api(Studio.base, 'composition', c);
         editor.say(`Saved <code>storage/compositions/${esc(saved.id)}.json</code>.`, 'ok');
-        history.replaceState(null, '', `?composition=${encodeURIComponent(saved.id)}`);
+        Keep.use(saved.id);
+        Keep.drop('cache.compositions');
         await library.refresh();
         library.paint(saved.id);
       } catch (e) {
@@ -223,20 +262,45 @@ function bootStudio() {
   });
 
   Exura.module(function inspector() {
-    ['title', 'width', 'height', 'fps', 'duration', 'frames', 'scenes', 'audio'].forEach((k) => inspector.state.set(k, '–'));
+    inspector.state.set('name', '–');
+    inspector.state.set('facts', '');
     inspector.effect(() => inspector.render());
 
+    const FPS = [24, 25, 30, 50, 60];
+    const options = (list, current) => list.map(([v, label]) => `<option value="${esc(v)}"${String(v) === String(current ?? '') ? ' selected' : ''}>${esc(label)}</option>`).join('');
+
     inspector.show = (c) => {
-      inspector.state.set('title', c.title);
-      inspector.state.set('width', c.width);
-      inspector.state.set('height', c.height);
-      inspector.state.set('fps', c.fps);
-      inspector.state.set('duration', c.duration);
-      inspector.state.set('frames', Math.ceil(c.duration * c.fps));
-      inspector.state.set('scenes', c.scenes.length);
-      inspector.state.set('audio', c.audio.length ? `${c.audio.length} track(s)` : 'none');
+      const raw = c; // the loaded composition keeps theme and format as written
+      const format = raw.format && Cineva.FORMATS[raw.format] ? raw.format : '';
+      inspector.state.set('name', c.title);
+      inspector.state.set('facts', `
+        <dl class="facts">
+          <dt>Title</dt><dd><input data-key="title" value="${esc(c.title)}" aria-label="Title"></dd>
+          <dt>Theme</dt><dd><select data-key="theme" aria-label="Theme">${options([['', 'none'], ...Object.keys(Cineva.THEMES).map((t) => [t, t])], typeof raw.theme === 'string' ? raw.theme : raw.theme ? raw.theme.base : '')}</select></dd>
+          <dt>Frame rate</dt><dd><select data-key="fps" aria-label="Frame rate">${options([...new Set([...FPS, c.fps])].sort((a, b) => a - b).map((f) => [f, `${f} fps`]), c.fps)}</select></dd>
+          <dt>Format</dt><dd>${format ? esc(format) : 'custom'} · ${c.width} × ${c.height}</dd>
+          <dt>Duration</dt><dd>${c.duration} s</dd>
+          <dt>Frames</dt><dd>${Math.ceil(c.duration * c.fps)}</dd>
+          <dt>Scenes</dt><dd>${c.scenes.length}</dd>
+          <dt>Audio</dt><dd>${c.audio.length ? `${c.audio.length} track(s)` : 'none'}</dd>
+        </dl>`);
     };
+
+    // a setting changed: write it into the JSON and preview (Save keeps it)
+    document.querySelector('exura-inspector').addEventListener('change', async (e) => {
+      const key = e.target.dataset && e.target.dataset.key;
+      if (!key) return;
+      const c = editor.read();
+      if (!c) return;
+      const value = e.target.value;
+      if (key === 'fps') c.fps = Number(value);
+      else if (key === 'theme') { if (value) c.theme = value; else delete c.theme; }
+      else c[key] = value;
+      editor.setSource(c);
+      if (await editor.apply()) editor.say(`${key === 'fps' ? 'Frame rate' : key[0].toUpperCase() + key.slice(1)} changed — <b>Save</b> to keep it.`, 'ok');
+    });
   });
+
 
   /* ───────────────────── full screen preview ───────────────────── */
 
@@ -255,17 +319,20 @@ function bootStudio() {
       const blocks = c.scenes.map((s, i) => {
         const start = at;
         at += s.duration;
-        const tr = s.transition && s.transition.type !== 'none' ? ` · ${esc(s.transition.type)}` : '';
-        return `<div class="block" style="flex:${s.duration}" data-index="${i}" role="button" tabindex="0"
-          onclick="timeline.seek(${start})" title="${esc(s.id)} — click: go to this scene">
-          <span>${esc(s.id)}</span><small>${tr ? tr.slice(3) : '&nbsp;'}</small>
-          <div class="block-tools" onclick="event.stopPropagation()">
-            <button title="Play from this scene" onclick="timeline.play(${start})">▶</button>
-            <button title="Shorter (−0.5 s)" onclick="timeline.duration(${i}, -0.5)">−</button>
-            <b title="Double-click to type the duration" ondblclick="timeline.type(${i})">${s.duration}s</b>
-            <button title="Longer (+0.5 s)" onclick="timeline.duration(${i}, 0.5)">+</button>
+        const tr = s.transition && s.transition.type !== 'none' ? esc(s.transition.type) : '&nbsp;';
+        return `<div class="block" style="flex:${s.duration}" data-act="seek" data-i="${i}" data-index="${i}" data-start="${start}"
+          title="${esc(s.id)} — click: go to this scene">
+          <span>${esc(s.id)}</span><small>${tr}</small>
+          <div class="block-tools">
+            <button data-act="play" data-i="${i}" data-start="${start}" title="Play from this scene">▶</button>
+            <button data-act="shorter" data-i="${i}" title="Shorter (−0.5 s)">−</button>
+            <b data-act="type" data-i="${i}" title="Click to type the duration">${s.duration}s</b>
+            <button data-act="longer" data-i="${i}" title="Longer (+0.5 s)">+</button>
+            <button data-act="duplicate" data-i="${i}" title="Duplicate this scene">⧉</button>
+            <button data-act="remove" data-i="${i}" title="Delete this scene">✕</button>
           </div></div>`;
       });
+      blocks.push('<button class="block block-add" data-act="add" title="Add a scene at the end">＋ Scene</button>');
       timeline.state.set('blocks', blocks.join('') + '<div class="playhead" id="playhead"></div>');
     };
 
@@ -277,29 +344,86 @@ function bootStudio() {
       Studio.player.play();
     };
 
-    /** Change a scene duration in the JSON and preview it at once (Save keeps it). */
-    timeline.setDuration = async (i, value) => {
+    /** Change the JSON of the composition, preview it and stay on scene `focus` (Save keeps it). */
+    timeline.edit = async (change, message, focus) => {
       const c = editor.read();
-      if (!c || !c.scenes || !c.scenes[i]) return;
-      const scene = c.scenes[i];
-      scene.duration = Math.max(0.5, Math.round(Number(value) * 100) / 100);
+      if (!c || !Array.isArray(c.scenes)) return;
+      if (change(c) === false) return;
+      editor.setSource(c);
+      if (!(await editor.apply())) return;
+      editor.say(`${message} — <b>Save</b> to keep it.`, 'ok');
+      if (focus != null) {
+        const entry = Studio.engine.timeline[Math.min(focus, Studio.engine.timeline.length - 1)];
+        if (entry) timeline.seek(entry.start + 1e-3);
+      }
+    };
+
+    const fit = (scene) => {
+      scene.duration = Math.max(0.5, Math.round(Number(scene.duration) * 100) / 100);
       if (scene.transition && typeof scene.transition === 'object' && scene.transition.duration > scene.duration) {
         scene.transition.duration = scene.duration;
       }
-      editor.setSource(c);
-      if (await editor.apply()) editor.say(`Scene <b>${esc(scene.id || i + 1)}</b> is now ${scene.duration}s — <b>Save</b> to keep it.`, 'ok');
     };
 
-    timeline.duration = (i, delta) => {
-      const c = Studio.composition;
-      if (c && c.scenes[i]) timeline.setDuration(i, c.scenes[i].duration + delta);
-    };
+    timeline.setDuration = (i, value) => timeline.edit((c) => {
+      c.scenes[i].duration = value;
+      fit(c.scenes[i]);
+    }, `Scene ${i + 1} is now ${Math.max(0.5, Math.round(value * 100) / 100)}s`, i);
 
-    timeline.type = (i) => {
-      const c = Studio.composition;
-      const value = c && c.scenes[i] ? prompt(`Duration of scene "${c.scenes[i].id}" (seconds):`, c.scenes[i].duration) : null;
-      if (value !== null && Number(value) > 0) timeline.setDuration(i, Number(value));
-    };
+    timeline.add = () => timeline.edit((c) => {
+      const last = c.scenes[c.scenes.length - 1] || {};
+      const ids = new Set(c.scenes.map((s) => s.id));
+      let n = c.scenes.length + 1;
+      while (ids.has(`scene-${n}`)) n++;
+      c.scenes.push({
+        id: `scene-${n}`,
+        duration: 3,
+        background: last.background || '$bg',
+        transition: { type: 'fade', duration: 0.5 },
+        elements: [{ type: 'text', content: 'New scene', x: '50%', y: '50%', fontSize: 110, fontWeight: 800, in: { preset: 'mask-up', split: 'word' } }],
+      });
+    }, 'Scene added at the end', Infinity);
+
+    timeline.duplicate = (i) => timeline.edit((c) => {
+      const copy = JSON.parse(JSON.stringify(c.scenes[i]));
+      const ids = new Set(c.scenes.map((s) => s.id));
+      let id = `${copy.id || 'scene'}-copy`, n = 2;
+      while (ids.has(id)) id = `${copy.id || 'scene'}-copy-${n++}`;
+      copy.id = id;
+      if (copy.narration && typeof copy.narration === 'object') {
+        delete copy.narration.src; delete copy.narration.hash; delete copy.narration.length; delete copy.narration.lead;
+      }
+      c.scenes.splice(i + 1, 0, copy);
+    }, `Scene ${i + 1} duplicated`, i + 1);
+
+    timeline.remove = (i) => timeline.edit((c) => {
+      if (c.scenes.length <= 1) { editor.say('A composition needs at least one scene.', 'error'); return false; }
+      if (!confirm(`Delete scene "${c.scenes[i].id || i + 1}"?`)) return false;
+      c.scenes.splice(i, 1);
+    }, `Scene ${i + 1} deleted`, Math.max(0, i - 1));
+
+    // one listener for every block (the blocks are re-rendered after each change)
+    const host = document.querySelector('exura-timeline');
+    host.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-act]');
+      if (!el || !host.contains(el)) return;
+      e.stopPropagation();
+      const i = Number(el.dataset.i), c = Studio.composition;
+      switch (el.dataset.act) {
+        case 'seek': return timeline.seek(Number(el.dataset.start));
+        case 'play': return timeline.play(Number(el.dataset.start));
+        case 'shorter': return c && timeline.setDuration(i, c.scenes[i].duration - 0.5);
+        case 'longer': return c && timeline.setDuration(i, c.scenes[i].duration + 0.5);
+        case 'type': {
+          const value = c ? prompt(`Duration of scene "${c.scenes[i].id}" (seconds):`, c.scenes[i].duration) : null;
+          if (value !== null && Number(value) > 0) timeline.setDuration(i, Number(value));
+          return;
+        }
+        case 'add': return timeline.add();
+        case 'duplicate': return timeline.duplicate(i);
+        case 'remove': return timeline.remove(i);
+      }
+    });
 
     timeline.mark = (frame) => {
       const head = $('#playhead');
@@ -324,10 +448,6 @@ function bootStudio() {
       const pending = await Cineva.Narrator.pending(c);
       if (run !== narrator.run) return;
       narrator.pending = pending.length;
-      const link = document.getElementById('tab-narrator');
-      if (link) link.href = `narrator?composition=${encodeURIComponent(c.id)}`;
-      const music = document.getElementById('tab-music');
-      if (music) music.href = `music?composition=${encodeURIComponent(c.id)}`;
       narrator.state.set('count', scenes.length ? `${scenes.length} scene(s)` : '');
       narrator.state.set('note', !scenes.length
         ? 'No voice-over yet. Write it on the Narrator page.'
@@ -337,7 +457,8 @@ function bootStudio() {
     };
 
     narrator.open = () => {
-      location.href = `narrator?composition=${encodeURIComponent(Studio.composition ? Studio.composition.id : '')}`;
+      if (Studio.composition) Keep.use(Studio.composition.id);
+      location.href = 'narrator';
     };
   });
 
@@ -474,9 +595,10 @@ function bootStudio() {
     await health.check();
     await library.refresh();
 
-    const wanted = params.get('composition');
-    if (Studio.online && (wanted || library.list.length)) {
-      await library.open(wanted || library.list[0].id);
+    const remembered = Keep.current();
+    const wanted = library.list.some((c) => c.id === remembered) ? remembered : (library.list[0] && library.list[0].id);
+    if (Studio.online && wanted) {
+      await library.open(wanted);
     } else {
       await load(STARTER);
       editor.setSource(STARTER);
@@ -533,9 +655,7 @@ function bootNarrator() {
     });
     N.raw = c;
     setDirty(false);
-    history.replaceState(null, '', `?composition=${encodeURIComponent(c.id)}`);
-    $('#tab-studio').href = `./?composition=${encodeURIComponent(c.id)}`;
-    $('#tab-music').href = `music?composition=${encodeURIComponent(c.id)}`;
+    Keep.use(c.id);
     picker.paint();
     voice.show();
     cards();
@@ -824,7 +944,8 @@ function bootNarrator() {
     summary.generate = () => generate(null);
     summary.studio = async () => {
       if (N.dirty) await save();
-      location.href = `./?composition=${encodeURIComponent(N.raw.id)}`;
+      Keep.use(N.raw.id);
+      location.href = './';
     };
   });
 
@@ -840,15 +961,16 @@ function bootNarrator() {
     window.addEventListener('beforeunload', (e) => { if (N.dirty) e.preventDefault(); });
 
     try {
-      const status = await api('status', null, 'GET');
+      const status = await Keep.fresh('status', () => api('status', null, 'GET'), 30000);
       N.voicesReady = !!status.voices;
       $('#dot-api').classList.add('on');
-      picker.list = await api('compositions', null, 'GET');
+      picker.list = await Keep.fresh('compositions', () => api('compositions', null, 'GET'));
     } catch (e) {
       summary.say('The API is offline — start <code>php cast start</code>.', 'warn');
       return;
     }
-    const wanted = params.get('composition') || (picker.list[0] && picker.list[0].id);
+    const remembered = Keep.current();
+    const wanted = picker.list.some((c) => c.id === remembered) ? remembered : (picker.list[0] && picker.list[0].id);
     if (!wanted) {
       summary.say('No compositions yet — create one in the Studio.');
       return;
@@ -903,9 +1025,7 @@ function bootMusic() {
     delete c.duration;
     M.comp = c;
     M.dirty = false;
-    history.replaceState(null, '', `?composition=${encodeURIComponent(c.id)}`);
-    $('#tab-studio').href = `./?composition=${encodeURIComponent(c.id)}`;
-    $('#tab-narrator').href = `narrator?composition=${encodeURIComponent(c.id)}`;
+    Keep.use(c.id);
     paintCurrent();
     paintList();
   }
@@ -953,7 +1073,7 @@ function bootMusic() {
         ${t.credit ? '<button button="sm" id="copy">Copy credit</button>' : ''}
         <button button="sm" id="remove" title="Remove the music from this composition">Remove</button>
       </div>
-      <a class="small" href="./?composition=${encodeURIComponent(M.comp.id)}">Preview in the Studio →</a>`;
+      <a class="small" href="./">Preview in the Studio →</a>`;
 
     box.querySelectorAll('input[type="range"]').forEach((input) => {
       input.addEventListener('input', () => {
@@ -1050,7 +1170,8 @@ function bootMusic() {
       delete M.comp.schema;
       delete M.comp.duration;
       M.dirty = false;
-      M.library = await api('music', null, 'GET');
+      Keep.drop('cache.music');
+      M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
       say(`Music set: <b>${esc(done.track.title || file)}</b> — looped, faded and quieter under the narration. Adjust it on the left.`);
       paintCurrent();
       paintList();
@@ -1088,7 +1209,8 @@ function bootMusic() {
     if (b.dataset.page) return search(Number(b.dataset.page));
     if (b.dataset.delete && confirm(`Delete ${b.dataset.delete} from the library?`)) {
       await api(`music?file=${encodeURIComponent(b.dataset.delete)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
-      M.library = await api('music', null, 'GET');
+      Keep.drop('cache.music');
+      M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
       paintList();
     }
   });
@@ -1101,14 +1223,15 @@ function bootMusic() {
   (async function boot() {
     let list = [];
     try {
-      list = await api('compositions', null, 'GET');
+      list = await Keep.fresh('compositions', () => api('compositions', null, 'GET'));
       $('#dot-api').classList.add('on');
-      M.library = await api('music', null, 'GET');
+      M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
     } catch (e) {
       say('The API is offline — start <code>php cast start</code>.', 'warn');
       return;
     }
-    const wanted = params.get('composition') || (list[0] && list[0].id);
+    const remembered = Keep.current();
+    const wanted = list.some((c) => c.id === remembered) ? remembered : (list[0] && list[0].id);
     $('#picker').innerHTML = list.map((c) => `<option value="${esc(c.id)}"${c.id === wanted ? ' selected' : ''}>${esc(c.title || c.id)}</option>`).join('');
     if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
     else paintCurrent();

@@ -499,3 +499,11 @@ exura-studio-page, exura-narrator-page, exura-music-page { display: contents; }
 }
 .block-tools button:hover { border-color: var(--primary-line); color: var(--primary); }
 .block-tools b { font-size: .72rem; font-weight: 600; padding: 0 4px; font-family: var(--font-code); cursor: text; user-select: none; }
+
+.timeline .block-add { flex: 0 0 auto; justify-content: center; align-items: center; color: var(--muted); border-style: dashed; padding: 0 14px; }
+.timeline .block-add:hover { color: var(--primary); border-color: var(--primary-line); }
+.facts dd input, .facts dd select {
+  width: 100%; box-sizing: border-box; text-align: right; padding: 3px 6px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit;
+}
+.facts dd input:focus, .facts dd select:focus { border-color: var(--primary-line); outline: none; }
