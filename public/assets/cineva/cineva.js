@@ -170,14 +170,27 @@
 
   const clone = (v) => JSON.parse(JSON.stringify(v));
 
+  /** Video formats: [width, height, ratio, use] (mirror Composition::FORMATS). */
+  const FORMATS = {
+    landscape: [1920, 1080, '16:9', 'YouTube, website, presentation, TV'],
+    'landscape-4k': [3840, 2160, '16:9', 'YouTube 4K, large screens'],
+    'landscape-hd': [1280, 720, '16:9', 'light web video, quick drafts'],
+    ultrawide: [2560, 1080, '21:9', 'cinematic banner, ultrawide screens'],
+    portrait: [1080, 1920, '9:16', 'Instagram Reels, TikTok, YouTube Shorts, Stories, WhatsApp status'],
+    instagram: [1080, 1350, '4:5', 'Instagram / Facebook feed post'],
+    square: [1080, 1080, '1:1', 'feed post, LinkedIn, X (Twitter), marketplace'],
+    pinterest: [1080, 1620, '2:3', 'Pinterest pin'],
+  };
+
   /** Fill defaults exactly like core/Composition.php::normalize(). */
   function normalize(input) {
     const c = clone(input || {});
     c.schema = SCHEMA;
     c.id = slug(c.id || c.title || 'untitled');
     c.title = String(c.title ?? c.id);
-    c.width = parseInt(c.width ?? 1920, 10);
-    c.height = parseInt(c.height ?? 1080, 10);
+    const preset = FORMATS[c.format];
+    c.width = parseInt(c.width ?? (preset ? preset[0] : 1920), 10);
+    c.height = parseInt(c.height ?? (preset ? preset[1] : 1080), 10);
     c.fps = parseInt(c.fps ?? 30, 10);
     c.background = c.background ?? '#000000';
     c.fonts = c.fonts || [];
@@ -1947,6 +1960,7 @@
     Easing,
     easingOf,
     spring,
+    FORMATS,
     THEMES,
     PRESETS,
     LOOPS,

@@ -24,6 +24,7 @@ class Tools
       'properties' => [
         'id' => ['type' => 'string'],
         'title' => ['type' => 'string'],
+        'format' => ['type' => 'string', 'enum' => array_keys(Composition::FORMATS), 'description' => 'Video size by purpose (sets width/height) — ask the user what the video is for'],
         'width' => ['type' => 'integer'],
         'height' => ['type' => 'integer'],
         'fps' => ['type' => 'integer'],
@@ -49,7 +50,7 @@ class Tools
         'Check a composition without saving it. Returns the normalized document and any errors.',
         ['composition' => $compositionSchema], ['composition'], true),
       self::tool('cineva_create_composition', 'Create or replace composition',
-        'Save a composition (create, or replace when the id exists and overwrite is true). Returns its Studio preview URL.',
+        'Save a composition (create, or replace when the id exists and overwrite is true). Set "format" from what the video is for (ask the user first if unknown). Returns its Studio preview URL.',
         ['composition' => $compositionSchema, 'overwrite' => ['type' => 'boolean', 'default' => false]], ['composition']),
       self::tool('cineva_add_scene', 'Add scene',
         'Append a scene to a saved composition, or insert it at a position.',

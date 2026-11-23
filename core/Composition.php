@@ -39,6 +39,21 @@ class Composition
 
   public const SPLITS = ['letter', 'word', 'line'];
 
+  /**
+   * Video formats: pick one from the start (ask what the video is for) and design for that size.
+   * `format` fills width/height when they are not given. Mirrored by FORMATS in cineva.js.
+   */
+  public const FORMATS = [
+    'landscape'    => [1920, 1080, '16:9', 'YouTube, website, presentation, TV'],
+    'landscape-4k' => [3840, 2160, '16:9', 'YouTube 4K, large screens'],
+    'landscape-hd' => [1280, 720, '16:9', 'light web video, quick drafts'],
+    'ultrawide'    => [2560, 1080, '21:9', 'cinematic banner, ultrawide screens'],
+    'portrait'     => [1080, 1920, '9:16', 'Instagram Reels, TikTok, YouTube Shorts, Stories, WhatsApp status'],
+    'instagram'    => [1080, 1350, '4:5', 'Instagram / Facebook feed post'],
+    'square'       => [1080, 1080, '1:1', 'feed post, LinkedIn, X (Twitter), marketplace'],
+    'pinterest'    => [1080, 1620, '2:3', 'Pinterest pin'],
+  ];
+
   public const PARTICLE_MODES = ['float', 'snow', 'sparkle', 'bokeh', 'stars'];
 
   public const EASINGS = [
@@ -86,8 +101,9 @@ class Composition
     $c['schema']     = self::SCHEMA;
     $c['id']         = self::slug($c['id'] ?? ($c['title'] ?? 'untitled'));
     $c['title']      = (string) ($c['title'] ?? $c['id']);
-    $c['width']      = (int) ($c['width'] ?? 1920);
-    $c['height']     = (int) ($c['height'] ?? 1080);
+    $preset          = self::FORMATS[$c['format'] ?? ''] ?? null;
+    $c['width']      = (int) ($c['width'] ?? $preset[0] ?? 1920);
+    $c['height']     = (int) ($c['height'] ?? $preset[1] ?? 1080);
     $c['fps']        = (int) ($c['fps'] ?? 30);
     $c['background'] = (string) ($c['background'] ?? '#000000');
     $c['fonts']      = array_values($c['fonts'] ?? []);
@@ -158,6 +174,9 @@ class Composition
     }
     if (empty($c['scenes'])) {
       $errors[] = 'scenes must contain at least one scene';
+    }
+    if (isset($c['format']) && !isset(self::FORMATS[$c['format']])) {
+      $errors[] = 'format must be one of: ' . implode(', ', array_keys(self::FORMATS));
     }
     if (isset($c['theme'])) {
       $base = is_string($c['theme']) ? $c['theme'] : ($c['theme']['base'] ?? 'midnight');
@@ -425,6 +444,10 @@ class Composition
         . 'letters or words with a stagger), backgrounds (gradients, moving blobs, grids), a camera per scene, particles, '
         . 'overlays (grain, vignette) and transitions. Fine control: keyframe animations on any property. Times are in seconds; '
         . 'positions accept pixels (960) or percentages of the frame ("50%"). Elements are centred on (x, y).',
+      'formats' => array_map(fn($f) => "{$f[0]}x{$f[1]} ({$f[2]}) — {$f[3]}", self::FORMATS),
+      'before_you_start' => 'Ask the user what the video is for (where it will be posted) unless they already said, pick the matching '
+        . '"format" and design every scene for that size from the start: positions and sizes do not adapt when the size changes later. '
+        . 'Portrait (9:16): stack things vertically, max ~3 words per line (fontSize 90–120), keep 8 % margins top/bottom for app UI.',
       'style_guide' => [
         'Pick a theme and use its tokens ("$primary", "$accent", "$text", "$muted", "$surface", "$bg", "$primary/30" = 30 % alpha) instead of raw colors.',
         'Put repeated looks in "styles" and reference them with "style": "title".',
@@ -437,8 +460,9 @@ class Composition
       'composition' => [
         'id' => 'string slug (optional, derived from title)',
         'title' => 'string',
-        'width' => 'int, default 1920 (even)',
-        'height' => 'int, default 1080 (even)',
+        'format' => implode('|', array_keys(self::FORMATS)) . ' — fills width/height (see formats)',
+        'width' => 'int, default from format, else 1920 (even)',
+        'height' => 'int, default from format, else 1080 (even)',
         'fps' => 'int 1-120, default 30',
         'theme' => implode('|', self::THEMES) . ' or {base, colors: {bg, surface, primary, accent, text, muted}, fonts: {display, body}}. '
           . 'Tokens: ' . implode(', ', array_map(fn($t) => '$' . $t, self::THEME_TOKENS)) . '. Theme fonts load from Google Fonts; '
@@ -503,8 +527,7 @@ class Composition
     return [
       'id' => 'hello-cineva',
       'title' => 'Hello Cineva',
-      'width' => 1920,
-      'height' => 1080,
+      'format' => 'landscape',
       'fps' => 30,
       'theme' => 'midnight',
       'background' => '$bg',

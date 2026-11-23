@@ -18,7 +18,7 @@ core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normali
 api/routes.php            ExuraPHP routes (status, compositions, validate, render/*, narration*, mcp)
 public/index.php          router: /api → routes, files, /narrator → narrator.html, /music → music.html, else index.html (Studio)
 public/assets/cineva/cineva.js   engine: Easing/easingOf, THEMES, PRESETS, LOOPS, Engine (prepare → tokens/styles/fx, draw), Player, Exporter, Narrator, normalize, narrationHash
-public/assets/studio/     studio.js (Studio modules + `formats` size presets + full screen on #stage-wrap), narrator.js (Narrator page), music.js (Music page), studio.css (tokens, primary #5DA6E0)
+public/assets/studio/     studio.js (Studio modules, full screen on #stage-wrap, New asks the format), narrator.js (Narrator page), music.js (Music page), studio.css (tokens, primary #5DA6E0)
 examples/                 cineva-intro.json (with narration), hello-cineva.json
 storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
 ```
@@ -28,6 +28,9 @@ storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
 
 ## Style system (composition)
 Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved in `Engine.prepare`, never in `content`) → `styles` (named, merged under the element; PHP `Composition::styled`) → `in`/`out`/`loop` presets (`effectOf` + `effectAt`; text `split` letter/word/line + `stagger`; `mask-*` clips, `wipe*` reveal, `typewriter`) → scene `background` (gradient+spin, radial, blobs, image, grid/dots), `camera`, `overlay` (grain/vignette/scanlines/letterbox/tint), transitions (16) → raw `animation`. Elements: text (box, counter, gradient color), rect, circle (progress ring), polygon, star, line, path (SVG d, progress draw-on), image, particles (seeded modes). Preset/theme/transition names exist in BOTH `cineva.js` and `Composition.php` constants — keep in sync, plus `describe()` and docs/COMPOSITION.md.
+
+## Formats
+A composition is designed for ONE size from the start (canvas: % positions follow the frame, px sizes don't). `format` (`Composition::FORMATS` = JS `FORMATS`: landscape, landscape-4k, landscape-hd, ultrawide, portrait, instagram, square, pinterest) fills width/height. AI asks what the video is for first (MCP instructions, `cineva_storyboard` purpose/format, `describe().before_you_start`). No resize UI in the Studio (removed on purpose).
 
 ## Audio
 Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `duck` uses narration spans (`Composition::narrationSpans` / JS `narrationSpans`, needs `length`) → FFmpeg `volume='expr':eval=frame` (`Render::duckExpression`), JS `duckAt` (Player + browser export gain curve) — same curve. `loop` → `-stream_loop -1`. Browser WebM export mixes audio via Web Audio → MediaStreamDestination. Frames upload as raw PNG body (`/api/render/frame?job=&index=`), retried 4×, `.part` then rename; finish lists missing frames. Openverse licenses filtered to cc0,pdm,by (CC BY needs `credit`).

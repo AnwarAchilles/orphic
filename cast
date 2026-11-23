@@ -155,8 +155,16 @@ Chanter::cast('mcp-config', function () {
   echo 'claude mcp add --transport http cineva ' . Cineva::url() . '/api/mcp' . PHP_EOL;
 }, 'Print the MCP client configuration');
 
-Chanter::cast('new --id --title --width --height --fps', function () {
+Chanter::cast('new --id --title --format --width --height --fps', function () {
   $c = Composition::example();
+  $format = Chanter::spell('format');
+  if ($format && $format !== '1') {
+    if (!isset(Composition::FORMATS[$format])) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} --format must be one of: " . implode(', ', array_keys(Composition::FORMATS)) . "{{nl}}");
+      return;
+    }
+    $c['format'] = $format;
+  }
   $id = Chanter::spell('id');
   $c['id'] = ($id && $id !== '1') ? $id : 'untitled-' . date('His');
   $c['title'] = (Chanter::spell('title') ?: null) ?? ucwords(str_replace('-', ' ', $c['id']));
@@ -176,7 +184,7 @@ Chanter::cast('new --id --title --width --height --fps', function () {
   }
   Whisper::echo("{{color-success}}{{icon-success}} Created storage/compositions/{$c['id']}.json{{nl}}");
   Whisper::echo("{{color-secondary}}Preview: " . Cineva::url() . "/?composition={$c['id']}{{nl}}");
-}, 'Create a composition from the starter example (--id= --title= --width= --height= --fps=)');
+}, 'Create a composition from the starter example (--id= --title= --format=landscape|portrait|instagram|square|… --fps=)');
 
 Chanter::cast('seed --force', function () {
   foreach (glob(__DIR__ . '/examples/*.json') as $file) {

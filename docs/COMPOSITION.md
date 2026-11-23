@@ -15,7 +15,7 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 ```json
 {
   "id": "hello-cineva",
-  "width": 1920, "height": 1080, "fps": 30,
+  "format": "landscape", "fps": 30,
   "theme": "midnight",
   "background": "$bg",
   "overlay": { "grain": 0.05, "vignette": 0.45 },
@@ -47,7 +47,8 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | Key | Default | Notes |
 |---|---|---|
 | `id` | from `title` | slug, file name in `storage/compositions/` |
-| `width` × `height` | 1920 × 1080 | even numbers (H.264) |
+| `format` | — | the size by purpose, see [Formats](#formats) — fills `width` × `height` |
+| `width` × `height` | from `format`, else 1920 × 1080 | even numbers (H.264) |
 | `fps` | 30 | 1–120 |
 | `theme` | — | `midnight` · `sunset` · `neon` · `paper` · `ocean` · `mono`, or `{ base, colors: {…}, fonts: {…} }` |
 | `background` | `#000000` | CSS color or token (`"$bg"`) |
@@ -57,6 +58,23 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `scenes` | — | required |
 | `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `public/`; mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
 | `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every scene narration, see [Narration](#narration) |
+
+## Formats
+
+A composition is designed for **one size, chosen at the start** — positions in `%` follow the frame, but sizes in px do not, so a 16:9 layout does not turn into a good 9:16 one by itself. Decide what the video is for first (the Studio's **New** asks, AI clients ask the user), then set `format`:
+
+| `format` | Size | Ratio | For |
+|---|---|---|---|
+| `landscape` | 1920 × 1080 | 16:9 | YouTube, website, presentation, TV |
+| `landscape-4k` | 3840 × 2160 | 16:9 | YouTube 4K, large screens |
+| `landscape-hd` | 1280 × 720 | 16:9 | light web video, quick drafts |
+| `ultrawide` | 2560 × 1080 | 21:9 | cinematic banner, ultrawide screens |
+| `portrait` | 1080 × 1920 | 9:16 | Instagram Reels, TikTok, YouTube Shorts, Stories, WhatsApp status |
+| `instagram` | 1080 × 1350 | 4:5 | Instagram / Facebook feed post |
+| `square` | 1080 × 1080 | 1:1 | feed post, LinkedIn, X (Twitter), marketplace |
+| `pinterest` | 1080 × 1620 | 2:3 | Pinterest pin |
+
+Need two sizes? Make two compositions (`promo-16x9`, `promo-9x16`). Portrait tips: stack things vertically, ~3 words per line, keep ~8 % free at the top and bottom (app buttons).
 
 ## Theme
 

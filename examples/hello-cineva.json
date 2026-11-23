@@ -1,8 +1,7 @@
 {
     "id": "hello-cineva",
     "title": "Hello Cineva",
-    "width": 1920,
-    "height": 1080,
+    "format": "landscape",
     "fps": 30,
     "theme": "midnight",
     "background": "$bg",

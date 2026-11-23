@@ -53,7 +53,6 @@
     Studio.player.seek(keepFrame ? frame : 0);
     $('#scrubber').max = Math.max(Studio.engine.totalFrames - 1, 0);
     inspector.show(c);
-    formats.paint(c);
     timeline.show(c);
     narrator.show(c);
     return c;
@@ -120,7 +119,15 @@
     library.create = async () => {
       const id = prompt('Id of the new composition (letters, numbers, dashes):', `video-${Date.now().toString(36)}`);
       if (!id) return;
-      const c = { ...JSON.parse(JSON.stringify(STARTER)), id: Cineva.slug(id), title: id };
+      // the size is chosen once, at the start: compositions are designed for one format
+      const names = Object.keys(Cineva.FORMATS);
+      const menu = names.map((n, i) => `${i + 1}. ${n} — ${Cineva.FORMATS[n][0]}×${Cineva.FORMATS[n][1]} · ${Cineva.FORMATS[n][3]}`).join('\n');
+      const pick = prompt(`What is the video for? Type the number of the format:\n\n${menu}`, '1');
+      if (pick === null) return;
+      const format = names[Number(pick) - 1] || (names.includes(pick.trim()) ? pick.trim() : 'landscape');
+      const c = { ...JSON.parse(JSON.stringify(STARTER)), id: Cineva.slug(id), title: id, format };
+      delete c.width;
+      delete c.height;
       await load(c);
       editor.setSource(c);
       if (Studio.online) await editor.save();
@@ -215,45 +222,6 @@
       inspector.state.set('audio', c.audio.length ? `${c.audio.length} track(s)` : 'none');
     };
   });
-
-  /* ───────────────────── formats: one click sets the video size ───────────────────── */
-
-  const formats = {
-    groups: [
-      ['Desktop', [
-        ['Full HD', 1920, 1080, '16:9'], ['HD', 1280, 720, '16:9'], ['2K', 2560, 1440, '16:9'],
-        ['4K', 3840, 2160, '16:9'], ['Ultrawide', 2560, 1080, '21:9'], ['Cinema', 2048, 858, '2.39:1'],
-      ]],
-      ['Mobile & social', [
-        ['Reels · TikTok · Shorts', 1080, 1920, '9:16'], ['Story HD', 720, 1280, '9:16'],
-        ['Instagram portrait', 1080, 1350, '4:5'], ['Square', 1080, 1080, '1:1'], ['Portrait 2:3', 1080, 1620, '2:3'],
-      ]],
-    ],
-
-    paint(c) {
-      const box = $('#formats');
-      if (!box) return;
-      $('#format-now').textContent = c ? `${c.width} × ${c.height}` : '';
-      box.innerHTML = this.groups.map(([group, list]) => `
-        <div class="format-group">${esc(group)}</div>
-        ${list.map(([name, w, h, ratio]) => `
-          <button class="format${c && c.width === w && c.height === h ? ' active' : ''}" data-w="${w}" data-h="${h}" title="${w} × ${h}">
-            <span class="format-shape" style="width:${Math.round(20 * Math.min(1, w / h))}px;height:${Math.round(20 * Math.min(1, h / w))}px"></span>
-            <span class="format-name">${esc(name)}</span><span class="format-size">${w}×${h} · ${ratio}</span>
-          </button>`).join('')}`).join('');
-    },
-
-    /** Change width/height in the JSON and preview it (positions in % follow the new frame). */
-    async set(w, h) {
-      const c = editor.read();
-      if (!c) return;
-      c.width = w;
-      c.height = h;
-      editor.setSource(c);
-      const applied = await editor.apply();
-      if (applied) editor.say(`Format ${w} × ${h} applied — <b>Save</b> to keep it. Sizes in px stay the same; positions in % follow the frame.`, 'ok');
-    },
-  };
 
   /* ───────────────────── full screen preview ───────────────────── */
 
@@ -414,10 +382,6 @@
     $('#btn-end').addEventListener('click', () => player.seek(Studio.engine.totalFrames - 1));
     $('#btn-full').addEventListener('click', toggleFullscreen);
     $('#canvas').addEventListener('dblclick', toggleFullscreen);
-    $('#formats').addEventListener('click', (e) => {
-      const b = e.target.closest('.format');
-      if (b) formats.set(Number(b.dataset.w), Number(b.dataset.h));
-    });
     $('#btn-prev').addEventListener('click', () => player.seek(player.frame - 1));
     $('#btn-next').addEventListener('click', () => player.seek(player.frame + 1));
     scrubber.addEventListener('input', () => player.seek(Number(scrubber.value)));

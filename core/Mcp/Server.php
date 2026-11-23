@@ -118,8 +118,10 @@ class Server
         'title'   => 'Cineva — Programmatic Video',
         'version' => Cineva::VERSION,
       ],
-      'instructions' => 'Cineva creates videos from JSON compositions. Call cineva_schema first to learn the '
-        . 'composition format, then cineva_create_composition to save one. Preview it in the Studio at the '
+      'instructions' => 'Cineva creates videos from JSON compositions. Before writing one, ask the user what the video is for '
+        . '(YouTube, Reels/TikTok/Shorts, Instagram feed, presentation, …) unless they already said, and set "format" to match '
+        . '(landscape, portrait, instagram, square, …): a composition is designed for one size from the start. '
+        . 'Call cineva_schema to learn the composition format, then cineva_create_composition to save one. Preview it in the Studio at the '
         . 'returned URL; the user exports it there with the Render video button (MP4, WebM, MOV, GIF or PNG frames).',
     ];
   }

@@ -110,18 +110,17 @@ Open <http://127.0.0.1:8000> (or your public address).
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **⛶** / `F` / double-click = full screen |
 | **Timeline** (bottom) | One block per scene — click to jump |
-| **Format** (right) | One click sets the video size — Desktop (Full HD, HD, 2K, 4K, Ultrawide, Cinema) or Mobile & social (Reels/TikTok/Shorts 9:16, Story, Instagram 4:5, Square, 2:3). Positions in `%` follow the frame; **Save** to keep it |
 | **Narration** (right) | How many scenes still need a voice · **Open Narrator →** |
 | **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
 
 ### 5. Your first video
 
-Press **New**, type an id (`my-first-video`), replace the JSON with this, and press **Apply**:
+Press **New**, type an id (`my-first-video`), choose what the video is for (the format — the size is picked once, at the start), replace the JSON with this, and press **Apply**:
 
 ```json
 {
   "id": "my-first-video",
-  "width": 1920, "height": 1080, "fps": 30,
+  "format": "landscape", "fps": 30,
   "theme": "midnight",
   "background": "$bg",
   "overlay": { "grain": 0.05, "vignette": 0.45 },
@@ -327,7 +326,7 @@ Cloudflare Tunnel with `cloudflared` (fetched through Rune Liberation on first u
 ### Video
 
 #### `php cast new --id=my-video`
-Creates a composition from the starter example. Options: `--title=`, `--width=`, `--height=`, `--fps=`.
+Creates a composition from the starter example. Options: `--title=`, `--format=` (`landscape`, `portrait`, `instagram`, `square`, …), `--width=`, `--height=`, `--fps=`.
 
 #### `php cast list`
 Lists saved compositions with size, fps, duration and scene count.
@@ -378,7 +377,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 
 | Level | Keys |
 |---|---|
-| Composition | `id`, `title`, `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator` |
+| Composition | `id`, `title`, `format` (`landscape` `portrait` `instagram` `square` `pinterest` `ultrawide` `landscape-4k` `landscape-hd`), `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator` |
 | Theme tokens | `"$primary"`, `"$accent"`, `"$text"`, `"$muted"`, `"$surface"`, `"$bg"`, `"$display"`, `"$body"` — `"$primary/30"` = 30 % alpha |
 | Scene | `duration`, `background` (color / `gradient` + `spin` / `radial` / `blobs` mesh / `image` + `grid` / `dots`), `camera` (`zoom`, `x`, `y`, `rotation`, `shake`), `transition` (`fade` `slide-*` `zoom` `zoom-out` `wipe-*` `circle` `blur` `flash` `dip`), `overlay`, `elements`, `narration` |
 | Element | `text` `rect` `circle` `polygon` `star` `line` `path` (SVG) `image` `particles` — `x`, `y`, `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, `glow`, gradient `fill`/`color`/`stroke` |
