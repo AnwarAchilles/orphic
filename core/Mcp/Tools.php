@@ -58,6 +58,11 @@ class Tools
       self::tool('cineva_delete_composition', 'Delete composition',
         'Delete a saved composition.',
         ['id' => $id], ['id'], false, true),
+      self::tool('cineva_generate_narration', 'Generate narration voices',
+        'Generate the voice-over files of a saved composition with Microsoft neural voices (scene narration with engine "edge", '
+        . 'the default; Indonesian voice id-ID-GadisNeural). Write the narration text first; then the user can render the video in the Studio.',
+        ['id' => $id, 'all' => ['type' => 'boolean', 'default' => false, 'description' => 'Also regenerate voices that are up to date']],
+        ['id']),
       self::tool('cineva_list_renders', 'List renders',
         'List recent render jobs and their output files.',
         ['limit' => ['type' => 'integer', 'default' => 10]], [], true),
@@ -126,6 +131,30 @@ class Tools
       'cineva_delete_composition' => Store::delete(self::need($args, 'id'))
         ? self::ok("Deleted \"{$args['id']}\".", ['deleted' => true])
         : self::fail("Composition \"{$args['id']}\" not found."),
+
+      'cineva_generate_narration' => (function () use ($args) {
+        $c = Store::get(self::need($args, 'id'));
+        if (!$c) {
+          return self::fail("Composition \"{$args['id']}\" not found.");
+        }
+        try {
+          [$c, $done] = \Cineva\Narration::generate($c, null, !empty($args['all']));
+        } catch (\Throwable $e) {
+          return self::fail('Voice generation failed: ' . $e->getMessage());
+        }
+        [$c, $errors] = Store::save($c);
+        if ($errors) {
+          return self::fail("Voices were made but the composition is invalid:\n- " . implode("\n- ", $errors));
+        }
+        $errors = \Cineva\Composition::warnings($c);
+        $lines = array_map(fn($d) => "- {$d['scene']}: {$d['length']}s ({$d['voice']})", $done);
+        return self::ok(
+          ($done ? 'Generated ' . count($done) . " voice(s):\n" . implode("\n", $lines) : 'All voices are up to date.')
+            . ($errors ? "\nWarnings:\n- " . implode("\n- ", $errors) : '')
+            . "\nRender it in the Studio: " . self::studio($c['id']),
+          ['generated' => $done, 'warnings' => $errors, 'studio' => self::studio($c['id'])]
+        );
+      })(),
 
       'cineva_list_renders' => (function () use ($args) {
         $jobs = Render::jobs((int) ($args['limit'] ?? 10));

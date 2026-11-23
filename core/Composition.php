@@ -220,10 +220,6 @@ class Composition
       if (($n['volume'] ?? 1) < 0 || ($n['volume'] ?? 1) > 1) {
         $errors[] = "scenes[$i].narration.volume must be between 0 and 1";
       }
-      if (isset($n['length']) && $n['delay'] + $n['length'] > $scene['duration'] + 0.05) {
-        $errors[] = sprintf('scenes[%d] is shorter (%ss) than its narration (%.1fs + %.1fs delay) — make the scene longer',
-          $i, $scene['duration'], $n['length'], $n['delay']);
-      }
     }
 
     foreach ($c['audio'] ?? [] as $k => $track) {
@@ -289,6 +285,24 @@ class Composition
       $at += (float) ($scene['duration'] ?? 0);
     }
     return $tracks;
+  }
+
+  /** Things worth fixing that do not block saving (e.g. a voice longer than its scene). */
+  public static function warnings(array $c): array
+  {
+    $warnings = [];
+    foreach ($c['scenes'] ?? [] as $i => $scene) {
+      $n = $scene['narration'] ?? null;
+      if (!$n || !isset($n['length'])) {
+        continue;
+      }
+      $delay = self::voiceOf($n, $c['narrator'] ?? self::NARRATOR)['delay'];
+      if ($delay + $n['length'] > $scene['duration'] + 0.05) {
+        $warnings[] = sprintf('Scene "%s" (%ss) is shorter than its voice (%.1fs + %.1fs delay) — make the scene longer or the text shorter',
+          $scene['id'], $scene['duration'], $n['length'], $delay);
+      }
+    }
+    return $warnings;
   }
 
   /** Total duration in seconds (scenes play one after another). */

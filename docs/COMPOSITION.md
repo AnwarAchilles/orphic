@@ -94,7 +94,7 @@ Voice-over, one per scene — written and generated on the **Narrator** page (`/
 
 | Key | Default | Notes |
 |---|---|---|
-| `engine` | `edge` | `edge` — Microsoft neural voices (`id-ID-GadisNeural`, `id-ID-ArdiNeural`, `jv-ID-SitiNeural`, `su-ID-TutiNeural`, `ms-MY-YasminNeural`, `en-US-AriaNeural`, …), MP3 made in Microsoft Edge · `browser` — a browser voice name or part of it, recorded from the shared tab |
+| `engine` | `edge` | `edge` — Microsoft neural voices (`id-ID-GadisNeural`, `id-ID-ArdiNeural`, `jv-ID-SitiNeural`, `su-ID-TutiNeural`, `ms-MY-YasminNeural`, `en-US-AriaNeural`, …), MP3 made by the Cineva server · `browser` — a browser voice name or part of it, recorded from the shared tab |
 | `lang` | `id-ID` | language of the voice |
 | `voice` | first voice of `lang` | |
 | `rate`, `pitch` | `1` | speed 0.5–2, pitch 0.5–1.5 |

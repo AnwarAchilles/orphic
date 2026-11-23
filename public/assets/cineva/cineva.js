@@ -165,7 +165,7 @@
 
   /**
    * Narrator defaults (mirror Composition::NARRATOR). Engines, both in the browser:
-   *   edge     Microsoft neural voices via edge-tts-universal → an MP3 file directly (Microsoft Edge only)
+   *   edge     Microsoft neural voices, synthesized by the Cineva server → an MP3 file (any browser)
    *   browser  speechSynthesis, recorded from the shared tab / system audio (any browser)
    */
   const NARRATOR = { engine: 'edge', lang: 'id-ID', voice: '', rate: 1, pitch: 1, volume: 1, delay: 0.3 };
@@ -179,7 +179,6 @@
     'en-US': ['en-US-AriaNeural', 'en-US-GuyNeural', 'en-US-JennyNeural', 'en-US-EmmaMultilingualNeural', 'en-US-AndrewMultilingualNeural'],
     'en-GB': ['en-GB-SoniaNeural', 'en-GB-RyanNeural'],
   };
-  const EDGE_TTS_URL = 'https://cdn.jsdelivr.net/npm/edge-tts-universal@1.4.0/dist/browser.js';
 
   /** The settings a narration is spoken with: its own, else the composition narrator's. */
   function voiceOf(n, narrator = NARRATOR) {
@@ -240,28 +239,26 @@
         || inLang.find((x) => x.lang.toLowerCase().replace('_', '-') === lang) || inLang[0] || null;
     },
 
-    isEdgeBrowser() { return /\bEdg\//.test(navigator.userAgent); },
-
-    /** The neural voice name for the edge engine. */
+    /** The neural voice name for the edge engine (mirror of NeuralVoice::voiceFor). */
     edgeVoice(v) {
       if (/Neural$/.test(v.voice)) return v.voice;
-      const list = EDGE_VOICES[v.lang] || EDGE_VOICES[Object.keys(EDGE_VOICES).find((k) => k.startsWith(v.lang.split('-')[0]))] || EDGE_VOICES['id-ID'];
+      const list = EDGE_VOICES[v.lang] || EDGE_VOICES['id-ID'];
       return (v.voice && list.find((x) => x.toLowerCase().includes(v.voice.toLowerCase()))) || list[0];
     },
 
-    /** Synthesize with Microsoft neural voices (edge-tts-universal, loaded on demand). Returns an MP3 Blob. */
-    async synthesizeEdge(v) {
-      if (!this.isEdgeBrowser()) {
-        throw new Error('Neural voices (engine "edge") work only in Microsoft Edge. Open Cineva in Edge, or switch the engine to "Browser voice".');
+    /** Hear a neural voice without saving: the server answers an MP3. */
+    async preview(v, base = '') {
+      const res = await fetch(`${base}api/narration/preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(v),
+      });
+      const type = res.headers.get('Content-Type') || '';
+      if (!res.ok || !type.startsWith('audio/')) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error((json.error && json.error.message) || `Voice preview failed (HTTP ${res.status})`);
       }
-      this.edgeModule = this.edgeModule || import(EDGE_TTS_URL);
-      const { EdgeTTS } = await this.edgeModule;
-      const pct = (x) => `${x >= 1 ? '+' : ''}${Math.round((x - 1) * 100)}%`;
-      const hz = (x) => `${x >= 1 ? '+' : ''}${Math.round((x - 1) * 50)}Hz`;
-      const tts = new EdgeTTS(v.text, this.edgeVoice(v), { rate: pct(v.rate), pitch: hz(v.pitch), volume: '+0%' });
-      const result = await tts.synthesize();
-      if (!result.audio || !result.audio.size) throw new Error('The neural voice returned no audio');
-      return result.audio;
+      return res.blob();
     },
 
     /** Speak settings; resolves when the voice ends. Edge engine: the matching Online (Natural) voice of the browser. */
@@ -338,19 +335,31 @@
 
       const results = [];
       try {
-        for (const [i, item] of todo.entries()) {
+        // neural voices: the server makes them (the composition must be saved first)
+        const neural = todo.filter((t) => t.v.engine === 'edge');
+        if (neural.length) {
+          onProgress({ phase: 'voice', done: 0, total: todo.length, scene: neural.map((t) => t.scene.id).join(', '), index: neural[0].index });
+          const out = await api(base, 'narration/generate', { id: c.id, only: neural.map((t) => t.index), all: true });
+          for (const g of out.generated) {
+            const fresh = out.composition.scenes[g.index].narration;
+            Object.assign(c.scenes[g.index].narration, { src: fresh.src, hash: fresh.hash, length: fresh.length, lead: fresh.lead });
+            results.push({ scene: g.scene, index: g.index, length: g.length, src: g.src });
+          }
+          this.warnings = out.warnings || [];
+          onProgress({ phase: 'saved', done: neural.length, total: todo.length });
+        }
+
+        for (const [i, item] of todo.filter((t) => t.v.engine !== 'edge').entries()) {
           if (signal && signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-          onProgress({ phase: 'voice', done: i, total: todo.length, scene: item.scene.id, index: item.index });
-          const out = item.v.engine === 'edge'
-            ? { blob: await this.synthesizeEdge(item.v), lead: 0 }
-            : await this.record(item.v, recordStream);
+          onProgress({ phase: 'voice', done: neural.length + i, total: todo.length, scene: item.scene.id, index: item.index });
+          const out = await this.record(item.v, recordStream);
           const length = out.length ?? (await durationOf(out.blob));
           const saved = await api(base, 'narration', {
             composition: c.id, scene: item.scene.id, hash: item.hash, audio: await blobToDataURL(out.blob),
           });
           Object.assign(item.scene.narration, { src: saved.src, hash: item.hash, length: +length.toFixed(2), lead: out.lead });
           results.push({ scene: item.scene.id, index: item.index, length, src: saved.src });
-          onProgress({ phase: 'saved', done: i + 1, total: todo.length, scene: item.scene.id, index: item.index });
+          onProgress({ phase: 'saved', done: neural.length + i + 1, total: todo.length, scene: item.scene.id, index: item.index });
         }
       } finally {
         if (stream) stream.getTracks().forEach((t) => t.stop());
@@ -379,7 +388,7 @@
       const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
       if ((await peakOf(blob)) < 0.01) {
         throw new Error('The recording is silent: this voice is not reaching the shared audio. '
-          + 'In Microsoft Edge use the engine "Neural voice (Edge)" instead — no sharing needed.');
+          + 'Use the engine "Neural voice" instead — it needs no sharing.');
       }
       return { blob, length, lead: LEAD };
     },

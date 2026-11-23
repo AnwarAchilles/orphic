@@ -163,6 +163,11 @@
       N.audio = new Audio(n.src);
       N.audio.volume = Cineva.voiceOf(n, c.narrator).volume;
       N.audio.play().catch((e) => summary.say(esc(e.message), 'warn'));
+    } else if (Cineva.voiceOf(n, c.narrator).engine === 'edge') {
+      const v = Cineva.voiceOf(n, c.narrator);
+      Cineva.Narrator.preview(v)
+        .then((blob) => { N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
+        .catch((e) => summary.say(esc(e.message), 'warn'));
     } else {
       Cineva.Narrator.speak(Cineva.voiceOf(n, c.narrator)).catch((e) => summary.say(esc(e.message), 'warn'));
     }
@@ -193,7 +198,9 @@
         },
       });
       await save();
-      summary.say(out.generated ? `<span class="ok">Generated ${out.generated} voice(s) and saved.</span>` : '<span class="ok">All voices are up to date.</span>');
+      const warn = (Cineva.Narrator.warnings || []).map((w) => `<br><span class="warn">${esc(w)}</span>`).join('');
+      Cineva.Narrator.warnings = [];
+      summary.say((out.generated ? `<span class="ok">Generated ${out.generated} voice(s) and saved.</span>` : '<span class="ok">All voices are up to date.</span>') + warn);
     } catch (e) {
       summary.say(e.name === 'NotAllowedError' ? 'Sharing was cancelled.' : esc(e.message), 'warn');
       await refresh();
@@ -230,12 +237,10 @@
       if (!N.raw) return;
       const n = narratorOf();
       const edge = n.engine === 'edge';
-      voice.state.set('engine', select('engine', [['edge', 'Neural voice (Microsoft Edge)'], ['browser', 'Browser voice (record)']], n.engine));
+      voice.state.set('engine', select('engine', [['edge', 'Neural voice (Microsoft)'], ['browser', 'Browser voice (record)']], n.engine));
       voice.state.set('engineNote', edge
-        ? (Cineva.Narrator.isEdgeBrowser()
-          ? 'Natural Microsoft voices, saved as MP3 directly.'
-          : '<span class="warn">Needs Microsoft Edge — open this page in Edge, or use "Browser voice".</span>')
-        : 'Any browser voice. Generating records the shared audio: pick this tab + <i>Share tab audio</i> (Chrome).');
+        ? 'Natural Microsoft voices made by the Cineva server as MP3 — any browser, needs internet.'
+        : 'Any voice of this browser. Generating records the shared audio: pick this tab + <i>Share tab audio</i> (Chrome).');
       voice.state.set('lang', select('lang', LANGS.some(([l]) => l === n.lang) ? LANGS : [[n.lang, n.lang], ...LANGS], n.lang));
 
       let options = [];
@@ -278,10 +283,11 @@
       const c = normalized();
       const first = c.scenes.find((s) => s.narration && String(s.narration.text || '').trim());
       const v = Cineva.voiceOf(first ? first.narration : { text: 'Halo, ini suara narator Cineva.' }, c.narrator);
-      if (v.engine === 'edge' && Cineva.Narrator.isEdgeBrowser()) {
+      if (v.engine === 'edge') {
         // hear the exact neural voice that will be saved
-        Cineva.Narrator.synthesizeEdge(v)
-          .then((blob) => { N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
+        summary.say('Making a sample…');
+        Cineva.Narrator.preview(v)
+          .then((blob) => { summary.say(''); N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
           .catch((e) => summary.say(esc(e.message), 'warn'));
       } else {
         Cineva.Narrator.speak(v).catch((e) => summary.say(esc(e.message), 'warn'));
