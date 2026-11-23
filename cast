@@ -648,7 +648,7 @@ Chanter::cast('lint', function () {
       continue;
     }
     $command = $js ? ['node', '--check', $file] : [PHP_BINARY, '-l', $file];
-    [$code, $out] = Cineva\Render::run($command);
+    [$code, $out] = \Cineva\Render::run($command);
     $name = substr($file, strlen(__DIR__) + 1);
     if ($code !== 0) {
       $failed++;
