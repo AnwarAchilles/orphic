@@ -1,0 +1,43 @@
+# CLAUDE.md — Cineva
+
+Programmatic video framework: JSON composition → browser canvas engine → FFmpeg → video. Also an MCP server, so Claude can write videos. Owner works on **Windows** (PHP 8.2 portable at `C:\DEVNEET\...`), tests locally; answer in **Indonesian**, short. Push straight to `main` (owner's standing instruction). Do not put the owner's email in commands (privacy plugin blocks it) — use the configured git identity.
+
+## Stack (DEVNEET ecosystem — keep it)
+- **Rune** (`devneet/rune`, Composer): the runite `cast` is the CLI. Modes: Liberation unlocked (`Rune\Ethereal::liberation()`), tools kept in `@liberation/<name>@latest/` via `php cast sentinel --runtime-url=<url> --name=<name>@latest` (Rune unpacks only zip / tar.gz / tar.bz2 / tar by URL suffix; needs PHP ≥ 8.2).
+- **ExuraPHP** (`lib/exura/exura.php`, vendored): HTTP API, `Exura::module(method, route, fn)`, JSON with `data`.
+- **ExuraJS / ExuraCSS** (`public/assets/vendor/exura/`, vendored): Studio UI modules (`Exura.module(function name(){})` + `<exura-name>` templates, `{{x}}` escaped, `{{{x}}}` raw) and attribute styling.
+- No Node/Playwright (removed on purpose). No Motion lib (not deterministic for canvas).
+
+## Layout
+```
+cast                      Rune runite: every command (casts below)
+core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normalize/validate/warnings/narration*),
+                          Store (storage/compositions/*.json), Render (jobs, FFmpeg via proc_open args, run()),
+                          Narration (save/generate/preview voice files), EdgeTts (python -m edge_tts),
+                          Liberation (find kept binaries, shallowest), Mcp/{Server,Tools,Resources,Prompts,RpcException}
+api/routes.php            ExuraPHP routes (status, compositions, validate, render/*, narration*, mcp)
+public/index.php          router: /api → routes, files, /narrator → narrator.html, else index.html (Studio)
+public/assets/cineva/cineva.js   engine: Engine, Player, Exporter, Narrator, Easing, normalize, narrationHash
+public/assets/studio/     studio.js (Studio modules), narrator.js (Narrator page), studio.css (tokens, primary #5DA6E0)
+examples/                 cineva-intro.json (with narration), hello-cineva.json
+storage/, public/assets/narration/, @liberation/, .echoes/   git-ignored
+```
+
+## Casts
+`setup` (wizard: FFmpeg, examples, hostname, cloudflared login) · `start` (serve + tunnel in Specter windows; `--hostname` remembered via `Specter::soul('cineva-start')`, `--quick`, `--local`, `--forget`) · `check` (machine + MCP endpoint diagnosis, `--url`) · `serve` (`--port --url --public`) · `tunnel` (`--install --login --name --hostname --token`) · `ffmpeg` (`--install`, Windows via Liberation; brew/apt hint otherwise) · `voice` (`--install` portable Python + `pip install edge-tts`, `--test`) · `narrate --id [--all]` · `mcp` (stdio) · `mcp-config` · `new` · `seed [--force]` · `list` · `validate --file` · `lint` (php -l + node --check all files — run after edits).
+
+## Key decisions / gotchas
+- **Determinism**: engine draws frame N on canvas; export = Studio sends PNG frames → `/api/render/frame` → FFmpeg (`/api/render/finish`). Formats mp4/webm/mov/gif/png(zip). Audio + narration tracks mixed by FFmpeg (`Composition::narrationTracks`).
+- **Windows**: never `escapeshellarg` a `%` (becomes space) — run tools with `Render::run([...args])` (proc_open array, no shell). In `cast`, `use Cineva\Cineva;` makes `Cineva\X` resolve wrong → import classes (`use Cineva\Render;`) or write `\Cineva\X`.
+- Composition schema mirrored in PHP (`core/Composition.php`) and JS (`normalize`, `voiceOf`, `narrationHash` = sha256 of `engine|text|voice|lang|rate|pitch`, 16 hex — must stay identical). A narration `src` is dropped server-side when its hash no longer matches.
+- `Composition::validate` blocks saving; non-blocking issues go to `Composition::warnings` (e.g. voice longer than scene).
+- **Narration engines**: `edge` (default) = Microsoft neural voices via **edge-tts in Python** on the server (direct browser/PHP WebSocket to Microsoft → HTTP 403, dead end); `browser` = speechSynthesis + `getDisplayMedia` tab-audio Record (OS/“Online (Natural)” voices are NOT captured; Google voices in Chrome are). Piper has no Indonesian.
+- ExuraJS templates: no placeholders inside `<select>` or as bare attributes (parser mangles them) — render whole `<select>` via `{{{select}}}`, use `data-busy="{{busy}}"`. Don't name modules after window builtins (`status` broke → `health`). Re-render replaces innerHTML: keep textareas/sliders out of re-rendered templates or update labels only (`voice.live`).
+- MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 9 tools incl. `cineva_generate_narration`. No auth yet — public tunnel = open server (warn the owner).
+- Users fixed PHP SSL with `curl.cainfo`/`openssl.cafile` → existing `cacert.pem` in their PHP folder; Sentinel downloads need `-d memory_limit=-1` (big zips) — `cineva_liberate()` does it.
+
+## Workflow
+Code, `php cast lint`, commit, push to `main`. Keep README (tutorial + cast reference) and `docs/COMPOSITION.md` in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
+
+## Open ideas
+Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.
