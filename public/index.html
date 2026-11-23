@@ -88,6 +88,22 @@
         </dl>
       </exura-inspector>
 
+      <exura-narrator>
+        <div class="panel-head"><span text="bold">Narration</span><span class="small">{{count}}</span></div>
+        <div class="export">
+          <label class="field">
+            <span class="muted">Voice · {{lang}}</span>
+            {{{select}}}
+          </label>
+          <div class="row">
+            <button button="sm" onclick="narrator.test()" title="Speak a sample with this voice">Test</button>
+            <button button="primary sm" onclick="narrator.generate()" data-busy="{{busy}}" title="Record the voice of every scene that needs it">Generate voice</button>
+            <button button="sm" onclick="narrator.generate(true)" data-busy="{{busy}}" title="Record every scene again">Redo all</button>
+          </div>
+          <div class="note small">{{{note}}}</div>
+        </div>
+      </exura-narrator>
+
       <exura-exporter>
         <div class="panel-head"><span text="bold">Export</span></div>
         <div class="export">

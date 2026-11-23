@@ -18,7 +18,7 @@ JSON composition ──► Studio preview ──► Render video ──► FFmpe
 
 1. [Requirements](#requirements)
 2. [Quick Start](#quick-start)
-3. [Guide](#guide) — install · setup · run · Studio · first video · export · connect an AI · check
+3. [Guide](#guide) — install · setup · run · Studio · first video · narration · export · connect an AI · check
 4. [Cast Reference](#cast-reference) — every `php cast` command
 5. [Composition Format](#composition-format)
 6. [MCP Reference](#mcp-reference)
@@ -110,6 +110,7 @@ Open <http://127.0.0.1:8000> (or your public address).
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` |
 | **Timeline** (bottom) | One block per scene — click to jump |
+| **Narration** (right) | Voice of the narrator · **Test** · **Generate voice** · **Redo all** |
 | **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
 
 ### 5. Your first video
@@ -144,7 +145,30 @@ Press **New**, type an id (`my-first-video`), replace the JSON with this, and pr
 
 Press **Save** — it is stored as `storage/compositions/my-first-video.json`. Images, fonts and audio go under `public/` and are referenced relative to it (`"src": "assets/media/logo.png"`). The full format is in [docs/COMPOSITION.md](docs/COMPOSITION.md).
 
-### 6. Export
+### 6. Narration (voice-over)
+
+Give a scene a `narration` and the browser's text-to-speech reads it:
+
+```json
+{
+  "narrator": { "lang": "id-ID", "voice": "Gadis", "delay": 0.4 },
+  "scenes": [
+    { "duration": 4, "narration": "Kopi terbaik dari dataran tinggi Gayo.", "elements": [] }
+  ]
+}
+```
+
+1. **Preview** — press play: scenes without a voice file are spoken live.
+2. **Pick a voice** in the **Narration** panel (it lists the voices of the narrator language; *Test* plays a sample).
+3. **Generate voice** — the Studio speaks each scene and records it into `public/assets/narration/`, so it is mixed into the render. When the share dialog opens:
+   - **Chrome** (Google voices): pick this tab and tick **Share tab audio**.
+   - **Edge** (Microsoft *Online (Natural)* voices, e.g. Gadis, Tuti): pick **Entire screen** and tick **Share system audio** — these voices play through the system, not the tab.
+   Keep the room quiet and stay on the tab while it records. A silent recording is detected and explained.
+4. **Render video** — the voices are mixed in. Changing the text or the voice marks the scene as *needs a voice* again.
+
+Rule of thumb: about 2.5 words per second — the Studio warns when a voice is longer than its scene.
+
+### 7. Export
 
 | Button | Result | Needs |
 |---|---|---|
@@ -154,7 +178,7 @@ Press **Save** — it is stored as `storage/compositions/my-first-video.json`. I
 
 Files are saved in `storage/renders/<job>/`.
 
-### 7. Connect an AI (MCP)
+### 8. Connect an AI (MCP)
 
 **Claude.ai (web, mobile)** — needs a public address (step 2 with a hostname, or `--quick`):
 
@@ -178,7 +202,7 @@ claude mcp add cineva -- php /full/path/to/cineva/cast mcp
 php cast mcp-config
 ```
 
-### 8. Check
+### 9. Check
 
 ```bash
 php cast check
@@ -240,7 +264,7 @@ Starts the server and the tunnel, each in its own window (Rune Specter). Waits u
 Without a desktop (a Linux server), the two processes run in the background instead of windows.
 
 #### `php cast check`
-Diagnoses this machine and the MCP endpoint (see [Guide § 8](#8-check)).
+Diagnoses this machine and the MCP endpoint (see [Guide § 9](#9-check)).
 
 | Option | Meaning |
 |---|---|
@@ -318,6 +342,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 | Element | `text`, `rect`, `circle`, `line`, `image` — with `x`, `y` (px or `"50%"`), `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, … |
 | Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — easings incl. `spring`, `easeOutBack`, `easeOutBounce` |
 | Audio | `{ "src", "start", "volume", "fadeIn", "fadeOut", "trim" }` — mixed by FFmpeg on export |
+| Narration | scene `"narration": "text"` or `{ text, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — browser text-to-speech, generated in the Studio |
 
 Full reference: **[docs/COMPOSITION.md](docs/COMPOSITION.md)**. Examples: [`examples/`](examples).
 
@@ -353,6 +378,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | GET | `/api/compositions` | List compositions |
 | GET · POST · DELETE | `/api/composition?id=` | Read · save · delete |
 | POST | `/api/validate` | Validate a composition |
+| POST | `/api/narration` | Save a voice file recorded in the Studio |
 | POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
 | GET | `/api/render/job?job=` · `/api/render/file?job=` · `/api/renders` | Job status · output file · history |
 | POST | `/api/mcp` | MCP (JSON-RPC 2.0) |
@@ -372,6 +398,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 |---|---|---|
 | `storage/compositions/` | Your compositions (JSON) | no |
 | `storage/renders/` | Render jobs and output files | no |
+| `public/assets/narration/` | Narration voice files generated in the Studio | no |
 | `@liberation/` | Tools fetched by Rune Liberation (ffmpeg, cloudflared) | no |
 | `.echoes/` | Rune memory, incl. the remembered hostname | no |
 | `~/.cloudflared/` | Your Cloudflare login and tunnel credentials | — |
@@ -402,6 +429,9 @@ Run `php cast check` first — it names most problems and their fix.
 | `check` → HTTP 502 / 530 | The tunnel runs but the server does not — `php cast start` |
 | `check` → domain does not resolve | Run `php cast start` once with `--hostname` (it creates the DNS record); the domain must be on Cloudflare |
 | Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/api/mcp` |
+| Generate voice: *recording is silent* | The voice plays outside what you shared. Edge Online voices: share **Entire screen** + **Share system audio**; Chrome: this tab + **Share tab audio** |
+| Generate voice: *No audio was shared* | Tick the audio checkbox in the share dialog |
+| No voices in the Narration list | Install the language in your OS (Windows: Settings → Time & language → Speech) or use Edge / Chrome online voices |
 | Image / font / audio missing | Put it under `public/` and use a path relative to it |
 
 ---
@@ -423,6 +453,7 @@ cineva/
 │   ├── Composition.php      schema v1: normalize + validate
 │   ├── Store.php            compositions as JSON files
 │   ├── Render.php           render jobs: frames → FFmpeg (+ audio)
+│   ├── Narration.php        voice files recorded in the Studio
 │   ├── Liberation.php       finds tools kept by Rune Liberation
 │   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
 ├── api/routes.php           HTTP API (ExuraPHP)

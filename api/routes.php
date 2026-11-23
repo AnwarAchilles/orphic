@@ -9,6 +9,7 @@
 use Cineva\Cineva;
 use Cineva\Composition;
 use Cineva\Mcp\Server;
+use Cineva\Narration;
 use Cineva\Render;
 use Cineva\Store;
 
@@ -91,6 +92,19 @@ Exura::module('DELETE', 'api/composition', function () {
     Exura::return(['error' => ['message' => 'Composition not found']], 404);
   }
   return ['data' => ['deleted' => true]];
+});
+
+/*
+ * N A R R A T I O N  —  voice-over recorded in the browser
+ */
+Exura::module('POST', 'api/narration', function () {
+  Exura::configure(['mode' => 'production']); // do not echo the audio back in the trace
+  return ['data' => Narration::save(
+    (string) Exura::method('composition', ''),
+    (string) Exura::method('scene', ''),
+    (string) Exura::method('hash', ''),
+    (string) Exura::method('audio', '')
+  )];
 });
 
 /*

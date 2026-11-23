@@ -51,6 +51,7 @@
     $('#scrubber').max = Math.max(Studio.engine.totalFrames - 1, 0);
     inspector.show(c);
     timeline.show(c);
+    narrator.show(c);
     return c;
   }
 
@@ -240,6 +241,100 @@
     };
   });
 
+  Exura.module(function narrator() {
+    narrator.state.set('count', '');
+    narrator.state.set('lang', 'id-ID');
+    narrator.state.set('select', '<select disabled><option>Loading voices…</option></select>');
+    narrator.state.set('busy', '0');
+    narrator.state.set('note', '');
+    narrator.effect(() => narrator.render());
+
+    narrator.voices = [];
+
+    const sharing = 'When the share dialog opens: <b>Chrome</b> (Google voices) — pick this tab and tick <i>Share tab audio</i>. '
+      + '<b>Edge</b> (Online / Natural voices) — pick <i>Entire screen</i> and tick <i>Share system audio</i>.';
+
+    /** Refresh the panel for a composition: voices of its language, how many scenes need a voice. */
+    narrator.show = async (c) => {
+      const run = (narrator.run = (narrator.run || 0) + 1); // a newer call wins
+      const lang = c.narrator.lang;
+      narrator.state.set('lang', lang);
+
+      // how many scenes need a voice — right away, the voice list can come later
+      const scenes = c.scenes.filter((s) => s.narration && String(s.narration.text || '').trim());
+      const pending = await Cineva.Narrator.pending(c);
+      if (run !== narrator.run) return;
+      narrator.pending = pending.length;
+      narrator.state.set('count', scenes.length ? `${scenes.length} scene(s)` : '');
+      narrator.state.set('note', !scenes.length
+        ? 'No narration yet. Add <code>"narration": "text"</code> to a scene.'
+        : pending.length
+          ? `<span class="warn">${pending.length} scene(s) need a voice</span> — the preview speaks them live; press <b>Generate voice</b> before rendering.<br>${sharing}`
+          : '<span class="ok">All voices are generated</span> — they are mixed into the render.');
+
+      narrator.voices = await Cineva.Narrator.voices();
+      if (run !== narrator.run) return;
+      const base = lang.split('-')[0].toLowerCase();
+      const inLang = narrator.voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(base));
+      const list = inLang.length ? inLang : narrator.voices;
+      const picked = Cineva.Narrator.pick(narrator.voices, Cineva.voiceOf({ text: '' }, c.narrator));
+      narrator.state.set('select', list.length
+        ? `<select id="narrator-voice" onchange="narrator.choose(this.value)">${list.map((v) =>
+          `<option value="${esc(v.name)}"${picked && v.name === picked.name ? ' selected' : ''}>${esc(v.name)}${v.localService ? '' : ' · online'}</option>`).join('')}</select>`
+        : '<select disabled><option>No text-to-speech voices in this browser</option></select>');
+    };
+
+    /** Choose the narrator voice for the whole composition (written into the JSON). */
+    narrator.choose = (name) => {
+      const source = editor.read();
+      if (!source) return;
+      source.narrator = { ...(source.narrator || {}), voice: name };
+      editor.setSource(source);
+      editor.apply();
+    };
+
+    narrator.test = async () => {
+      const c = Studio.composition;
+      if (!c) return;
+      const first = c.scenes.find((s) => s.narration && s.narration.text);
+      const v = Cineva.voiceOf(first ? first.narration : { text: 'Halo, ini suara narator Cineva.' }, c.narrator);
+      Cineva.Narrator.stop();
+      Cineva.Narrator.speak(v).catch((e) => narrator.state.set('note', esc(e.message)));
+    };
+
+    narrator.generate = async (all = false) => {
+      if (narrator.state.get('busy') === '1') return;
+      if (!Studio.online) return narrator.state.set('note', 'The API is offline — start <code>php cast start</code>.');
+      const c = await editor.apply();
+      if (!c) return;
+      Studio.player.pause();
+      narrator.state.set('busy', '1');
+      try {
+        const out = await Cineva.Narrator.generate(Studio.composition, {
+          base: Studio.base,
+          all,
+          onProgress: ({ phase, done, total, scene }) => narrator.state.set('note',
+            phase === 'done' ? 'Saving…' : `Recording ${done + 1} / ${total} — <b>${esc(scene)}</b>… keep quiet, do not switch tabs.`),
+        });
+        if (!out.generated) {
+          narrator.state.set('note', '<span class="ok">Nothing to generate — all voices are up to date.</span>');
+          return;
+        }
+        editor.setSource(Studio.composition);
+        await editor.save();
+        const tooLong = Studio.composition.scenes.filter((s) => s.narration && s.narration.length
+          && Cineva.voiceOf(s.narration, Studio.composition.narrator).delay + s.narration.length > s.duration);
+        if (tooLong.length) {
+          editor.say(`Voice longer than the scene: ${tooLong.map((s) => `<b>${esc(s.id)}</b> (${s.narration.length}s)`).join(', ')} — make those scenes longer.`, 'error');
+        }
+      } catch (e) {
+        narrator.state.set('note', e.name === 'NotAllowedError' ? 'Sharing was cancelled.' : `<span class="warn">${esc(e.message)}</span>`);
+      } finally {
+        narrator.state.set('busy', '0');
+      }
+    };
+  });
+
   Exura.module(function exporter() {
     const formats = [
       ['mp4', 'MP4 · H.264'], ['webm', 'WebM · VP9'], ['mov', 'MOV · ProRes'], ['gif', 'GIF'], ['png', 'PNG sequence (zip)'],
@@ -282,6 +377,10 @@
       if (exporter.state.get('busy') === '1' || !Studio.composition) return null;
       if (mode === 'server' && !Studio.online) {
         exporter.state.set('note', 'The render API is offline — use Record WebM, or start php cast serve.');
+        return null;
+      }
+      if (mode === 'server' && narrator.pending > 0
+        && !confirm(`${narrator.pending} scene(s) have no generated voice yet and will be silent. Render anyway?\n\n(Cancel, then press "Generate voice" in the Narration panel.)`)) {
         return null;
       }
       Studio.player.pause();
@@ -359,6 +458,7 @@
     editor();
     inspector();
     timeline();
+    narrator();
     exporter();
     transport();
 

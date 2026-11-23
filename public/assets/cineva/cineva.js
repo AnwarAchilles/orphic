@@ -132,6 +132,7 @@
     c.fps = parseInt(c.fps ?? 30, 10);
     c.background = c.background ?? '#000000';
     c.fonts = c.fonts || [];
+    c.narrator = { ...NARRATOR, ...(c.narrator || {}) };
     c.audio = (c.audio || []).map((t) => (typeof t === 'string' ? { src: t } : t))
       .map((t) => ({ ...t, start: +(t.start ?? 0), volume: +(t.volume ?? 1) }));
     c.scenes = (c.scenes || []).map((scene, i) => {
@@ -140,6 +141,7 @@
       s.duration = +(s.duration ?? 3);
       if (typeof s.transition === 'string') s.transition = { type: s.transition };
       if (s.transition) s.transition = { type: s.transition.type ?? 'fade', duration: +(s.transition.duration ?? 0.5) };
+      if (typeof s.narration === 'string') s.narration = { text: s.narration };
       s.elements = (s.elements || []).map((el, j) => {
         const e = { ...el };
         e.id = String(e.id ?? `${s.id}-${e.type ?? 'el'}-${j + 1}`);
@@ -157,6 +159,191 @@
   function slug(value) {
     const s = String(value).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     return s ? s.slice(0, 64) : 'untitled';
+  }
+
+  /* ─────────────────────────── N A R R A T O R ─────────────────────────── */
+
+  /** Narrator defaults (mirror Composition::NARRATOR): browser text-to-speech, Indonesian. */
+  const NARRATOR = { lang: 'id-ID', voice: '', rate: 1, pitch: 1, volume: 1, delay: 0.3 };
+
+  /** The settings a narration is spoken with: its own, else the composition narrator's. */
+  function voiceOf(n, narrator = NARRATOR) {
+    const v = { text: String(n.text ?? '') };
+    for (const key of Object.keys(NARRATOR)) {
+      const value = n[key] ?? narrator[key] ?? NARRATOR[key];
+      v[key] = typeof NARRATOR[key] === 'number' ? Number(value) : String(value);
+    }
+    return v;
+  }
+
+  const num4 = (v) => Number(v).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+
+  /** Same recipe as Composition::narrationHash(): sha256 of text|voice|lang|rate|pitch, 16 hex. */
+  async function narrationHash(v) {
+    const data = new TextEncoder().encode([v.text, v.voice, v.lang, num4(v.rate), num4(v.pitch)].join('|'));
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  }
+
+  /** Generated narrations as audio tracks (mirror Composition::narrationTracks). */
+  function narrationTracks(c) {
+    const tracks = [];
+    let at = 0;
+    for (const scene of c.scenes) {
+      const n = scene.narration;
+      if (n && n.src) {
+        const v = voiceOf(n, c.narrator);
+        const start = at + v.delay - (n.lead ?? 0);
+        tracks.push({ src: n.src, start: Math.max(0, start), trim: Math.max(0, -start), volume: v.volume });
+      }
+      at += scene.duration;
+    }
+    return tracks;
+  }
+
+  const Narrator = {
+    /** Voices of this browser (they load asynchronously). */
+    voices() {
+      if (!global.speechSynthesis) return Promise.resolve([]);
+      const list = speechSynthesis.getVoices();
+      if (list.length) return Promise.resolve(list);
+      // voices load asynchronously; wait once, then trust what the browser has
+      this.loading = this.loading || new Promise((done) => {
+        const timer = setTimeout(() => done(speechSynthesis.getVoices()), 1500);
+        speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(timer); done(speechSynthesis.getVoices()); }, { once: true });
+      });
+      return this.loading.then(() => speechSynthesis.getVoices());
+    },
+
+    /** The voice for settings: name match within the language, else any voice of the language, else the default. */
+    pick(voices, v) {
+      const lang = (v.lang || '').toLowerCase();
+      const base = lang.split('-')[0];
+      const name = (v.voice || '').toLowerCase();
+      const inLang = voices.filter((x) => x.lang.toLowerCase().replace('_', '-').startsWith(base));
+      return (name && (inLang.find((x) => x.name.toLowerCase().includes(name)) || voices.find((x) => x.name.toLowerCase().includes(name))))
+        || inLang.find((x) => x.lang.toLowerCase().replace('_', '-') === lang) || inLang[0] || null;
+    },
+
+    /** Speak settings; resolves when the voice ends. */
+    async speak(v) {
+      if (!global.speechSynthesis) throw new Error('This browser has no text-to-speech');
+      const voice = this.pick(await this.voices(), v);
+      return new Promise((done, fail) => {
+        const u = new SpeechSynthesisUtterance(v.text);
+        if (voice) u.voice = voice;
+        u.lang = voice ? voice.lang : v.lang;
+        u.rate = v.rate;
+        u.pitch = v.pitch;
+        u.volume = 1; // level is applied when mixing
+        u.onend = () => done(voice);
+        u.onerror = (e) => (e.error === 'interrupted' || e.error === 'canceled' ? done(voice) : fail(new Error(`Speech failed: ${e.error}`)));
+        speechSynthesis.speak(u);
+      });
+    },
+
+    stop() { if (global.speechSynthesis) speechSynthesis.cancel(); },
+
+    /** Scenes whose voice file is missing or out of date. */
+    async pending(c) {
+      const list = [];
+      for (const [index, scene] of c.scenes.entries()) {
+        if (!scene.narration || !String(scene.narration.text || '').trim()) continue;
+        const v = voiceOf(scene.narration, c.narrator);
+        const hash = await narrationHash(v);
+        if (!scene.narration.src || scene.narration.hash !== hash) list.push({ index, scene, v, hash });
+      }
+      return list;
+    },
+
+    /**
+     * Generate the voice files in the browser: the narration is spoken by the browser
+     * text-to-speech while the shared tab / system audio is recorded, then uploaded.
+     * Chrome (Google voices): share this tab with "Share tab audio".
+     * Edge "Online (Natural)" voices play through the system: share the Entire screen with "Share system audio".
+     */
+    async generate(c, { base = '', all = false, onProgress = () => {}, signal } = {}) {
+      const todo = all
+        ? await Promise.all(c.scenes.map(async (scene, index) => {
+          if (!scene.narration || !String(scene.narration.text || '').trim()) return null;
+          const v = voiceOf(scene.narration, c.narrator);
+          return { index, scene, v, hash: await narrationHash(v) };
+        })).then((l) => l.filter(Boolean))
+        : await this.pending(c);
+      if (!todo.length) return { generated: 0 };
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('This browser cannot record its audio (use Chrome or Edge)');
+
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+        preferCurrentTab: true,
+        selfBrowserSurface: 'include',
+        systemAudio: 'include',
+      });
+      const stopAll = () => stream.getTracks().forEach((t) => t.stop());
+      const audio = stream.getAudioTracks();
+      if (!audio.length) {
+        stopAll();
+        throw new Error('No audio was shared. Chrome: tick "Share tab audio". Edge Online voices: share the Entire screen and tick "Share system audio".');
+      }
+      const recordStream = new MediaStream(audio);
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+      const LEAD = 0.2;
+      const results = [];
+      try {
+        for (const [i, item] of todo.entries()) {
+          if (signal && signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+          onProgress({ phase: 'speak', done: i, total: todo.length, scene: item.scene.id });
+          const recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+          const chunks = [];
+          recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+          const stopped = new Promise((done) => { recorder.onstop = done; });
+          recorder.start();
+          await sleep(LEAD * 1000);
+          const t0 = performance.now();
+          await this.speak(item.v);
+          const length = (performance.now() - t0) / 1000;
+          await sleep(300);
+          recorder.stop();
+          await stopped;
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+
+          const peak = await peakOf(blob);
+          if (peak < 0.01) {
+            throw new Error(`The recording of "${item.scene.id}" is silent: this voice is not reaching the shared audio. `
+              + 'Edge Online voices: share the Entire screen with "Share system audio". Chrome: share this tab with "Share tab audio".');
+          }
+          const saved = await api(base, 'narration', {
+            composition: c.id, scene: item.scene.id, hash: item.hash, audio: await blobToDataURL(blob),
+          });
+          Object.assign(item.scene.narration, { src: saved.src, hash: item.hash, length: +length.toFixed(2), lead: LEAD });
+          results.push({ scene: item.scene.id, length, src: saved.src });
+        }
+      } finally {
+        stopAll();
+        this.stop();
+      }
+      onProgress({ phase: 'done', done: todo.length, total: todo.length });
+      return { generated: results.length, results };
+    },
+  };
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function peakOf(blob) {
+    try {
+      const ctx = new (global.AudioContext || global.webkitAudioContext)();
+      const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+      let peak = 0;
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        const data = buffer.getChannelData(ch);
+        for (let i = 0; i < data.length; i += 16) peak = Math.max(peak, Math.abs(data[i]));
+      }
+      ctx.close();
+      return peak;
+    } catch {
+      return 1; // cannot decode here: do not block, FFmpeg will still read it
+    }
   }
 
   /* ───────────────────────────── E N G I N E ───────────────────────────── */
@@ -530,7 +717,9 @@
     /** Prepare the audio elements of the loaded composition (preview only; export mixes with FFmpeg). */
     prepareAudio() {
       this.audio.forEach(({ el }) => el.pause());
-      this.audio = (this.engine.composition?.audio || []).map((track) => {
+      const c = this.engine.composition;
+      this.spoken = new Set();
+      this.audio = (c ? [...c.audio, ...narrationTracks(c)] : []).map((track) => {
         const el = new Audio(track.src);
         el.preload = 'auto';
         el.volume = Math.min(Math.max(track.volume ?? 1, 0), 1);
@@ -538,7 +727,21 @@
       });
     }
 
+    /** Scenes with narration text but no voice file yet: speak it live with the browser voice (preview only). */
+    liveNarration(time, play) {
+      if (!play || !global.speechSynthesis || !this.engine.composition) return;
+      const { entry, local } = this.engine.locate(time);
+      const n = entry && entry.scene.narration;
+      if (!n || n.src || !String(n.text || '').trim() || this.spoken.has(entry.index)) return;
+      const v = voiceOf(n, this.engine.composition.narrator);
+      if (local >= v.delay && local < v.delay + 0.5) {
+        this.spoken.add(entry.index);
+        Narrator.speak(v).catch(() => {});
+      }
+    }
+
     syncAudio(time, play) {
+      this.liveNarration(time, play);
       for (const { track, el } of this.audio) {
         const at = time - track.start + (track.trim ?? 0);
         if (play && at >= 0 && (Number.isNaN(el.duration) || at < el.duration)) {
@@ -548,12 +751,15 @@
           el.pause();
         }
       }
+      if (!play) Narrator.stop();
     }
 
     seek(frame) {
       const total = this.engine.totalFrames;
       this.frame = Math.min(Math.max(Math.round(frame), 0), Math.max(total - 1, 0));
       this.engine.renderFrame(this.frame);
+      this.spoken = new Set();
+      Narrator.stop();
       if (this.playing) {
         this.origin = performance.now() - (this.frame / this.engine.fps) * 1000;
         this.syncAudio(this.frame / this.engine.fps, true);
@@ -580,6 +786,8 @@
           this.origin = now;
           frame = 0;
           this.audio.forEach(({ el }) => { el.currentTime = 0; });
+          this.spoken = new Set();
+          Narrator.stop();
         }
         if (frame !== this.frame) {
           this.frame = frame;
@@ -713,6 +921,11 @@
     Engine,
     Player,
     Exporter,
+    Narrator,
+    NARRATOR,
+    voiceOf,
+    narrationHash,
+    narrationTracks,
     api,
     /** Cineva.create(composition, canvas?) → a loaded Engine (the README's entry point). */
     async create(composition, canvas = document.createElement('canvas')) {

@@ -60,7 +60,10 @@ body {
 code { font-family: var(--font-code); font-size: .85em; color: var(--primary-hover); }
 
 /* ExuraJS module tags are unknown elements (inline by default) */
-exura-editor, exura-inspector, exura-exporter, exura-timeline, exura-health { display: block; flex: none; }
+exura-editor, exura-inspector, exura-narrator, exura-exporter, exura-timeline, exura-health { display: block; flex: none; }
+.note { color: var(--muted); line-height: 1.5; }
+.note .ok, .ok { color: var(--ok); }
+.note .warn, .warn { color: #F2B866; }
 
 /* ── controls ─────────────────────────────────────── */
 [button] {

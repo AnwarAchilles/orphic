@@ -44,6 +44,7 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `fonts` | `[]` | `{ family, src }` web fonts, loaded before rendering |
 | `scenes` | — | required |
 | `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim }`, `src` relative to `public/`; mixed by FFmpeg on export |
+| `narrator` | `{ lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3 }` | defaults for every scene narration |
 
 ## Scene
 
@@ -53,6 +54,7 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `background` | CSS color, `{ gradient: [...], angle }`, `{ color }`, `{ image, fit }` |
 | `transition` | how the scene enters: `none`, `fade`, `slide-left`, `slide-right`, `slide-up`, `slide-down`, `zoom` + `duration` |
 | `elements` | list of elements |
+| `narration` | voice-over: `"text"` or `{ text, voice, lang, rate, pitch, volume, delay }` (see below) |
 
 ## Elements
 
@@ -80,3 +82,16 @@ An object or a list of objects:
 - Easings: `linear`, `easeIn/Out/InOut` + `Quad`, `Cubic`, `Quart`, `Expo`, `Back`, `easeOutElastic`, `easeOutBounce`, `spring` (with `spring: { stiffness, damping, mass }`).
 - `loop: true` repeats, `yoyo: true` reverses every other round.
 - Animatable: `x y width height opacity rotation scale scaleX scaleY radius blur fill stroke strokeWidth color fontSize x2 y2 progress letterSpacing`.
+
+## Narration
+
+Voice-over spoken by the browser text-to-speech, one per scene:
+
+```json
+"narrator": { "lang": "id-ID", "voice": "Gadis", "rate": 1, "pitch": 1, "delay": 0.4 },
+"scenes": [{ "duration": 4, "narration": "Kopi terbaik dari dataran tinggi Gayo.", "elements": [] }]
+```
+
+- `voice` is a voice name or part of it (`"Gadis"`, `"Google Bahasa Indonesia"`); empty = the first voice of `lang`.
+- `delay` — seconds after the scene starts. Keep the text short enough for the scene (≈ 2.5 words per second).
+- The voice file is generated in the Studio (**Generate voice**) and stored by the Studio as `src`, `hash`, `length`, `lead`. Do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again.

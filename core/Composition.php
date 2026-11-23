@@ -36,6 +36,9 @@ class Composition
     'x2', 'y2', 'progress', 'letterSpacing',
   ];
 
+  /** Narrator defaults: browser text-to-speech, Indonesian. */
+  public const NARRATOR = ['lang' => 'id-ID', 'voice' => '', 'rate' => 1.0, 'pitch' => 1.0, 'volume' => 1.0, 'delay' => 0.3];
+
   public const LIMITS = [
     'width'    => [16, 7680],
     'height'   => [16, 4320],
@@ -58,6 +61,7 @@ class Composition
     $c['fonts']      = array_values($c['fonts'] ?? []);
     $c['audio']      = array_values($c['audio'] ?? []);
     $c['scenes']     = array_values($c['scenes'] ?? []);
+    $c['narrator']   = array_merge(self::NARRATOR, is_array($c['narrator'] ?? null) ? $c['narrator'] : []);
 
     foreach ($c['scenes'] as $i => $scene) {
       $scene = is_array($scene) ? $scene : [];
@@ -70,6 +74,12 @@ class Composition
       if (isset($scene['transition'])) {
         $scene['transition']['type']     = $scene['transition']['type'] ?? 'fade';
         $scene['transition']['duration'] = (float) ($scene['transition']['duration'] ?? 0.5);
+      }
+      if (isset($scene['narration'])) {
+        $scene['narration'] = self::narration($scene['narration'], $c['narrator']);
+        if ($scene['narration'] === null) {
+          unset($scene['narration']);
+        }
       }
       foreach ($scene['elements'] as $j => $el) {
         $el = is_array($el) ? $el : [];
@@ -184,6 +194,29 @@ class Composition
       }
     }
 
+    foreach ($c['scenes'] ?? [] as $i => $scene) {
+      if (!isset($scene['narration'])) {
+        continue;
+      }
+      $n = self::voiceOf($scene['narration'], $c['narrator'] ?? self::NARRATOR) + $scene['narration'];
+      if (trim($n['text']) === '') {
+        $errors[] = "scenes[$i].narration.text is required";
+      }
+      if (($n['rate'] ?? 1) < 0.1 || ($n['rate'] ?? 1) > 10) {
+        $errors[] = "scenes[$i].narration.rate must be between 0.1 and 10";
+      }
+      if (($n['pitch'] ?? 1) < 0 || ($n['pitch'] ?? 1) > 2) {
+        $errors[] = "scenes[$i].narration.pitch must be between 0 and 2";
+      }
+      if (($n['volume'] ?? 1) < 0 || ($n['volume'] ?? 1) > 1) {
+        $errors[] = "scenes[$i].narration.volume must be between 0 and 1";
+      }
+      if (isset($n['length']) && $n['delay'] + $n['length'] > $scene['duration'] + 0.05) {
+        $errors[] = sprintf('scenes[%d] is shorter (%ss) than its narration (%.1fs + %.1fs delay) — make the scene longer',
+          $i, $scene['duration'], $n['length'], $n['delay']);
+      }
+    }
+
     foreach ($c['audio'] ?? [] as $k => $track) {
       if (empty($track['src'])) {
         $errors[] = "audio[$k].src is required";
@@ -191,6 +224,61 @@ class Composition
     }
 
     return $errors;
+  }
+
+  /**
+   * Fill a scene narration from the composition narrator. A generated voice file (src)
+   * is kept only while text and voice settings still match the hash it was made from.
+   */
+  public static function narration($n, array $narrator): ?array
+  {
+    if (is_string($n)) {
+      $n = ['text' => $n];
+    }
+    if (!is_array($n)) {
+      return null;
+    }
+    $n['text'] = (string) ($n['text'] ?? '');
+    if (isset($n['src']) && ($n['hash'] ?? '') !== self::narrationHash(self::voiceOf($n, $narrator))) {
+      unset($n['src'], $n['hash'], $n['length'], $n['lead']); // the text or the voice changed: generate it again
+    }
+    return $n;
+  }
+
+  /** The settings a narration is spoken with: its own, else the composition narrator's. */
+  public static function voiceOf(array $n, array $narrator): array
+  {
+    $v = ['text' => (string) ($n['text'] ?? '')];
+    foreach (self::NARRATOR as $key => $default) {
+      $value = $n[$key] ?? $narrator[$key] ?? $default;
+      $v[$key] = is_float($default) ? (float) $value : (string) $value;
+    }
+    return $v;
+  }
+
+  /** Same recipe as Cineva.narrationHash() in the browser: sha256 of text|voice|lang|rate|pitch, 16 hex. */
+  public static function narrationHash(array $n): string
+  {
+    $num = fn($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
+    return substr(hash('sha256', implode('|', [$n['text'] ?? '', $n['voice'] ?? '', $n['lang'] ?? '', $num($n['rate'] ?? 1), $num($n['pitch'] ?? 1)])), 0, 16);
+  }
+
+  /** Generated narrations as audio tracks (start = scene start + delay), for FFmpeg and the player. */
+  public static function narrationTracks(array $c): array
+  {
+    $tracks = [];
+    $at = 0.0;
+    foreach ($c['scenes'] ?? [] as $scene) {
+      $n = $scene['narration'] ?? null;
+      if ($n && !empty($n['src'])) {
+        $v = self::voiceOf($n, $c['narrator'] ?? self::NARRATOR);
+        // the recording starts `lead` seconds before the voice: shift it so the voice lands at scene start + delay
+        $start = $at + $v['delay'] - (float) ($n['lead'] ?? 0);
+        $tracks[] = ['src' => $n['src'], 'start' => max(0, $start), 'trim' => max(0, -$start), 'volume' => $v['volume']];
+      }
+      $at += (float) ($scene['duration'] ?? 0);
+    }
+    return $tracks;
   }
 
   /** Total duration in seconds (scenes play one after another). */
@@ -237,6 +325,7 @@ class Composition
         'fonts' => 'list of {family, src} web fonts (src relative to public/ or URL), optional',
         'scenes' => 'list of scenes (required)',
         'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim}, optional; src relative to public/',
+        'narrator' => 'defaults for every scene narration: {lang: "id-ID", voice: "" (name or part of it, e.g. "Gadis"), rate: 1, pitch: 1, volume: 1, delay: 0.3}',
       ],
       'scene' => [
         'id' => 'string',
@@ -244,6 +333,8 @@ class Composition
         'background' => 'CSS color or {"gradient": ["#111", "#333"], "angle": 135}',
         'transition' => '{type: ' . implode('|', self::TRANSITIONS) . ', duration: seconds} — how this scene enters',
         'elements' => 'list of elements, drawn in order (later = on top)',
+        'narration' => 'voice-over text spoken by the browser text-to-speech: "text" or {text, voice, lang, rate, pitch, volume, delay}. '
+          . 'Keep it short enough for the scene (about 2.5 words per second); the voice is generated in the Studio before rendering',
       ],
       'element' => [
         'type' => implode('|', self::ELEMENT_TYPES),

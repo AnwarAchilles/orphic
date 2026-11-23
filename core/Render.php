@@ -131,7 +131,7 @@ class Render
     $labels = [];
     $input = 1;
     if ($format !== 'gif') {
-      foreach ($c['audio'] ?? [] as $track) {
+      foreach (array_merge($c['audio'] ?? [], Composition::narrationTracks($c)) as $track) {
         $src = self::asset((string) ($track['src'] ?? ''));
         if (!$src) {
           continue;
