@@ -14,7 +14,10 @@
     <div class="brand">
       <span class="brand-mark">▶</span>
       <span text="bold">CINEVA</span>
-      <span class="muted">Studio</span>
+      <nav class="tabs">
+        <a href="./" class="active">Studio</a>
+        <a href="narrator" id="tab-narrator">Narrator</a>
+      </nav>
     </div>
 
     <exura-library>
@@ -91,16 +94,8 @@
       <exura-narrator>
         <div class="panel-head"><span text="bold">Narration</span><span class="small">{{count}}</span></div>
         <div class="export">
-          <label class="field">
-            <span class="muted">Voice · {{lang}}</span>
-            {{{select}}}
-          </label>
-          <div class="row">
-            <button button="sm" onclick="narrator.test()" title="Speak a sample with this voice">Test</button>
-            <button button="primary sm" onclick="narrator.generate()" data-busy="{{busy}}" title="Record the voice of every scene that needs it">Generate voice</button>
-            <button button="sm" onclick="narrator.generate(true)" data-busy="{{busy}}" title="Record every scene again">Redo all</button>
-          </div>
           <div class="note small">{{{note}}}</div>
+          <button button="sm" onclick="narrator.open()">Open Narrator →</button>
         </div>
       </exura-narrator>
 

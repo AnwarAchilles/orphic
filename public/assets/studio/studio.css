@@ -60,7 +60,9 @@ body {
 code { font-family: var(--font-code); font-size: .85em; color: var(--primary-hover); }
 
 /* ExuraJS module tags are unknown elements (inline by default) */
-exura-editor, exura-inspector, exura-narrator, exura-exporter, exura-timeline, exura-health { display: block; flex: none; }
+exura-editor, exura-inspector, exura-narrator, exura-exporter, exura-timeline, exura-health,
+exura-picker, exura-voice, exura-summary { display: block; flex: none; }
+exura-picker { flex: 1; min-width: 0; }
 .note { color: var(--muted); line-height: 1.5; }
 .note .ok, .ok { color: var(--ok); }
 .note .warn, .warn { color: #F2B866; }
@@ -374,10 +376,70 @@ exura-library { flex: 1; min-width: 0; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 10px; border: 2px solid var(--surface); }
 
+/* ── tabs ────────────────────────────────────────── */
+.tabs { display: flex; gap: 2px; margin-left: 10px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); letter-spacing: .02em; }
+.tabs a { padding: 4px 12px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: .82rem; }
+.tabs a:hover { color: var(--text); }
+.tabs a.active { background: var(--primary-soft); color: var(--primary); }
+
+/* ── narrator page ───────────────────────────────── */
+.narrator-page {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap);
+  padding: var(--gap);
+}
+.narrator-page > aside { overflow: auto; }
+.field .value { color: var(--text); font-weight: 600; margin-left: 4px; }
+.field input[type="range"] { width: 100%; accent-color: var(--primary); }
+.scenes-panel { min-width: 0; }
+.summary-note { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.scene-list { flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.scene-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color .15s var(--ease);
+}
+.scene-card:focus-within { border-color: var(--primary-line); }
+.scene-card header { display: flex; align-items: center; gap: 10px; }
+.scene-no {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px;
+  background: var(--primary-soft); color: var(--primary); font-size: .78rem; font-weight: 700;
+}
+.scene-card textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  line-height: 1.55;
+  font-size: .95rem;
+}
+.scene-card footer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fit { flex: 0 0 140px; height: 5px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.fit-bar { height: 100%; width: 0; background: var(--primary); border-radius: 5px; transition: width .2s var(--ease); }
+.fit-bar.over { background: var(--error); }
+.scene-card footer .actions { margin-left: auto; }
+.chip { margin-left: auto; padding: 2px 9px; border-radius: 999px; font-size: .72rem; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.chip.pending { color: #F2B866; border-color: rgba(242, 184, 102, .4); background: rgba(242, 184, 102, .08); }
+.chip.ready { color: var(--ok); border-color: rgba(76, 201, 160, .4); background: rgba(76, 201, 160, .08); }
+.chip.busy { color: var(--primary); border-color: var(--primary-line); background: var(--primary-soft); }
+
 /* ── narrow screens ──────────────────────────────── */
 @media (max-width: 1000px) {
   body { overflow: auto; }
-  .studio { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }
+  .studio, .narrator-page { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }
   .stage { min-height: 240px; }
   .editor { height: 360px; }
   .bar { flex-wrap: wrap; }

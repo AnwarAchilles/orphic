@@ -19,4 +19,4 @@ if (PHP_SAPI === 'cli-server' && $path !== '/' && is_file(__DIR__ . $path)) {
 }
 
 header('Content-Type: text/html; charset=utf-8');
-readfile(__DIR__ . '/index.html');
+readfile(__DIR__ . (rtrim($path, '/') === '/narrator' ? '/narrator.html' : '/index.html'));

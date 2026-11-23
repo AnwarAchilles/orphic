@@ -110,7 +110,7 @@ Open <http://127.0.0.1:8000> (or your public address).
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` |
 | **Timeline** (bottom) | One block per scene — click to jump |
-| **Narration** (right) | Voice of the narrator · **Test** · **Generate voice** · **Redo all** |
+| **Narration** (right) | How many scenes still need a voice · **Open Narrator →** |
 | **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
 
 ### 5. Your first video
@@ -147,26 +147,24 @@ Press **Save** — it is stored as `storage/compositions/my-first-video.json`. I
 
 ### 6. Narration (voice-over)
 
-Give a scene a `narration` and the browser's text-to-speech reads it:
+Open the **Narrator** tab (top bar), or <http://127.0.0.1:8000/narrator>.
+
+1. **Choose the voice** (left):
+   - **Neural voice (Microsoft Edge)** — natural Microsoft voices such as *Gadis* and *Ardi* (Indonesian), also Javanese, Sundanese, Malay and English. Saved as MP3 directly. **Works only when the page is open in Microsoft Edge.**
+   - **Browser voice (record)** — any voice of your browser (e.g. *Google Bahasa Indonesia* in Chrome). Generating records the shared audio: pick this tab and tick **Share tab audio**.
+   - Speed, pitch, volume, and how long after the scene starts the voice begins. **Test voice** plays a sample.
+2. **Write the script** (right) — one box per scene. The bar under each box shows whether the text fits the scene (about 2.5 words per second); it turns red when it is too long.
+3. **Generate missing** — creates the voice of every scene that needs one, saves it to `public/assets/narration/` and saves the composition. **Generate** on a card does one scene; **▶ Play** listens to it.
+4. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks the scene as *needs voice* again.
+
+In the JSON it looks like this (the Narrator page writes it for you):
 
 ```json
-{
-  "narrator": { "lang": "id-ID", "voice": "Gadis", "delay": 0.4 },
-  "scenes": [
-    { "duration": 4, "narration": "Kopi terbaik dari dataran tinggi Gayo.", "elements": [] }
-  ]
-}
+"narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "delay": 0.4 },
+"scenes": [{ "duration": 4, "narration": { "text": "Kopi terbaik dari dataran tinggi Gayo." }, "elements": [] }]
 ```
 
-1. **Preview** — press play: scenes without a voice file are spoken live.
-2. **Pick a voice** in the **Narration** panel (it lists the voices of the narrator language; *Test* plays a sample).
-3. **Generate voice** — the Studio speaks each scene and records it into `public/assets/narration/`, so it is mixed into the render. When the share dialog opens:
-   - **Chrome** (Google voices): pick this tab and tick **Share tab audio**.
-   - **Edge** (Microsoft *Online (Natural)* voices, e.g. Gadis, Tuti): pick **Entire screen** and tick **Share system audio** — these voices play through the system, not the tab.
-   Keep the room quiet and stay on the tab while it records. A silent recording is detected and explained.
-4. **Render video** — the voices are mixed in. Changing the text or the voice marks the scene as *needs a voice* again.
-
-Rule of thumb: about 2.5 words per second — the Studio warns when a voice is longer than its scene.
+> Neural voices use Microsoft Edge's online Read Aloud service through [edge-tts-universal](https://www.npmjs.com/package/edge-tts-universal) (AGPL-3.0, loaded from a CDN). It is not an official API and may change.
 
 ### 7. Export
 
@@ -320,6 +318,9 @@ The MCP server over stdio — what Claude Code / Claude Desktop launch. You do n
 #### `php cast mcp-config`
 Prints the MCP client configuration (stdio and HTTP) for this machine.
 
+#### `php cast lint`
+Syntax check of every PHP and JS file of the project (`php -l`, `node --check` when Node.js is installed). Handy after editing the code.
+
 ### Rune built-ins
 
 | Command | Meaning |
@@ -342,7 +343,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 | Element | `text`, `rect`, `circle`, `line`, `image` — with `x`, `y` (px or `"50%"`), `start`, `duration`, `opacity`, `rotation`, `scale`, `blur`, `shadow`, … |
 | Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — easings incl. `spring`, `easeOutBack`, `easeOutBounce` |
 | Audio | `{ "src", "start", "volume", "fadeIn", "fadeOut", "trim" }` — mixed by FFmpeg on export |
-| Narration | scene `"narration": "text"` or `{ text, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — browser text-to-speech, generated in the Studio |
+| Narration | scene `"narration": "text"` or `{ text, engine, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — written and generated on the **Narrator** page |
 
 Full reference: **[docs/COMPOSITION.md](docs/COMPOSITION.md)**. Examples: [`examples/`](examples).
 
@@ -429,9 +430,10 @@ Run `php cast check` first — it names most problems and their fix.
 | `check` → HTTP 502 / 530 | The tunnel runs but the server does not — `php cast start` |
 | `check` → domain does not resolve | Run `php cast start` once with `--hostname` (it creates the DNS record); the domain must be on Cloudflare |
 | Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/api/mcp` |
-| Generate voice: *recording is silent* | The voice plays outside what you shared. Edge Online voices: share **Entire screen** + **Share system audio**; Chrome: this tab + **Share tab audio** |
-| Generate voice: *No audio was shared* | Tick the audio checkbox in the share dialog |
-| No voices in the Narration list | Install the language in your OS (Windows: Settings → Time & language → Speech) or use Edge / Chrome online voices |
+| Narrator: *Neural voices work only in Microsoft Edge* | Open the Narrator page in Edge, or switch the engine to **Browser voice** |
+| Narrator (Browser voice): *recording is silent* | The voice plays outside the shared tab (system voices). Use **Neural voice** in Edge, or a Google voice in Chrome with **Share tab audio** |
+| Narrator (Browser voice): *No audio was shared* | Tick **Share tab audio** in the share dialog |
+| No voices in the list (Browser voice) | Install the language in your OS (Windows: Settings → Time & language → Speech) |
 | Image / font / audio missing | Put it under `public/` and use a path relative to it |
 
 ---

@@ -631,6 +631,38 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
   Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/api/mcp{{nl}}");
 }, 'Guided first-time setup: FFmpeg, examples, your domain + Cloudflare Tunnel (--hostname= --yes)');
 
+/**
+ * L I N T  —  syntax check of every PHP and JS file of the project (php -l, node --check)
+ */
+Chanter::cast('lint', function () {
+  $files = array_merge(
+    [__FILE__, __DIR__ . '/public/index.php', __DIR__ . '/api/routes.php'],
+    glob(__DIR__ . '/core/*.php') ?: [], glob(__DIR__ . '/core/*/*.php') ?: [],
+    glob(__DIR__ . '/public/assets/cineva/*.js') ?: [], glob(__DIR__ . '/public/assets/studio/*.js') ?: []
+  );
+  $node = trim((string) shell_exec(PHP_OS_FAMILY === 'Windows' ? 'where node 2>NUL' : 'command -v node 2>/dev/null')) !== '';
+  $failed = 0;
+  foreach ($files as $file) {
+    $js = str_ends_with($file, '.js');
+    if ($js && !$node) {
+      continue;
+    }
+    $command = $js ? ['node', '--check', $file] : [PHP_BINARY, '-l', $file];
+    [$code, $out] = Cineva\Render::run($command);
+    $name = substr($file, strlen(__DIR__) + 1);
+    if ($code !== 0) {
+      $failed++;
+      Whisper::echo(" {{color-danger}}✕{{color-end}} $name{{nl}}{{color-secondary}}" . implode("\n", array_slice($out, 0, 6)) . "{{color-end}}{{nl}}");
+    } else {
+      Whisper::echo(" {{color-success}}✓{{color-end}} {{color-secondary}}$name{{color-end}}{{nl}}");
+    }
+  }
+  if (!$node) {
+    Whisper::echo(" {{color-warning}}!{{color-end}} {{color-secondary}}Node.js not found — JS files skipped{{color-end}}{{nl}}");
+  }
+  Whisper::echo($failed ? "{{nl}}{{color-danger}}{{icon-warning}} $failed file(s) with errors{{nl}}" : "{{nl}}{{color-success}}{{icon-success}} All files pass{{nl}}");
+}, 'Syntax check of every PHP and JS file (php -l, node --check)');
+
 #sentinel-codex
 Chanter::end();
 Keeper::end();

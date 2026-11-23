@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cineva Narrator</title>
+  <meta name="description" content="Cineva — write and generate the voice-over of a video.">
+  <link rel="stylesheet" href="assets/vendor/exura/exura.css">
+  <link rel="stylesheet" href="assets/studio/studio.css">
+</head>
+<body dark>
+
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="./" id="tab-studio">Studio</a>
+        <a href="narrator" class="active">Narrator</a>
+      </nav>
+    </div>
+
+    <exura-picker>
+      <div class="library">{{{select}}}</div>
+    </exura-picker>
+
+    <div class="status">
+      <span class="dot" id="dot-api"></span><span class="muted">API</span>
+      <span class="muted" id="dirty"></span>
+    </div>
+  </header>
+
+  <main class="narrator-page">
+
+    <!-- V O I C E -->
+    <aside class="panel">
+      <exura-voice>
+        <div class="panel-head"><span text="bold">Voice</span></div>
+        <div class="export">
+          <label class="field">
+            <span class="muted">Engine</span>
+            {{{engine}}}
+          </label>
+          <div class="note small">{{{engineNote}}}</div>
+          <label class="field">
+            <span class="muted">Language</span>
+            {{{lang}}}
+          </label>
+          <label class="field">
+            <span class="muted">Voice</span>
+            {{{voice}}}
+          </label>
+          <label class="field">
+            <span class="muted">Speed <b class="value">{{rate}}×</b></span>
+            <input type="range" min="0.5" max="2" step="0.05" value="{{rate}}" oninput="voice.live(this)" onchange="voice.set('rate', this.value)">
+          </label>
+          <label class="field">
+            <span class="muted">Pitch <b class="value">{{pitch}}</b></span>
+            <input type="range" min="0.5" max="1.5" step="0.05" value="{{pitch}}" oninput="voice.live(this)" onchange="voice.set('pitch', this.value)">
+          </label>
+          <label class="field">
+            <span class="muted">Volume <b class="value">{{volume}}</b></span>
+            <input type="range" min="0" max="1" step="0.05" value="{{volume}}" oninput="voice.live(this)" onchange="voice.set('volume', this.value)">
+          </label>
+          <label class="field">
+            <span class="muted">Start after <b class="value">{{delay}} s</b> in each scene</span>
+            <input type="range" min="0" max="2" step="0.1" value="{{delay}}" oninput="voice.live(this)" onchange="voice.set('delay', this.value)">
+          </label>
+          <button button="sm" onclick="voice.test()">Test voice</button>
+        </div>
+      </exura-voice>
+    </aside>
+
+    <!-- S C E N E S -->
+    <section class="panel scenes-panel">
+      <exura-summary>
+        <div class="panel-head">
+          <span><span text="bold">Script</span> <span class="small">{{{stats}}}</span></span>
+          <div class="actions">
+            <button button="sm" onclick="summary.save()" title="Save (Ctrl+S)">Save</button>
+            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Generate every scene that needs a voice">Generate missing</button>
+            <button button="sm" onclick="summary.studio()">Open in Studio →</button>
+          </div>
+        </div>
+        <div class="note small summary-note">{{{note}}}</div>
+      </exura-summary>
+      <div class="scene-list" id="scene-list"></div>
+    </section>
+  </main>
+
+  <script src="assets/vendor/exura/exura.js"></script>
+  <script src="assets/cineva/cineva.js"></script>
+  <script src="assets/studio/narrator.js"></script>
+</body>
+</html>

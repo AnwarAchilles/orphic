@@ -163,8 +163,23 @@
 
   /* ─────────────────────────── N A R R A T O R ─────────────────────────── */
 
-  /** Narrator defaults (mirror Composition::NARRATOR): browser text-to-speech, Indonesian. */
-  const NARRATOR = { lang: 'id-ID', voice: '', rate: 1, pitch: 1, volume: 1, delay: 0.3 };
+  /**
+   * Narrator defaults (mirror Composition::NARRATOR). Engines, both in the browser:
+   *   edge     Microsoft neural voices via edge-tts-universal → an MP3 file directly (Microsoft Edge only)
+   *   browser  speechSynthesis, recorded from the shared tab / system audio (any browser)
+   */
+  const NARRATOR = { engine: 'edge', lang: 'id-ID', voice: '', rate: 1, pitch: 1, volume: 1, delay: 0.3 };
+
+  /** Microsoft neural voices per language (edge engine); the first one is the default. */
+  const EDGE_VOICES = {
+    'id-ID': ['id-ID-GadisNeural', 'id-ID-ArdiNeural'],
+    'jv-ID': ['jv-ID-SitiNeural', 'jv-ID-DimasNeural'],
+    'su-ID': ['su-ID-TutiNeural', 'su-ID-JajangNeural'],
+    'ms-MY': ['ms-MY-YasminNeural', 'ms-MY-OsmanNeural'],
+    'en-US': ['en-US-AriaNeural', 'en-US-GuyNeural', 'en-US-JennyNeural', 'en-US-EmmaMultilingualNeural', 'en-US-AndrewMultilingualNeural'],
+    'en-GB': ['en-GB-SoniaNeural', 'en-GB-RyanNeural'],
+  };
+  const EDGE_TTS_URL = 'https://cdn.jsdelivr.net/npm/edge-tts-universal@1.4.0/dist/browser.js';
 
   /** The settings a narration is spoken with: its own, else the composition narrator's. */
   function voiceOf(n, narrator = NARRATOR) {
@@ -180,7 +195,7 @@
 
   /** Same recipe as Composition::narrationHash(): sha256 of text|voice|lang|rate|pitch, 16 hex. */
   async function narrationHash(v) {
-    const data = new TextEncoder().encode([v.text, v.voice, v.lang, num4(v.rate), num4(v.pitch)].join('|'));
+    const data = new TextEncoder().encode([v.engine, v.text, v.voice, v.lang, num4(v.rate), num4(v.pitch)].join('|'));
     const digest = await crypto.subtle.digest('SHA-256', data);
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
   }
@@ -225,8 +240,36 @@
         || inLang.find((x) => x.lang.toLowerCase().replace('_', '-') === lang) || inLang[0] || null;
     },
 
-    /** Speak settings; resolves when the voice ends. */
+    isEdgeBrowser() { return /\bEdg\//.test(navigator.userAgent); },
+
+    /** The neural voice name for the edge engine. */
+    edgeVoice(v) {
+      if (/Neural$/.test(v.voice)) return v.voice;
+      const list = EDGE_VOICES[v.lang] || EDGE_VOICES[Object.keys(EDGE_VOICES).find((k) => k.startsWith(v.lang.split('-')[0]))] || EDGE_VOICES['id-ID'];
+      return (v.voice && list.find((x) => x.toLowerCase().includes(v.voice.toLowerCase()))) || list[0];
+    },
+
+    /** Synthesize with Microsoft neural voices (edge-tts-universal, loaded on demand). Returns an MP3 Blob. */
+    async synthesizeEdge(v) {
+      if (!this.isEdgeBrowser()) {
+        throw new Error('Neural voices (engine "edge") work only in Microsoft Edge. Open Cineva in Edge, or switch the engine to "Browser voice".');
+      }
+      this.edgeModule = this.edgeModule || import(EDGE_TTS_URL);
+      const { EdgeTTS } = await this.edgeModule;
+      const pct = (x) => `${x >= 1 ? '+' : ''}${Math.round((x - 1) * 100)}%`;
+      const hz = (x) => `${x >= 1 ? '+' : ''}${Math.round((x - 1) * 50)}Hz`;
+      const tts = new EdgeTTS(v.text, this.edgeVoice(v), { rate: pct(v.rate), pitch: hz(v.pitch), volume: '+0%' });
+      const result = await tts.synthesize();
+      if (!result.audio || !result.audio.size) throw new Error('The neural voice returned no audio');
+      return result.audio;
+    },
+
+    /** Speak settings; resolves when the voice ends. Edge engine: the matching Online (Natural) voice of the browser. */
     async speak(v) {
+      if (v.engine === 'edge') {
+        const name = this.edgeVoice(v).replace(/^[a-z]{2}-[A-Z]{2}-/, '').replace(/(Multilingual)?Neural$/, '');
+        v = { ...v, voice: name };
+      }
       if (!global.speechSynthesis) throw new Error('This browser has no text-to-speech');
       const voice = this.pick(await this.voices(), v);
       return new Promise((done, fail) => {
@@ -262,73 +305,98 @@
      * Chrome (Google voices): share this tab with "Share tab audio".
      * Edge "Online (Natural)" voices play through the system: share the Entire screen with "Share system audio".
      */
-    async generate(c, { base = '', all = false, onProgress = () => {}, signal } = {}) {
-      const todo = all
-        ? await Promise.all(c.scenes.map(async (scene, index) => {
-          if (!scene.narration || !String(scene.narration.text || '').trim()) return null;
-          const v = voiceOf(scene.narration, c.narrator);
-          return { index, scene, v, hash: await narrationHash(v) };
-        })).then((l) => l.filter(Boolean))
-        : await this.pending(c);
-      if (!todo.length) return { generated: 0 };
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('This browser cannot record its audio (use Chrome or Edge)');
-
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
-        preferCurrentTab: true,
-        selfBrowserSurface: 'include',
-        systemAudio: 'include',
-      });
-      const stopAll = () => stream.getTracks().forEach((t) => t.stop());
-      const audio = stream.getAudioTracks();
-      if (!audio.length) {
-        stopAll();
-        throw new Error('No audio was shared. Chrome: tick "Share tab audio". Edge Online voices: share the Entire screen and tick "Share system audio".');
+    async generate(c, { base = '', all = false, only = null, onProgress = () => {}, signal } = {}) {
+      let todo = [];
+      for (const [index, scene] of c.scenes.entries()) {
+        if (!scene.narration || !String(scene.narration.text || '').trim()) continue;
+        if (only && !only.includes(index)) continue;
+        const v = voiceOf(scene.narration, c.narrator);
+        const hash = await narrationHash(v);
+        if (all || only || !scene.narration.src || scene.narration.hash !== hash) todo.push({ index, scene, v, hash });
       }
-      const recordStream = new MediaStream(audio);
-      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
-      const LEAD = 0.2;
+      if (!todo.length) return { generated: 0, results: [] };
+
+      // the browser engine records the shared audio: ask once for all its scenes
+      let stream = null;
+      let recordStream = null;
+      const needsCapture = todo.some((t) => t.v.engine === 'browser');
+      if (needsCapture) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('This browser cannot record its audio (use Chrome or Edge)');
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+          preferCurrentTab: true,
+          selfBrowserSurface: 'include',
+          systemAudio: 'include',
+        });
+        if (!stream.getAudioTracks().length) {
+          stream.getTracks().forEach((t) => t.stop());
+          throw new Error('No audio was shared. Chrome: tick "Share tab audio". Edge: share the Entire screen and tick "Share system audio".');
+        }
+        recordStream = new MediaStream(stream.getAudioTracks());
+      }
+
       const results = [];
       try {
         for (const [i, item] of todo.entries()) {
           if (signal && signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-          onProgress({ phase: 'speak', done: i, total: todo.length, scene: item.scene.id });
-          const recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
-          const chunks = [];
-          recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-          const stopped = new Promise((done) => { recorder.onstop = done; });
-          recorder.start();
-          await sleep(LEAD * 1000);
-          const t0 = performance.now();
-          await this.speak(item.v);
-          const length = (performance.now() - t0) / 1000;
-          await sleep(300);
-          recorder.stop();
-          await stopped;
-          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-
-          const peak = await peakOf(blob);
-          if (peak < 0.01) {
-            throw new Error(`The recording of "${item.scene.id}" is silent: this voice is not reaching the shared audio. `
-              + 'Edge Online voices: share the Entire screen with "Share system audio". Chrome: share this tab with "Share tab audio".');
-          }
+          onProgress({ phase: 'voice', done: i, total: todo.length, scene: item.scene.id, index: item.index });
+          const out = item.v.engine === 'edge'
+            ? { blob: await this.synthesizeEdge(item.v), lead: 0 }
+            : await this.record(item.v, recordStream);
+          const length = out.length ?? (await durationOf(out.blob));
           const saved = await api(base, 'narration', {
-            composition: c.id, scene: item.scene.id, hash: item.hash, audio: await blobToDataURL(blob),
+            composition: c.id, scene: item.scene.id, hash: item.hash, audio: await blobToDataURL(out.blob),
           });
-          Object.assign(item.scene.narration, { src: saved.src, hash: item.hash, length: +length.toFixed(2), lead: LEAD });
-          results.push({ scene: item.scene.id, length, src: saved.src });
+          Object.assign(item.scene.narration, { src: saved.src, hash: item.hash, length: +length.toFixed(2), lead: out.lead });
+          results.push({ scene: item.scene.id, index: item.index, length, src: saved.src });
+          onProgress({ phase: 'saved', done: i + 1, total: todo.length, scene: item.scene.id, index: item.index });
         }
       } finally {
-        stopAll();
+        if (stream) stream.getTracks().forEach((t) => t.stop());
         this.stop();
       }
       onProgress({ phase: 'done', done: todo.length, total: todo.length });
       return { generated: results.length, results };
     },
+
+    /** Browser engine: speak while recording the shared audio. */
+    async record(v, recordStream) {
+      const LEAD = 0.2;
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+      const recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+      const chunks = [];
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const stopped = new Promise((done) => { recorder.onstop = done; });
+      recorder.start();
+      await sleep(LEAD * 1000);
+      const t0 = performance.now();
+      await this.speak(v);
+      const length = (performance.now() - t0) / 1000;
+      await sleep(300);
+      recorder.stop();
+      await stopped;
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      if ((await peakOf(blob)) < 0.01) {
+        throw new Error('The recording is silent: this voice is not reaching the shared audio. '
+          + 'In Microsoft Edge use the engine "Neural voice (Edge)" instead — no sharing needed.');
+      }
+      return { blob, length, lead: LEAD };
+    },
   };
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function durationOf(blob) {
+    try {
+      const ctx = new (global.AudioContext || global.webkitAudioContext)();
+      const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+      ctx.close();
+      return buffer.duration;
+    } catch {
+      return 0;
+    }
+  }
 
   async function peakOf(blob) {
     try {
@@ -923,6 +991,7 @@
     Exporter,
     Narrator,
     NARRATOR,
+    EDGE_VOICES,
     voiceOf,
     narrationHash,
     narrationTracks,

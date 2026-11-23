@@ -85,13 +85,20 @@ An object or a list of objects:
 
 ## Narration
 
-Voice-over spoken by the browser text-to-speech, one per scene:
+Voice-over, one per scene — written and generated on the **Narrator** page (`/narrator`):
 
 ```json
-"narrator": { "lang": "id-ID", "voice": "Gadis", "rate": 1, "pitch": 1, "delay": 0.4 },
+"narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "rate": 1, "pitch": 1, "delay": 0.4 },
 "scenes": [{ "duration": 4, "narration": "Kopi terbaik dari dataran tinggi Gayo.", "elements": [] }]
 ```
 
-- `voice` is a voice name or part of it (`"Gadis"`, `"Google Bahasa Indonesia"`); empty = the first voice of `lang`.
-- `delay` — seconds after the scene starts. Keep the text short enough for the scene (≈ 2.5 words per second).
-- The voice file is generated in the Studio (**Generate voice**) and stored by the Studio as `src`, `hash`, `length`, `lead`. Do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again.
+| Key | Default | Notes |
+|---|---|---|
+| `engine` | `edge` | `edge` — Microsoft neural voices (`id-ID-GadisNeural`, `id-ID-ArdiNeural`, `jv-ID-SitiNeural`, `su-ID-TutiNeural`, `ms-MY-YasminNeural`, `en-US-AriaNeural`, …), MP3 made in Microsoft Edge · `browser` — a browser voice name or part of it, recorded from the shared tab |
+| `lang` | `id-ID` | language of the voice |
+| `voice` | first voice of `lang` | |
+| `rate`, `pitch` | `1` | speed 0.5–2, pitch 0.5–1.5 |
+| `volume` | `1` | mix level 0–1 |
+| `delay` | `0.3` | seconds after the scene starts |
+
+Keep the text short enough for the scene (≈ 2.5 words per second). The generated file is stored as `src`, `hash`, `length`, `lead` — do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again.
