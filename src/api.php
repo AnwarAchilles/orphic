@@ -158,6 +158,18 @@ Exura::module('GET', 'api/media', function () {
 });
 
 /*
+ * A S S E T S  —  your media library (dist/assets/media): list, upload (raw body), delete
+ */
+Exura::module('GET', 'api/assets', fn() => ['data' => Media::library()]);
+
+Exura::module('POST', 'api/assets', function () {
+  Exura::configure(['mode' => 'production']); // never echo the uploaded bytes back
+  return ['data' => Media::upload((string) ($_GET['name'] ?? 'file'), (string) file_get_contents('php://input'))];
+});
+
+Exura::module('DELETE', 'api/assets', fn() => ['data' => ['removed' => Media::remove((string) ($_GET['src'] ?? Exura::method('src', '')))]]);
+
+/*
  * M U S I C  —  free background music (Openverse: CC0 / Public Domain / CC BY) and the local library
  */
 Exura::module('GET', 'api/music/search', fn() => ['data' => Music::search(

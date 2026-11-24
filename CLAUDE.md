@@ -17,10 +17,10 @@ core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normali
                           Liberation (find kept binaries, shallowest), Music (Openverse search/download, library dist/assets/music + library.json, use()), Mcp/{Server,Tools,Resources,Prompts,RpcException}
 src/                      THE WEB — edit here, then `php cast build` (Rune Crafter, relic-web-exura style):
   index.head.html         <head>
-  index.html              <body>: <exura-studio-page> / <exura-narrator-page> / <exura-music-page> templates
+  index.html              <body>: <exura-studio-page> / <exura-narrator-page> / <exura-music-page> / <exura-assets-page> templates
   index.css               look (tokens, primary #5DA6E0)
   index.js                Keep (localStorage: current composition, no ?composition= in URLs; sessionStorage: cached status/compositions/music, Keep.drop after changes) +
-                          bootStudio/bootNarrator/bootMusic + classes PageStudio/PageNarrator/PageMusic; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
+                          bootStudio/bootNarrator/bootMusic/bootAssets + classes PageStudio/PageNarrator/PageMusic/PageAssets; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
                           (ExuraJS class modules, `static name`, `routed()` → this.router(path) else dom.remove())
   index.php               front door: /api/* → require dist/api.php; static files; else the page
   api.php                 ExuraPHP routes (status, compositions, validate, render/*, narration*, music*, mcp)
@@ -45,6 +45,9 @@ Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved 
 
 ## Media & finish
 `image`/`video` src = URL or path under dist/; with the server online (`Cineva.MEDIA.proxy`) they load via `GET /api/media?src=` (`core/Media.php`: remote → dist/assets/media/remote/<sha1>.<ext>, byte-range streaming; Render::asset uses it for FFmpeg audio). Video: one <video> per element id, `videoTime` (trim/speed/loop), `renderExact(frame)` seeks visible videos then draws (Exporter + paused preview), `playVideos` in real time; `volume>0` → `videoTracks` (PHP + JS, `end` → atrim). Fonts: any non-local fontFamily + `fonts: ["Name"]` load from Google Fonts per family (weights used; fallback plain family). Safe area (default 6%/8%, portrait 7%/10%; `safe:false`): text wraps at safe width, shrinks long words, `keepSafe` pulls boxes inside unless x/y animated; Studio ▭ = `engine.guides`. Finish order: scene → `drawLens` (bloom ¼-size blur, aberration via channel buffers, flare, leak) → `applyGrade` (`gradeOf`: GRADES presets + adjustments + washes + fade) → overlay → guides. GRADES/LENS lists in PHP + JS.
+
+## Assets page (/assets)
+`Media::library()` lists dist/assets/media/* + remote/ (not proxy/), `Media::upload(name, bytes)` (raw body `POST /api/assets?name=`, slug name, never overwrites), `Media::remove(src)` (`DELETE /api/assets?src=`). UI: drag & drop / Upload, filter by kind, Add to scene (background full frame / center / left / right via `cell`) or Use as music, Copy path. Saves the composition at once.
 
 ## Performance
 Preview draws at `engine.scale` (Studio "Full/Half/Quarter", default Half, Keep 'quality'): canvas = composition × scale, `renderTime` sets `setTransform(scale)`; post effects (lens/grade/overlay/guides/buffers) work in device pixels; filter blur + shadow lengths × scale. Export/snapshot go through `withoutGuides` → scale 1. Videos load as FFmpeg edit proxies: `api/media?src=&h=<composition height>` → `Media::proxy` (H.264, ≤h, -g 12, no audio, dist/assets/media/proxy/) — fast seeking; original kept for audio/FFmpeg. Measured: heavy noir+lens 1080p 70 ms/frame → half 16 ms.
@@ -71,4 +74,4 @@ Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `d
 Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (dist/index.php + dist/api.php are git-ignored), push to `main`. Keep README (tutorial + cast reference) and `COMPOSITION.md` (root) in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
 
 ## Open ideas
-Media upload (drag & drop images/videos/audio in the Studio → dist/assets/media, POST /api/media, list + pick in the inspector) · Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.
+Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.

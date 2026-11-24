@@ -106,7 +106,7 @@ Open <http://127.0.0.1:8000> (or your public address).
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Studio / Narrator / Music** · status dots for API and FFmpeg |
+| **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Studio / Narrator / Music / Assets** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **Full / Half / Quarter** preview quality (export is always full size) · **▭** safe area guides · **⛶** / `F` / double-click = full screen |
 | **Timeline** (bottom) | One block per scene — click to jump · **▶** play from it · **−/+** duration (click the number to type) · **⧉** duplicate · **✕** delete · **＋ Scene** adds one. Changes go into the JSON; **Save** keeps them |
@@ -206,6 +206,10 @@ Open the **Music** tab (`/music`): search free music on [Openverse](https://open
 - **CC BY** tracks need the artist credited: the Music page shows the credit line with a **Copy** button — put it in the video description or an end card.
 - Your own files: drop MP3/OGG/WAV files into `dist/assets/music/`.
 - From the terminal: `php cast music --search="calm piano"`, `php cast music --use=<id> --id=<composition>`; from an AI: `cineva_search_music`, `cineva_add_music`.
+
+### Your media (Assets)
+
+Open the **Assets** tab (`/assets`): drop images, videos or audio on the page (or press **Upload**) — they are kept in `dist/assets/media/`. Each file can be **added to a scene** (behind everything as a full-frame background, in the middle, or on the left / right half) or, for audio, **used as the music**; **Copy** gives the path to write in the JSON (`"src": "assets/media/photo.jpg"`). Copies cached from URLs are listed too.
 
 ### 8. Connect an AI (MCP)
 
@@ -445,6 +449,10 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | POST | `/api/music/download` | Download an Openverse track into the library (`id`) |
 | POST | `/api/music/use` | Set a library track as a composition's music (`composition`, `file`, `volume`, `duck`, …) |
 | DELETE | `/api/music?file=` | Delete a library file |
+| GET | `/api/assets` | Your media (dist/assets/media + cached URLs) |
+| POST | `/api/assets?name=` | Upload a file (raw body) |
+| DELETE | `/api/assets?src=` | Delete a media file |
+| GET | `/api/media?src=&h=` | A media file with byte ranges (URLs cached; `h` = video edit proxy) |
 | POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
 | GET | `/api/render/job?job=` · `/api/render/file?job=` · `/api/renders` | Job status · output file · history |
 | POST | `/api/mcp` | MCP (JSON-RPC 2.0) |

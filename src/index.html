@@ -11,6 +11,7 @@
         <a href="./" class="active">Studio</a>
         <a href="narrator" id="tab-narrator">Narrator</a>
         <a href="music" id="tab-music">Music</a>
+        <a href="assets">Assets</a>
       </nav>
     </div>
 
@@ -127,6 +128,7 @@
         <a href="./" id="tab-studio">Studio</a>
         <a href="narrator" class="active">Narrator</a>
         <a href="music" id="tab-music">Music</a>
+        <a href="assets">Assets</a>
       </nav>
     </div>
 
@@ -213,6 +215,7 @@
         <a href="./" id="tab-studio">Studio</a>
         <a href="narrator" id="tab-narrator">Narrator</a>
         <a href="music" class="active">Music</a>
+        <a href="assets">Assets</a>
       </nav>
     </div>
     <div class="library"><select id="picker" aria-label="Composition"></select></div>
@@ -251,3 +254,64 @@
     </section>
   </main>
 </exura-music-page>
+
+<exura-assets-page>
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="./">Studio</a>
+        <a href="narrator">Narrator</a>
+        <a href="music">Music</a>
+        <a href="assets" class="active">Assets</a>
+      </nav>
+    </div>
+    <div class="library"><select id="asset-picker" aria-label="Composition"></select></div>
+    <div class="status">
+      <span class="dot" id="asset-dot"></span><span class="muted">API</span>
+    </div>
+  </header>
+
+  <main class="narrator-page assets-page">
+
+    <!-- U S E   I N -->
+    <aside class="panel">
+      <div class="panel-head"><span text="bold">Use in</span></div>
+      <div class="export">
+        <label class="field">
+          <span class="muted">Scene</span>
+          <select id="asset-scene" aria-label="Scene"></select>
+        </label>
+        <label class="field">
+          <span class="muted">Images and videos go</span>
+          <select id="asset-mode" aria-label="Placement">
+            <option value="background">behind everything, full frame</option>
+            <option value="center">in the middle (on top)</option>
+            <option value="left">left half</option>
+            <option value="right">right half</option>
+          </select>
+        </label>
+        <div class="note small">Audio becomes the composition's background music (looped, faded, quieter under the narration).</div>
+        <div class="note small" id="asset-target"></div>
+        <a class="small" href="./">Open in the Studio →</a>
+      </div>
+    </aside>
+
+    <!-- L I B R A R Y -->
+    <section class="panel scenes-panel">
+      <div class="panel-head">
+        <div class="asset-filters" id="asset-filters">
+          <button class="on" data-kind="">All</button>
+          <button data-kind="image">Images</button>
+          <button data-kind="video">Videos</button>
+          <button data-kind="audio">Audio</button>
+        </div>
+        <label button="primary sm" class="upload-button">Upload<input type="file" id="asset-file" multiple accept="image/*,video/*,audio/*" hidden></label>
+      </div>
+      <div class="dropzone" id="asset-drop">Drop images, videos or audio here — they are kept in <code>dist/assets/media/</code></div>
+      <div class="note small summary-note" id="asset-note">Your files, plus the copies Cineva cached from URLs.</div>
+      <div class="asset-grid" id="asset-grid"></div>
+    </section>
+  </main>
+</exura-assets-page>

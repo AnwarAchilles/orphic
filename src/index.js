@@ -7,6 +7,7 @@
  *   <exura-studio-page>     PageStudio     /            editor · stage · timeline · export
  *   <exura-narrator-page>   PageNarrator   /narrator    voice-over, scene by scene
  *   <exura-music-page>      PageMusic      /music       free background music (Openverse)
+ *   <exura-assets-page>     PageAssets     /assets      your media: upload, preview, add to a scene
  * A link is a plain <a href="narrator">: the server answers the same page, the matching module
  * boots, the others are removed (so their ids never clash).
  */
@@ -1282,6 +1283,156 @@ function bootMusic() {
 }
 
 
+/* bootAssets — the page as it boots (runs only on its route) */
+function bootAssets() {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const esc = Exura.escape;
+  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const A = { comp: null, list: [], kind: '' };
+
+  const say = (html, kind = '') => { $('#asset-note').innerHTML = kind ? `<span class="${kind}">${html}</span>` : html; };
+  const size = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+  async function open(id) {
+    const c = await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET');
+    delete c.schema;
+    delete c.duration;
+    A.comp = c;
+    Keep.use(c.id);
+    $('#asset-scene').innerHTML = (c.scenes || []).map((s, i) => `<option value="${i}">${i + 1}. ${esc(s.id || 'scene')}</option>`).join('');
+    $('#asset-target').innerHTML = `Adding to <b>${esc(c.title || c.id)}</b> — saved at once.`;
+  }
+
+  async function refresh(fresh) {
+    if (fresh) Keep.drop('cache.assets');
+    A.list = await Keep.fresh('assets', () => api('assets', null, 'GET'), 30000);
+    paint();
+  }
+
+  function card(a) {
+    const thumb = a.kind === 'image'
+      ? `<img src="${esc(a.src)}" alt="" loading="lazy">`
+      : a.kind === 'video'
+        ? `<video src="${esc(a.src)}#t=0.5" muted preload="metadata" playsinline></video>`
+        : '<div class="asset-audio">♪</div>';
+    return `<div class="asset-card" data-src="${esc(a.src)}">
+      <div class="asset-thumb">${thumb}<span class="asset-kind">${esc(a.kind)}</span></div>
+      <div class="asset-name" title="${esc(a.src)}">${esc(a.remote ? 'cached from a URL' : a.file)}</div>
+      <div class="asset-meta">${size(a.bytes)}${a.kind === 'audio' ? `<audio src="${esc(a.src)}" controls preload="none"></audio>` : ''}</div>
+      <div class="asset-actions">
+        <button button="primary sm" data-act="use">${a.kind === 'audio' ? 'Use as music' : 'Add to scene'}</button>
+        <button button="sm" data-act="copy" title="Copy the path for the JSON">Copy</button>
+        <button button="sm" data-act="delete" title="Delete the file">✕</button>
+      </div>
+    </div>`;
+  }
+
+  function paint() {
+    const list = A.list.filter((a) => !A.kind || a.kind === A.kind);
+    $('#asset-grid').innerHTML = list.length ? list.map(card).join('')
+      : '<div class="note small">Nothing here yet — drop files above, or press Upload.</div>';
+  }
+
+  async function upload(files) {
+    let done = 0;
+    for (const file of files) {
+      say(`Uploading ${esc(file.name)} (${done + 1}/${files.length})…`);
+      try {
+        const res = await fetch(`api/assets?name=${encodeURIComponent(file.name)}`, {
+          method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file,
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.error) throw new Error((json.error && json.error.message) || `HTTP ${res.status}`);
+        done++;
+      } catch (e) {
+        say(`${esc(file.name)}: ${esc(e.message)}`, 'warn');
+      }
+    }
+    await refresh(true);
+    if (done) say(`${done} file(s) uploaded. Press <b>Add to scene</b> or copy the path into the JSON.`);
+  }
+
+  /** Put an asset into the composition and save it. */
+  async function use(src) {
+    const a = A.list.find((x) => x.src === src);
+    if (!a || !A.comp) return;
+    const c = A.comp;
+    if (a.kind === 'audio') {
+      c.audio = (c.audio || []).filter((t) => !t.music);
+      c.audio.unshift({ src, music: true, start: 0, volume: 0.35, fadeIn: 1.5, fadeOut: 2.5, loop: true, duck: 0.35, title: a.file });
+    } else {
+      const i = Number($('#asset-scene').value) || 0;
+      const scene = c.scenes[i];
+      if (!scene) return;
+      const mode = $('#asset-mode').value;
+      const el = { type: a.kind, src, fit: 'cover' };
+      if (a.kind === 'video') el.loop = true;
+      if (mode === 'background') Object.assign(el, { x: '50%', y: '50%', width: '100%', height: '100%' });
+      if (mode === 'center') Object.assign(el, { cell: [3, 10, 2, 11], fit: 'contain', in: 'fade' });
+      if (mode === 'left') Object.assign(el, { cell: [1, 6, 1, 12], radius: 24, in: 'fade' });
+      if (mode === 'right') Object.assign(el, { cell: [7, 12, 1, 12], radius: 24, in: 'fade' });
+      scene.elements = scene.elements || [];
+      if (mode === 'background') scene.elements.unshift(el); else scene.elements.push(el);
+    }
+    try {
+      const saved = await api('composition', c);
+      delete saved.schema;
+      delete saved.duration;
+      A.comp = saved;
+      Keep.drop('cache.compositions');
+      say(a.kind === 'audio'
+        ? `<b>${esc(a.file)}</b> is the music of ${esc(c.title || c.id)} now. Fine-tune it on the Music page.`
+        : `Added to scene <b>${esc(c.scenes[Number($('#asset-scene').value) || 0].id)}</b>. <a href="./">See it in the Studio →</a>`);
+    } catch (e) {
+      say(`Not saved: ${esc(e.message)}`, 'warn');
+    }
+  }
+
+  // wiring
+  $('#asset-filters').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kind]');
+    if (!b) return;
+    A.kind = b.dataset.kind;
+    document.querySelectorAll('#asset-filters button').forEach((x) => x.classList.toggle('on', x === b));
+    paint();
+  });
+  $('#asset-file').addEventListener('change', (e) => { upload([...e.target.files]); e.target.value = ''; });
+  const drop = $('#asset-drop');
+  ['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('over'); }));
+  document.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });
+  $('#asset-grid').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const src = b.closest('.asset-card').dataset.src;
+    if (b.dataset.act === 'use') return use(src);
+    if (b.dataset.act === 'copy') return navigator.clipboard.writeText(src).then(() => say(`Copied <code>${esc(src)}</code> — use it as "src" in the JSON.`));
+    if (b.dataset.act === 'delete' && confirm(`Delete ${src}?`)) {
+      await api(`assets?src=${encodeURIComponent(src)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
+      refresh(true);
+    }
+  });
+  $('#asset-picker').addEventListener('change', (e) => open(e.target.value).catch((err) => say(esc(err.message), 'warn')));
+
+  (async function boot() {
+    let list = [];
+    try {
+      list = await Keep.fresh('compositions', () => api('compositions', null, 'GET'));
+      $('#asset-dot').classList.add('on');
+    } catch (e) {
+      say('The API is offline — start <code>php cast start</code>.', 'warn');
+      return;
+    }
+    const remembered = Keep.current();
+    const wanted = list.some((c) => c.id === remembered) ? remembered : (list[0] && list[0].id);
+    $('#asset-picker').innerHTML = list.map((c) => `<option value="${esc(c.id)}"${c.id === wanted ? ' selected' : ''}>${esc(c.title || c.id)}</option>`).join('');
+    if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
+    await refresh(false).catch((e) => say(esc(e.message), 'warn'));
+  })();
+}
+
 /* P A G E S */
 
 /** Boot `page` when one of `paths` matches the address; otherwise remove its template. */
@@ -1304,6 +1455,12 @@ class PageNarrator {
 }
 Exura.module(PageNarrator);
 
+class PageAssets {
+  static name = 'assets-page';
+  static async start() { routed(this, ['/assets', '/assets/'], bootAssets); }
+}
+Exura.module(PageAssets);
+
 class PageMusic {
   static name = 'music-page';
   static async start() { routed(this, ['/music', '/music/'], bootMusic); }
@@ -1314,11 +1471,12 @@ Exura.module(PageMusic);
 class Pages {
   static start() {
     Exura.dom('body').attr('dark', '');
-    const known = ['/', '/index.php', '/narrator', '/narrator/', '/music', '/music/'];
+    const known = ['/', '/index.php', '/narrator', '/narrator/', '/music', '/music/', '/assets', '/assets/'];
     if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
     PageStudio.start();
     PageNarrator.start();
     PageMusic.start();
+    PageAssets.start();
   }
 }
 

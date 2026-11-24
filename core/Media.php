@@ -129,6 +129,72 @@ class Media
     exit;
   }
 
+  /** The kind of a file by its extension: image, video, audio — or null. */
+  public static function kind(string $file): ?string
+  {
+    $type = self::TYPES[strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? '';
+    return $type ? strtok($type, '/') : null;
+  }
+
+  /**
+   * The asset library: files in dist/assets/media/ (uploads and your own files) plus the copies cached
+   * from URLs (remote/). Proxies are left out.
+   */
+  public static function library(): array
+  {
+    $root = Cineva::path('dist/assets/media');
+    $list = [];
+    foreach (['' => false, '/remote' => true] as $sub => $remote) {
+      foreach (glob($root . $sub . '/*') ?: [] as $file) {
+        $kind = is_file($file) ? self::kind($file) : null;
+        if (!$kind || str_ends_with($file, '.part')) {
+          continue;
+        }
+        $list[] = [
+          'file' => basename($file),
+          'src' => 'assets/media' . $sub . '/' . basename($file),
+          'kind' => $kind,
+          'bytes' => filesize($file),
+          'time' => filemtime($file),
+          'remote' => $remote,
+        ];
+      }
+    }
+    usort($list, fn($a, $b) => [$a['remote'], -$a['time']] <=> [$b['remote'], -$b['time']]);
+    return $list;
+  }
+
+  /** Save an uploaded file (raw bytes) into dist/assets/media/, never overwriting. Returns its entry. */
+  public static function upload(string $name, string $bytes): array
+  {
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if (!isset(self::TYPES[$ext]) || $ext === 'svg') {
+      throw new \InvalidArgumentException('Unsupported file type .' . $ext . ' (images, videos and audio only)');
+    }
+    if (strlen($bytes) < 16) {
+      throw new \InvalidArgumentException('The file arrived empty (too large for the server?)');
+    }
+    $dir = Cineva::path('dist/assets/media');
+    if (!is_dir($dir)) {
+      mkdir($dir, 0775, true);
+    }
+    $base = Composition::slug(pathinfo($name, PATHINFO_FILENAME)) ?: 'file';
+    $file = "$base.$ext";
+    for ($n = 2; is_file("$dir/$file"); $n++) {
+      $file = "$base-$n.$ext";
+    }
+    file_put_contents("$dir/$file", $bytes);
+    return ['file' => $file, 'src' => "assets/media/$file", 'kind' => self::kind($file), 'bytes' => strlen($bytes), 'time' => time(), 'remote' => false];
+  }
+
+  /** Delete a library file (src relative to dist/, inside assets/media/). */
+  public static function remove(string $src): bool
+  {
+    $root = realpath(Cineva::path('dist/assets/media'));
+    $file = realpath(Cineva::path('dist/' . ltrim($src, '/')));
+    return $root && $file && str_starts_with($file, $root) && is_file($file) && unlink($file);
+  }
+
   private static function key(string $url): string
   {
     return substr(sha1($url), 0, 20);
