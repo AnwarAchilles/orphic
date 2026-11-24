@@ -51,6 +51,41 @@ class Media
     return ($file && $root && str_starts_with($file, $root) && is_file($file)) ? $file : null;
   }
 
+  public const VIDEO = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv', 'avi'];
+
+  /**
+   * An edit proxy of a video for the canvas: H.264, no taller than $height, a keyframe every 12 frames
+   * (seeking a frame decodes ≤ 12 frames instead of a whole long GOP), no audio, faststart.
+   * Made once with FFmpeg and kept in dist/assets/media/proxy/; without FFmpeg the original is used.
+   */
+  public static function proxy(string $file, int $height): string
+  {
+    $height = max(144, min($height ?: 1080, 2160));
+    $ffmpeg = Cineva::ffmpeg();
+    if (!$ffmpeg || !in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), self::VIDEO, true)) {
+      return $file;
+    }
+    $dir = Cineva::path('dist/assets/media/proxy');
+    if (!is_dir($dir)) {
+      mkdir($dir, 0775, true);
+    }
+    $out = $dir . '/' . substr(sha1($file . '|' . filesize($file) . '|' . filemtime($file)), 0, 20) . "-{$height}p.mp4";
+    if (is_file($out)) {
+      return $out;
+    }
+    $part = substr($out, 0, -4) . '.part.mp4';
+    @set_time_limit(0);
+    [$code] = Render::run([$ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', $file,
+      '-vf', "scale=-2:'min($height,ih)'", '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
+      '-g', '12', '-keyint_min', '12', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', $part]);
+    if ($code !== 0 || !is_file($part) || filesize($part) < 1024) {
+      @unlink($part);
+      return $file;
+    }
+    rename($part, $out);
+    return $out;
+  }
+
   /** Send a file with byte-range support, then stop. */
   public static function stream(string $file): never
   {

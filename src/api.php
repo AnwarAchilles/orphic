@@ -151,6 +151,9 @@ Exura::module('GET', 'api/media', function () {
   if (!$file) {
     Exura::return(['error' => ['message' => 'Media not found (or the download failed)']], 404);
   }
+  if (isset($_GET['h'])) {
+    $file = Media::proxy($file, (int) $_GET['h']); // videos: the light, seekable edit proxy
+  }
   Media::stream($file);
 });
 

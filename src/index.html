@@ -64,6 +64,11 @@
         <input type="range" id="scrubber" min="0" max="0" value="0" step="1" aria-label="Timeline">
         <span class="time" id="time">00:00.00 / 00:00.00</span>
         <span class="frame muted" id="frame">0 / 0</span>
+        <select id="quality" title="Preview quality — export is always full size" aria-label="Preview quality">
+          <option value="1">Full</option>
+          <option value="0.5">Half</option>
+          <option value="0.25">Quarter</option>
+        </select>
         <button button="sm" id="btn-guides" title="Show the safe area (preview only, never exported)">▭</button>
         <button button="sm" id="btn-full" title="Full screen (F)">⛶</button>
       </div>

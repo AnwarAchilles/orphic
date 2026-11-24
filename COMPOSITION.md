@@ -232,7 +232,7 @@ Order of the finish: scene → lens → grade → overlay (grain, vignette, lett
 
 ## Elements
 
-Media (`image`, `video`, audio) can be a URL: the Cineva server downloads it once into `dist/assets/media/remote/` and serves it with byte ranges (`/api/media?src=`), so videos seek frame by frame and exports never break on another site's CORS. Videos are drawn **frame-exact** in the export (each frame seeks the video first).
+Media (`image`, `video`, audio) can be a URL: the Cineva server downloads it once into `dist/assets/media/remote/` and serves it with byte ranges (`/api/media?src=`), so videos seek frame by frame and exports never break on another site's CORS. Videos are drawn **frame-exact** in the export (each frame seeks the video first). With FFmpeg installed, the server makes a light **edit proxy** of each video once (H.264, no taller than the composition, a keyframe every 12 frames) so seeking and preview stay fast; the original file is still used for the video's sound.
 
 | Type | Properties |
 |---|---|

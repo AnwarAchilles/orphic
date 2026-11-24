@@ -332,10 +332,12 @@
    * remote files in dist/assets/media/remote/ and answers byte ranges, so videos seek and the canvas
    * is never tainted by another origin. Without the server, the original URL is used.
    */
-  const MEDIA = { proxy: false };
+  const MEDIA = { proxy: false, height: 1080 };
   function mediaSrc(src, kind = 'image') {
     if (!src || !MEDIA.proxy || /^(data|blob):/.test(src)) return src;
-    if (/^https?:\/\//i.test(src) || kind === 'video') return `api/media?src=${encodeURIComponent(src)}`;
+    // videos: an edit proxy made by FFmpeg (no taller than the composition, a keyframe every 12 frames → fast seeking)
+    if (kind === 'video') return `api/media?src=${encodeURIComponent(src)}&h=${MEDIA.height}`;
+    if (/^https?:\/\//i.test(src)) return `api/media?src=${encodeURIComponent(src)}`;
     return src;
   }
 
@@ -956,6 +958,7 @@
       this.videos = new Map(); // element id → <video>
       this.buffers = [];
       this.guides = false;     // Studio preview: draw the safe area (never exported)
+      this.scale = 1;          // preview quality: the canvas is drawn at scale × the composition size (export = 1)
       this.safe = null;
       this.paths = new Map();
       this.grain = [];
@@ -967,8 +970,9 @@
       this.source = normalize(input); // the document as written (sent to the server)
       const c = this.prepare(normalize(input));
       this.composition = c;
-      this.canvas.width = c.width;
-      this.canvas.height = c.height;
+      this.canvas.width = Math.max(2, Math.round(c.width * this.scale));
+      this.canvas.height = Math.max(2, Math.round(c.height * this.scale));
+      MEDIA.height = c.height;
 
       let at = 0;
       this.timeline = c.scenes.map((scene, index) => {
@@ -1021,6 +1025,14 @@
         });
       });
       return out;
+    }
+
+    /** Preview quality: 1 = full size, 0.5 = half (4× fewer pixels to draw, effects and grade included). */
+    setScale(scale) {
+      this.scale = Math.min(Math.max(Number(scale) || 1, 0.1), 1);
+      if (!this.composition) return;
+      this.canvas.width = Math.max(2, Math.round(this.composition.width * this.scale));
+      this.canvas.height = Math.max(2, Math.round(this.composition.height * this.scale));
     }
 
     get fps() { return this.composition ? this.composition.fps : 30; }
@@ -1126,7 +1138,7 @@
           v.preload = 'auto';
           v.crossOrigin = 'anonymous';
           v.src = mediaSrc(e.src, 'video');
-          if (await wait(v, 'loadeddata', 'error', 30000)) this.videos.set(e.id, v);
+          if (await wait(v, 'loadeddata', 'error', 300000)) this.videos.set(e.id, v); // the first time, the server downloads + makes the proxy
           else console.warn(`Cineva: video "${e.src}" could not load`);
         }),
       ]);
@@ -1221,7 +1233,7 @@
       const c = this.composition;
       const ctx = this.ctx;
       if (!c) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0); // composition units → device pixels
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       ctx.filter = 'none';
@@ -1248,7 +1260,7 @@
 
     /** An offscreen canvas the size of the frame (reused). */
     buffer(i, copy = true) {
-      const { width: W, height: H } = this.composition;
+      const W = this.canvas.width, H = this.canvas.height; // device pixels (preview may be scaled down)
       let b = this.buffers[i];
       if (!b) b = this.buffers[i] = document.createElement('canvas');
       if (b.width !== W || b.height !== H) { b.width = W; b.height = H; }
@@ -1265,7 +1277,7 @@
     /** Color grading over the whole frame: adjustments, color washes, lifted blacks. */
     applyGrade(g) {
       if (!g) return;
-      const ctx = this.ctx, { width: W, height: H } = this.composition;
+      const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const f = [];
@@ -1304,7 +1316,7 @@
      */
     drawLens(L, time) {
       if (!L || !Object.keys(L).length) return;
-      const ctx = this.ctx, { width: W, height: H } = this.composition, k = H / 1080;
+      const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height, k = H / 1080;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (L.bloom > 0) {
@@ -1390,13 +1402,13 @@
 
     /** Studio preview only: the safe area (dashed) and the centre lines. */
     drawGuides() {
-      const ctx = this.ctx, { width: W, height: H } = this.composition;
+      const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height, sc = this.scale;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.strokeStyle = 'rgba(93,166,224,.85)';
       ctx.lineWidth = Math.max(1, H / 540);
       ctx.setLineDash([12 * H / 1080, 8 * H / 1080]);
-      if (this.safe) ctx.strokeRect(this.safe.x, this.safe.y, W - 2 * this.safe.x, H - 2 * this.safe.y);
+      if (this.safe) ctx.strokeRect(this.safe.x * sc, this.safe.y * sc, W - 2 * this.safe.x * sc, H - 2 * this.safe.y * sc);
       ctx.strokeStyle = 'rgba(93,166,224,.35)';
       ctx.beginPath();
       ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
@@ -1444,8 +1456,8 @@
           prev();
           return layer(next, () => { ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.hypot(W, H) / 2 * p, 0, Math.PI * 2); ctx.clip(); });
         case 'blur':
-          layer(prev, () => { ctx.filter = `blur(${p * 40}px)`; });
-          return layer(next, () => { ctx.globalAlpha = p; ctx.filter = `blur(${(1 - p) * 40}px)`; });
+          layer(prev, () => { ctx.filter = `blur(${p * 40 * this.scale}px)`; });
+          return layer(next, () => { ctx.globalAlpha = p; ctx.filter = `blur(${(1 - p) * 40 * this.scale}px)`; });
         case 'flash': case 'dip':
           (p < 0.5 ? prev : next)();
           ctx.save();
@@ -1593,7 +1605,7 @@
     /** Film look over the whole frame: vignette, grain, scanlines, tint, letterbox. */
     drawOverlay(o, time) {
       if (!o || !Object.keys(o).length) return;
-      const ctx = this.ctx, { width: W, height: H } = this.composition;
+      const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.filter = 'none';
@@ -1740,18 +1752,19 @@
       ctx.globalAlpha *= clamp01((p.opacity ?? 1) * d.opacity);
       if (ctx.globalAlpha <= 0.001) return;
       const blur = (Number(p.blur) || 0) + d.blur;
-      if (blur > 0.05) ctx.filter = `blur(${blur}px)`;
+      const sc = this.scale; // filter and shadow lengths are device pixels
+      if (blur > 0.05) ctx.filter = `blur(${blur * sc}px)`;
       if (p.shadow) {
         ctx.shadowColor = p.shadow.color ?? 'rgba(0,0,0,.5)';
-        ctx.shadowBlur = p.shadow.blur ?? 20;
-        ctx.shadowOffsetX = p.shadow.x ?? 0;
-        ctx.shadowOffsetY = p.shadow.y ?? 0;
+        ctx.shadowBlur = (p.shadow.blur ?? 20) * sc;
+        ctx.shadowOffsetX = (p.shadow.x ?? 0) * sc;
+        ctx.shadowOffsetY = (p.shadow.y ?? 0) * sc;
       }
       if (p.glow) {
         const g = typeof p.glow === 'object' ? p.glow : { blur: Number(p.glow) };
         const own = [p.color, p.fill, p.stroke].find((v) => typeof v === 'string' && v !== 'none');
         ctx.shadowColor = g.color ?? own ?? this.theme.colors.primary;
-        ctx.shadowBlur = g.blur ?? 24;
+        ctx.shadowBlur = (g.blur ?? 24) * sc;
         ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
       }
 
@@ -1971,7 +1984,7 @@
         if (ud.opacity <= 0.001 || ud.typed <= 0) return;
         ctx.save();
         ctx.globalAlpha = base * clamp01(ud.opacity);
-        if (ud.blur > 0.05) ctx.filter = `blur(${(Number(p.blur) || 0) + ud.blur}px)`;
+        if (ud.blur > 0.05) ctx.filter = `blur(${((Number(p.blur) || 0) + ud.blur) * this.scale}px)`;
         if (fx.mask || ud.reveal < 1) this.clipBox(ub, fx.mask ? 1 : ud.reveal, ud.dir, fx.mask);
         const cx = u.x + u.w / 2;
         ctx.translate(cx, u.y);
@@ -2419,10 +2432,11 @@
 
   /** Export never shows the Studio guides. */
   async function withoutGuides(engine, run) {
-    const guides = engine.guides;
+    const guides = engine.guides, scale = engine.scale;
     engine.guides = false;
+    engine.setScale(1); // export is always full size
     engine.playVideos(0, false);
-    try { return await run(); } finally { engine.guides = guides; }
+    try { return await run(); } finally { engine.guides = guides; engine.setScale(scale); }
   }
 
   const Exporter = {
@@ -2563,11 +2577,10 @@
 
     /** One frame as a PNG blob. */
     async snapshot(engine, frame) {
-      const guides = engine.guides;
-      engine.guides = false;
-      await engine.renderExact(frame);
-      engine.guides = guides;
-      return canvasBlob(engine.canvas, 'image/png');
+      return withoutGuides(engine, async () => {
+        await engine.renderExact(frame);
+        return canvasBlob(engine.canvas, 'image/png');
+      });
     },
   };
 

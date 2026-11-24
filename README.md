@@ -108,7 +108,7 @@ Open <http://127.0.0.1:8000> (or your public address).
 |---|---|
 | **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Studio / Narrator / Music** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
-| **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **▭** safe area guides · **⛶** / `F` / double-click = full screen |
+| **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **Full / Half / Quarter** preview quality (export is always full size) · **▭** safe area guides · **⛶** / `F` / double-click = full screen |
 | **Timeline** (bottom) | One block per scene — click to jump · **▶** play from it · **−/+** duration (click the number to type) · **⧉** duplicate · **✕** delete · **＋ Scene** adds one. Changes go into the JSON; **Save** keeps them |
 | **Settings** (right) | Title, grade, Google Fonts, safe area, theme and frame rate — change them here, the JSON follows · format, duration, frames, scenes, audio |
 | **Narration** (right) | How many scenes still need a voice · **Open Narrator →** |

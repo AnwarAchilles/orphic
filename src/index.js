@@ -580,6 +580,15 @@ function bootStudio() {
     $('#btn-start').addEventListener('click', () => player.seek(0));
     $('#btn-end').addEventListener('click', () => player.seek(Studio.engine.totalFrames - 1));
     $('#btn-full').addEventListener('click', toggleFullscreen);
+    // preview quality: fewer pixels to draw while editing; export always renders full size
+    const quality = $('#quality');
+    quality.value = String(Keep.read('quality', localStorage) ?? 0.5);
+    Studio.engine.setScale(Number(quality.value));
+    quality.addEventListener('change', () => {
+      Keep.write('quality', Number(quality.value), localStorage);
+      Studio.engine.setScale(Number(quality.value));
+      Studio.engine.renderExact(Studio.player.frame);
+    });
     $('#btn-guides').addEventListener('click', (e) => {
       Studio.engine.guides = !Studio.engine.guides;
       e.currentTarget.classList.toggle('on', Studio.engine.guides);
