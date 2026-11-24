@@ -22,5 +22,6 @@ storage/voice-test.mp3
 dist/assets/music/
 dist/api.php
 dist/index.php
+dist/assets/media
 dist/assets/media/remote/
 dist/assets/media/proxy/
