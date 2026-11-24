@@ -2,8 +2,6 @@
 
 **Programmatic Video Framework** — create videos through code.
 
-**PREPARE TO CHANGE NAME PROJECT TO : ORPHIC**
-
 Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Orphic is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
 Built on the DEVNEET ecosystem: **Rune** (the `cast` CLI), **ExuraCSS** + **ExuraJS** (the Studio), **ExuraPHP** (the HTTP API), with native HTML, CSS and JavaScript underneath.
@@ -35,15 +33,19 @@ JSON composition ──► Studio preview ──► Render video ──► FFmpe
 
 ## Requirements
 
-| Need | For | Get it |
+| Requirement | For | Get it |
 |---|---|---|
-| **PHP 8.2+** with `curl` | everything | [php.net](https://www.php.net/downloads) |
-| **Composer** | installing Rune | [getcomposer.org](https://getcomposer.org) |
-| **FFmpeg** | exporting video | Windows: `php cast ffmpeg --install` · macOS: `brew install ffmpeg` · Linux: `sudo apt install ffmpeg` |
-| A domain on **Cloudflare** *(optional)* | using Orphic from Claude.ai | any domain whose DNS is on Cloudflare (free plan is fine) |
+| **Git** | Everything | [git-scm.com](https://git-scm.com/) |
+| **PHP 8.2+** with `curl` | Everything | [php.net](https://www.php.net/downloads) |
+| **Composer** | Installing Rune | [getcomposer.org](https://getcomposer.org/) |
+| **A public domain configured with Cloudflare** | MCP / Orphic integration | [cloudflare.com](https://www.cloudflare.com/) |
 
-`cloudflared` (the tunnel) and FFmpeg on Windows are downloaded for you by **Rune Liberation** into `@liberation/`.
+Everything else is handled by **Rune Liberation**:
 
+- **FFmpeg** — downloaded when needed for video exporting.
+- **cloudflared** — downloaded and configured for MCP tunneling through Cloudflare.
+
+> **Note:** A public domain with DNS managed by Cloudflare is required for MCP integration and Orphic usage with Claude.ai. Cloudflare's free plan is sufficient.
 ---
 
 ## Quick Start
