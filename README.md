@@ -209,7 +209,7 @@ Open the **Music** tab (`/music`): search free music on [Openverse](https://open
 
 ### Your media (Assets)
 
-Open the **Assets** tab (`/assets`): drop images, videos or audio on the page (or press **Upload**) — they are kept in `dist/assets/media/`. Each file can be **added to a scene** (behind everything as a full-frame background, in the middle, or on the left / right half) or, for audio, **used as the music**; **Copy** gives the path to write in the JSON (`"src": "assets/media/photo.jpg"`). Copies cached from URLs are listed too.
+Open the **Assets** tab (`/assets`): drop images, videos or audio on the page (or press **Upload**) — they are kept in `dist/assets/media/`. Each file can be **added to a scene** (behind everything as a full-frame background, in the middle, or on the left / right half) or, for audio, **used as the music**; **Copy** gives the path to write in the JSON (`"src": "assets/media/photo.jpg"`). The list is grouped into **Uploads**, **Remote** (copies cached from URLs) and **Proxy** (light video copies for the preview), with name, format and size — nothing is loaded or played there.
 
 ### 8. Connect an AI (MCP)
 
