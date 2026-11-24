@@ -2,6 +2,8 @@
 
 **Programmatic Video Framework** — create videos through code.
 
+**PREPARE TO CHANGE NAME PROJECT TO : ORPHIC**
+
 Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Cineva is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
 Built on the DEVNEET ecosystem: **Rune** (the `cast` CLI), **ExuraCSS** + **ExuraJS** (the Studio), **ExuraPHP** (the HTTP API), with native HTML, CSS and JavaScript underneath.
