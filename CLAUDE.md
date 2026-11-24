@@ -31,6 +31,7 @@ dist/                     web root, BUILT (git-ignored, run php cast build): ind
 exura                     runite: installs Exura into src/vessel/ (EXURA_DIST)
 examples/                 hello-orphic, orphic-intro (narration), travel-reel (portrait, images+video), cinematic-trailer (video, grade, lens), templates-showcase
 COMPOSITION.md            the composition format (root; there is no docs/)
+JOURNEY.md                the DEVNEET journey (devneet-id/lore covenant/journey.md): add an entry on every difficulty / milestone, oldest first, agent entries marked
 storage/ (compositions, stories, renders), dist/assets/narration|music|media/remote|proxy, @liberation/, .echoes/   git-ignored
 ```
 
