@@ -7,7 +7,9 @@
  *   <exura-studio-page>     PageStudio     /            editor · stage · timeline · export
  *   <exura-narrator-page>   PageNarrator   /narrator    voice-over, scene by scene
  *   <exura-music-page>      PageMusic      /music       free background music (Openverse)
+ *   <exura-story-page>      PageStory      /story       pre-production: script, scenes, music, first images → Build
  *   <exura-assets-page>     PageAssets     /assets      your media: upload, preview, add to a scene
+ *   <exura-movies-page>     PageMovies     /movies      every rendered video
  * A link is a plain <a href="narrator">: the server answers the same page, the matching module
  * boots, the others are removed (so their ids never clash).
  */
@@ -1441,6 +1443,306 @@ function bootAssets() {
   })();
 }
 
+/* bootStory — the page as it boots (runs only on its route) */
+function bootStory() {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const esc = Exura.escape;
+  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const S = { story: null, list: [], dirty: false };
+  const TEMPLATES = ['', ...Object.keys(Cineva.TEMPLATES)];
+
+  const say = (html, kind = '') => { $('#story-note').innerHTML = kind ? `<span class="${kind}">${html}</span>` : html; };
+  const options = (list, current) => list.map(([v, label]) => `<option value="${esc(v)}"${String(v) === String(current ?? '') ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const words = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
+  const guess = (t) => (words(t) ? Math.max(3, Math.round((words(t) / 2.5 + 1.2) * 10) / 10) : 4);
+
+  function blank() {
+    return { id: '', title: '', format: 'landscape', status: 'draft', logline: '', script: '', notes: '', theme: 'midnight', grade: '', lang: 'id-ID', voice: '', music: '', scenes: [] };
+  }
+
+  function dirty(on = true) {
+    S.dirty = on;
+    $('#story-save').textContent = on ? 'Save •' : 'Save';
+  }
+
+  /* list */
+  async function refreshList(fresh) {
+    if (fresh) Keep.drop('cache.stories');
+    S.list = await Keep.fresh('stories', () => api('stories', null, 'GET'), 10000);
+    $('#story-count').textContent = S.list.length ? String(S.list.length) : '';
+    $('#story-list').innerHTML = S.list.length ? S.list.map((x) => `
+      <button class="story-item${S.story && S.story.id === x.id ? ' active' : ''}" data-id="${esc(x.id)}">
+        <span class="story-item-title">${esc(x.title || x.id)}</span>
+        <span class="small muted">${esc(x.format)} · ${x.scenes} scenes · ~${x.duration}s · <b class="status-${esc(x.status)}">${esc(x.status)}</b></span>
+      </button>`).join('') : '<div class="note small">No stories yet — press <b>New story</b>.</div>';
+  }
+
+  /* editor */
+  function fill() {
+    const s = S.story;
+    $('#story-body').hidden = !s;
+    if (!s) return;
+    $('#story-title').value = s.title;
+    $('#story-id').value = s.id;
+    $('#story-status').value = s.status || 'draft';
+    $('#story-format').innerHTML = options(Object.entries(Cineva.FORMATS).map(([k, f]) => [k, `${k} — ${f[0]}×${f[1]} · ${f[3]}`]), s.format);
+    $('#story-theme').innerHTML = options([['', 'default'], ...Object.keys(Cineva.THEMES).map((t) => [t, t])], s.theme);
+    $('#story-grade').innerHTML = options([['', 'none'], ...Object.keys(Cineva.GRADES).map((g) => [g, g])], s.grade);
+    $('#story-lang').value = s.lang || '';
+    $('#story-voice').value = s.voice || '';
+    $('#story-logline').value = s.logline || '';
+    $('#story-script').value = s.script || '';
+    $('#story-notes').value = s.notes || '';
+    paintMusic();
+    paintScenes();
+    $('#story-open').disabled = !s.composition;
+  }
+
+  async function paintMusic() {
+    const s = S.story;
+    const [music, assets] = await Promise.all([
+      Keep.fresh('music', () => api('music', null, 'GET'), 60000).catch(() => []),
+      Keep.fresh('assets', () => api('assets', null, 'GET'), 30000).catch(() => []),
+    ]);
+    const audio = [...music.map((m) => [m.src, `${m.title || m.file}${m.creator ? ' — ' + m.creator : ''} (music)`]),
+      ...assets.filter((a) => a.kind === 'audio' && a.folder === 'uploads').map((a) => [a.src, `${a.file} (assets)`])];
+    if (s.music && !audio.some(([v]) => v === s.music)) audio.unshift([s.music, s.music]);
+    $('#story-music').innerHTML = options([['', 'none — pick later on the Music page'], ...audio], s.music);
+    $('#story-media').innerHTML = assets.filter((a) => a.kind !== 'audio' && a.folder !== 'proxy').map((a) => `<option value="${esc(a.src)}">${esc(a.kind)} · ${esc(a.file)}</option>`).join('');
+  }
+
+  function paintScenes() {
+    const s = S.story;
+    const total = s.scenes.reduce((sum, x) => sum + (Number(x.duration) || guess(x.narration)), 0);
+    $('#story-total').textContent = s.scenes.length ? `${s.scenes.length} scenes · ~${Math.round(total)}s` : '';
+    $('#story-scenes').innerHTML = s.scenes.length ? s.scenes.map((x, i) => `
+      <div class="story-scene" data-i="${i}">
+        <header>
+          <span class="scene-no">${i + 1}</span>
+          <input data-k="title" value="${esc(x.title || '')}" placeholder="On-screen title (optional)">
+          <select data-k="template" title="Scene template">${options(TEMPLATES.map((t) => [t, t || 'auto']), x.template)}</select>
+          <input data-k="duration" type="number" min="1" step="0.5" value="${esc(x.duration || '')}" placeholder="${guess(x.narration)}" title="Seconds (empty = from the narration)">
+          <span class="actions">
+            <button button="sm" data-act="up" title="Move up">↑</button>
+            <button button="sm" data-act="down" title="Move down">↓</button>
+            <button button="sm" data-act="remove" title="Delete">✕</button>
+          </span>
+        </header>
+        <div class="story-scene-body">
+          <label class="field"><span class="muted">Narration — what is said</span><textarea data-k="narration" rows="2">${esc(x.narration || '')}</textarea></label>
+          <label class="field"><span class="muted">Visual — what is seen</span><textarea data-k="visual" rows="2">${esc(x.visual || '')}</textarea></label>
+          <label class="field wide-field"><span class="muted">First image / video (URL or from Assets)</span><input data-k="media" list="story-media" value="${esc(x.media || '')}" placeholder="https://… or assets/media/…"></label>
+        </div>
+      </div>`).join('') : '<div class="note small">No scenes yet — press <b>Script → scenes</b> or <b>+ Scene</b>, or let your AI write them.</div>';
+  }
+
+  /** Read the form back into S.story. */
+  function read() {
+    const s = S.story;
+    if (!s) return null;
+    s.title = $('#story-title').value.trim();
+    s.id = Cineva.slug($('#story-id').value.trim() || s.title || 'story');
+    s.status = $('#story-status').value;
+    s.format = $('#story-format').value;
+    s.theme = $('#story-theme').value;
+    s.grade = $('#story-grade').value;
+    s.lang = $('#story-lang').value.trim();
+    s.voice = $('#story-voice').value.trim();
+    s.music = $('#story-music').value;
+    s.logline = $('#story-logline').value;
+    s.script = $('#story-script').value;
+    s.notes = $('#story-notes').value;
+    document.querySelectorAll('.story-scene').forEach((card) => {
+      const x = s.scenes[Number(card.dataset.i)];
+      card.querySelectorAll('[data-k]').forEach((input) => {
+        x[input.dataset.k] = input.dataset.k === 'duration' ? (Number(input.value) || '') : input.value;
+      });
+    });
+    return s;
+  }
+
+  async function open(id) {
+    if (S.dirty && !confirm('Discard the unsaved changes?')) return;
+    S.story = await api(`story?id=${encodeURIComponent(id)}`, null, 'GET');
+    Keep.write('story', id, localStorage);
+    dirty(false);
+    fill();
+    refreshList();
+    say(`Opened <b>${esc(S.story.title || S.story.id)}</b>.${S.story.composition ? ` Built as <b>${esc(S.story.composition)}</b>.` : ''}`);
+  }
+
+  async function save() {
+    const s = read();
+    if (!s) return null;
+    if (!s.title) { say('Give the story a title first.', 'warn'); return null; }
+    try {
+      S.story = await api('story', s);
+      Keep.write('story', S.story.id, localStorage);
+      dirty(false);
+      fill();
+      await refreshList(true);
+      say(`Saved <code>storage/stories/${esc(S.story.id)}.json</code>.`);
+      return S.story;
+    } catch (e) {
+      say(esc(e.message), 'warn');
+      return null;
+    }
+  }
+
+  async function build() {
+    const s = await save();
+    if (!s) return;
+    if (!s.scenes.length) return say('Add at least one scene first (Script → scenes, or + Scene).', 'warn');
+    if (s.composition && !confirm(`Rebuild "${s.composition}"? Changes made to it in the Studio are replaced.`)) return;
+    try {
+      say('Building the composition…');
+      const done = await api('story/build', { id: s.id });
+      S.story = done.story;
+      Keep.use(done.composition);
+      Keep.drop('cache.compositions');
+      fill();
+      await refreshList(true);
+      say(`Built <b>${esc(done.composition)}</b>. <a href="./">Open it in the Studio →</a> (then narrate, add music, render).`);
+    } catch (e) {
+      say(`Not built: ${esc(e.message)}`, 'warn');
+    }
+  }
+
+  // wiring
+  $('#story-new').addEventListener('click', () => {
+    if (S.dirty && !confirm('Discard the unsaved changes?')) return;
+    S.story = blank();
+    dirty(false);
+    fill();
+    refreshList();
+    $('#story-title').focus();
+    say('A new story — give it a title, write the script, then <b>Save</b>.');
+  });
+  $('#story-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-id]');
+    if (b) open(b.dataset.id).catch((err) => say(esc(err.message), 'warn'));
+  });
+  $('#story-body').addEventListener('input', () => dirty());
+  $('#story-title').addEventListener('input', () => dirty());
+  $('#story-status').addEventListener('change', () => dirty());
+  $('#story-save').addEventListener('click', save);
+  $('#story-build').addEventListener('click', build);
+  $('#story-open').addEventListener('click', () => {
+    if (!S.story || !S.story.composition) return;
+    Keep.use(S.story.composition);
+    location.href = './';
+  });
+  $('#story-delete').addEventListener('click', async () => {
+    if (!S.story || !S.story.id || !confirm(`Delete the story "${S.story.title || S.story.id}"? (its composition stays)`)) return;
+    await api(`story?id=${encodeURIComponent(S.story.id)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
+    S.story = null;
+    dirty(false);
+    fill();
+    refreshList(true);
+    say('Deleted.');
+  });
+  $('#story-add').addEventListener('click', () => {
+    if (!S.story) return;
+    read();
+    S.story.scenes.push({ id: `scene-${S.story.scenes.length + 1}`, title: '', narration: '', visual: '', media: '', template: '', duration: '' });
+    paintScenes();
+    dirty();
+  });
+  $('#story-split').addEventListener('click', () => {
+    if (!S.story) return;
+    read();
+    const parts = S.story.script.split(/\n\s*\n|\n(?=\S)/).map((p) => p.trim()).filter(Boolean);
+    if (!parts.length) return say('Write the script first — one paragraph per scene.', 'warn');
+    if (S.story.scenes.length && !confirm(`Replace the ${S.story.scenes.length} scene(s) with ${parts.length} from the script?`)) return;
+    S.story.scenes = parts.map((p, i) => ({ id: `scene-${i + 1}`, title: '', narration: p, visual: '', media: '', template: i === 0 ? 'title' : '', duration: '' }));
+    paintScenes();
+    dirty();
+    say(`${parts.length} scene(s) from the script — add titles, visuals and first images, then <b>Save</b>.`);
+  });
+  $('#story-scenes').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    read();
+    const i = Number(b.closest('.story-scene').dataset.i);
+    const list = S.story.scenes;
+    if (b.dataset.act === 'remove' && confirm('Delete this scene?')) list.splice(i, 1);
+    if (b.dataset.act === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+    if (b.dataset.act === 'down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
+    paintScenes();
+    dirty();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+  });
+  window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  (async function boot() {
+    fill();
+    try {
+      await refreshList(false);
+      $('#story-dot').classList.add('on');
+    } catch (e) {
+      return say('The API is offline — start <code>php cast start</code>.', 'warn');
+    }
+    const remembered = Keep.read('story', localStorage);
+    const wanted = S.list.some((x) => x.id === remembered) ? remembered : (S.list[0] && S.list[0].id);
+    if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
+  })();
+}
+
+/* bootMovies — the page as it boots (runs only on its route) */
+function bootMovies() {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const esc = Exura.escape;
+  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const size = (b) => (b == null ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  const when = (iso) => { try { return new Date(iso).toLocaleString(); } catch (e) { return iso || ''; } };
+
+  async function refresh() {
+    let list = [];
+    try {
+      list = await api('renders?limit=500', null, 'GET');
+      $('#movies-dot').classList.add('on');
+    } catch (e) {
+      $('#movies-note').innerHTML = '<span class="warn">The API is offline — start <code>php cast start</code>.</span>';
+      return;
+    }
+    $('#movies-count').textContent = list.length ? String(list.length) : '';
+    $('#movies-note').innerHTML = list.length ? 'Open plays the file in a new tab; Download saves it.' : 'No renders yet — press <b>Render video</b> in the Studio.';
+    // a plain list: nothing is loaded or played here
+    $('#movie-list').innerHTML = list.map((j) => {
+      const done = j.status === 'done' && j.url;
+      return `<div class="movie-row" data-job="${esc(j.job)}">
+        <span class="asset-kind ${done ? 'video' : ''}">${esc((j.format || '').toUpperCase())}</span>
+        <span class="movie-name"><b>${esc(j.id || j.job)}</b><span class="small muted">${esc(j.job)}</span></span>
+        <span class="asset-format">${j.width || ''}×${j.height || ''} · ${j.fps || ''} fps · ${j.duration || ''} s</span>
+        <span class="asset-size">${size(j.bytes)}</span>
+        <span class="asset-format">${esc(when(j.created))}</span>
+        <span class="asset-actions">
+          ${done ? `<a button="primary sm" href="${esc(j.url)}" target="_blank" rel="noopener">Open</a>
+          <a button="sm" href="${esc(j.url)}&download=1">Download</a>` : `<span class="chip ${j.status === 'rendering' ? 'busy' : 'pending'}">${esc(j.status || '?')}</span>`}
+          <button button="sm" data-act="delete" title="Delete this render">✕</button>
+        </span>
+      </div>`;
+    }).join('');
+  }
+
+  $('#movies-reload').addEventListener('click', refresh);
+  $('#movie-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act="delete"]');
+    if (!b) return;
+    const job = b.closest('.movie-row').dataset.job;
+    if (!confirm(`Delete the render ${job}?`)) return;
+    await api(`render?job=${encodeURIComponent(job)}`, null, 'DELETE').catch((err) => { $('#movies-note').innerHTML = `<span class="warn">${esc(err.message)}</span>`; });
+    refresh();
+  });
+  refresh();
+}
+
 /* P A G E S */
 
 /** Boot `page` when one of `paths` matches the address; otherwise remove its template. */
@@ -1463,6 +1765,18 @@ class PageNarrator {
 }
 Exura.module(PageNarrator);
 
+class PageStory {
+  static name = 'story-page';
+  static async start() { routed(this, ['/story', '/story/'], bootStory); }
+}
+Exura.module(PageStory);
+
+class PageMovies {
+  static name = 'movies-page';
+  static async start() { routed(this, ['/movies', '/movies/'], bootMovies); }
+}
+Exura.module(PageMovies);
+
 class PageAssets {
   static name = 'assets-page';
   static async start() { routed(this, ['/assets', '/assets/'], bootAssets); }
@@ -1479,12 +1793,14 @@ Exura.module(PageMusic);
 class Pages {
   static start() {
     Exura.dom('body').attr('dark', '');
-    const known = ['/', '/index.php', '/narrator', '/narrator/', '/music', '/music/', '/assets', '/assets/'];
+    const known = ['/', '/index.php', '/story', '/story/', '/narrator', '/narrator/', '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/'];
     if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
     PageStudio.start();
     PageNarrator.start();
     PageMusic.start();
     PageAssets.start();
+    PageStory.start();
+    PageMovies.start();
   }
 }
 

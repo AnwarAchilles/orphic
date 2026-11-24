@@ -271,6 +271,20 @@ class Render
     return $file && is_file($file) ? $file : null;
   }
 
+  /** Delete a render job folder (frames, output, metadata). */
+  public static function remove(string $job): bool
+  {
+    $dir = self::dir($job);
+    if (!is_dir($dir)) {
+      return false;
+    }
+    $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($items as $item) {
+      $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+    }
+    return rmdir($dir);
+  }
+
   public static function jobs(int $limit = 20): array
   {
     $list = [];

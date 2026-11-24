@@ -108,13 +108,19 @@ Open <http://127.0.0.1:8000> (or your public address).
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Studio / Narrator / Music / Assets** · status dots for API and FFmpeg |
+| **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Story / Studio / Narrator / Music / Assets / Movies** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **Full / Half / Quarter** preview quality (export is always full size) · **▭** safe area guides · **⛶** / `F` / double-click = full screen |
 | **Timeline** (bottom) | One block per scene — click to jump · **▶** play from it · **−/+** duration (click the number to type) · **⧉** duplicate · **✕** delete · **＋ Scene** adds one. Changes go into the JSON; **Save** keeps them |
 | **Settings** (right) | Title, grade, Google Fonts, safe area, theme and frame rate — change them here, the JSON follows · format, duration, frames, scenes, audio |
 | **Narration** (right) | How many scenes still need a voice · **Open Narrator →** |
 | **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
+
+### 4b. Start from a story
+
+The **Story** tab (`/story`) is where a video begins: give it a title and the format it is for, write the logline and the script (one paragraph per scene works best), notes for the AI, pick the music and the first image or video of each scene. **Script → scenes** splits the script into scenes.
+
+Then either ask your AI — *“make my story into a video”* (it reads the story through MCP, shapes the scenes, builds the composition and refines it) — or press **Build →** for a first draft (one scene per story scene, its template, narration, look and music). The composition opens in the Studio; render it, and find every result on the **Movies** tab (`/movies`: open, download, delete).
 
 ### 5. Your first video
 
@@ -417,6 +423,9 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | Tool | What it does |
 |---|---|
 | `cineva_schema` | Describes the composition format with an example — AI clients call it first |
+| `cineva_list_stories` / `cineva_get_story` | The stories written on the Story page |
+| `cineva_save_story` | Creates or updates a story (the AI shapes the scenes from the script) |
+| `cineva_build_story` | Makes a first composition from a story |
 | `cineva_list_compositions` | Lists saved compositions |
 | `cineva_get_composition` | Reads one composition |
 | `cineva_validate_composition` | Checks a composition without saving |
@@ -451,6 +460,11 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | POST | `/api/music/download` | Download an Openverse track into the library (`id`) |
 | POST | `/api/music/use` | Set a library track as a composition's music (`composition`, `file`, `volume`, `duck`, …) |
 | DELETE | `/api/music?file=` | Delete a library file |
+| GET | `/api/stories` · `/api/story?id=` | Stories |
+| POST | `/api/story` | Save a story |
+| DELETE | `/api/story?id=` | Delete a story |
+| POST | `/api/story/build` | Build a composition from a story (`id`) |
+| DELETE | `/api/render?job=` | Delete a render (Movies) |
 | GET | `/api/assets` | Your media (dist/assets/media + cached URLs) |
 | POST | `/api/assets?name=` | Upload a file (raw body) |
 | DELETE | `/api/assets?src=` | Delete a media file |

@@ -8,10 +8,12 @@
       <span class="brand-mark">▶</span>
       <span text="bold">CINEVA</span>
       <nav class="tabs">
+        <a href="story">Story</a>
         <a href="./" class="active">Studio</a>
-        <a href="narrator" id="tab-narrator">Narrator</a>
-        <a href="music" id="tab-music">Music</a>
+        <a href="narrator">Narrator</a>
+        <a href="music">Music</a>
         <a href="assets">Assets</a>
+        <a href="movies">Movies</a>
       </nav>
     </div>
 
@@ -125,10 +127,12 @@
       <span class="brand-mark">▶</span>
       <span text="bold">CINEVA</span>
       <nav class="tabs">
-        <a href="./" id="tab-studio">Studio</a>
+        <a href="story">Story</a>
+        <a href="./">Studio</a>
         <a href="narrator" class="active">Narrator</a>
-        <a href="music" id="tab-music">Music</a>
+        <a href="music">Music</a>
         <a href="assets">Assets</a>
+        <a href="movies">Movies</a>
       </nav>
     </div>
 
@@ -212,10 +216,12 @@
       <span class="brand-mark">▶</span>
       <span text="bold">CINEVA</span>
       <nav class="tabs">
-        <a href="./" id="tab-studio">Studio</a>
-        <a href="narrator" id="tab-narrator">Narrator</a>
+        <a href="story">Story</a>
+        <a href="./">Studio</a>
+        <a href="narrator">Narrator</a>
         <a href="music" class="active">Music</a>
         <a href="assets">Assets</a>
+        <a href="movies">Movies</a>
       </nav>
     </div>
     <div class="library"><select id="picker" aria-label="Composition"></select></div>
@@ -261,10 +267,12 @@
       <span class="brand-mark">▶</span>
       <span text="bold">CINEVA</span>
       <nav class="tabs">
+        <a href="story">Story</a>
         <a href="./">Studio</a>
         <a href="narrator">Narrator</a>
         <a href="music">Music</a>
         <a href="assets" class="active">Assets</a>
+        <a href="movies">Movies</a>
       </nav>
     </div>
     <div class="library"><select id="asset-picker" aria-label="Composition"></select></div>
@@ -315,3 +323,99 @@
     </section>
   </main>
 </exura-assets-page>
+
+<exura-story-page>
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="story" class="active">Story</a>
+        <a href="./">Studio</a>
+        <a href="narrator">Narrator</a>
+        <a href="music">Music</a>
+        <a href="assets">Assets</a>
+        <a href="movies">Movies</a>
+      </nav>
+    </div>
+    <div class="library"><button button="primary sm" id="story-new">New story</button></div>
+    <div class="status">
+      <span class="dot" id="story-dot"></span><span class="muted">API</span>
+    </div>
+  </header>
+
+  <main class="narrator-page story-page">
+    <aside class="panel">
+      <div class="panel-head"><span text="bold">Stories</span><span class="small muted" id="story-count"></span></div>
+      <div class="story-list" id="story-list"></div>
+      <div class="note small story-tip">Write the idea and the script here, then ask your AI: <i>“make my story into a video”</i> — it reads it, shapes the scenes and builds the composition. Or press <b>Build</b> for a first draft yourself.</div>
+    </aside>
+
+    <section class="panel scenes-panel">
+      <div class="panel-head">
+        <input class="story-title" id="story-title" placeholder="Story title" aria-label="Title">
+        <div class="actions">
+          <select id="story-status" aria-label="Status"><option value="draft">draft</option><option value="ready">ready</option><option value="built">built</option></select>
+          <button button="sm" id="story-save" title="Save (Ctrl+S)">Save</button>
+          <button button="primary sm" id="story-build" title="Make a first composition from this story">Build →</button>
+          <button button="sm" id="story-open" title="Open its composition in the Studio">Studio →</button>
+          <button button="sm" id="story-delete" title="Delete this story">✕</button>
+        </div>
+      </div>
+      <div class="note small summary-note" id="story-note">Pick a story on the left, or press <b>New story</b>.</div>
+      <div class="story-body" id="story-body">
+        <div class="story-brief">
+          <label class="field"><span class="muted">Id</span><input id="story-id" placeholder="from the title"></label>
+          <label class="field"><span class="muted">For (format)</span><select id="story-format"></select></label>
+          <label class="field"><span class="muted">Theme</span><select id="story-theme"></select></label>
+          <label class="field"><span class="muted">Grade</span><select id="story-grade"></select></label>
+          <label class="field"><span class="muted">Narration language</span><input id="story-lang" placeholder="id-ID"></label>
+          <label class="field"><span class="muted">Voice</span><input id="story-voice" placeholder="id-ID-GadisNeural (empty = default)"></label>
+          <label class="field wide-field"><span class="muted">Music</span><select id="story-music"></select></label>
+          <label class="field wide-field"><span class="muted">Logline — the video in one sentence</span><input id="story-logline"></label>
+          <label class="field wide-field"><span class="muted">Script — write freely; one paragraph per scene works best</span><textarea id="story-script" rows="7"></textarea></label>
+          <label class="field wide-field"><span class="muted">Notes for the AI (tone, audience, must-haves)</span><textarea id="story-notes" rows="3"></textarea></label>
+        </div>
+        <div class="story-scenes-head">
+          <span text="bold">Scenes</span> <span class="small muted" id="story-total"></span>
+          <div class="actions">
+            <button button="sm" id="story-split" title="One scene per paragraph of the script">Script → scenes</button>
+            <button button="sm" id="story-add">+ Scene</button>
+          </div>
+        </div>
+        <div class="story-scenes" id="story-scenes"></div>
+      </div>
+    </section>
+  </main>
+  <datalist id="story-media"></datalist>
+</exura-story-page>
+
+<exura-movies-page>
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-mark">▶</span>
+      <span text="bold">CINEVA</span>
+      <nav class="tabs">
+        <a href="story">Story</a>
+        <a href="./">Studio</a>
+        <a href="narrator">Narrator</a>
+        <a href="music">Music</a>
+        <a href="assets">Assets</a>
+        <a href="movies" class="active">Movies</a>
+      </nav>
+    </div>
+    <div class="library"><button button="sm" id="movies-reload" title="Reload the list">↻</button></div>
+    <div class="status">
+      <span class="dot" id="movies-dot"></span><span class="muted">API</span>
+    </div>
+  </header>
+
+  <main class="movies-page">
+    <section class="panel scenes-panel">
+      <div class="panel-head"><span><span text="bold">Movies</span> <span class="small muted" id="movies-count"></span></span>
+        <span class="small muted">storage/renders — every video rendered in the Studio</span></div>
+      <div class="note small summary-note" id="movies-note"></div>
+      <div class="movie-list" id="movie-list"></div>
+    </section>
+  </main>
+</exura-movies-page>

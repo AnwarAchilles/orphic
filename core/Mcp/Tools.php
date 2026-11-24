@@ -7,6 +7,7 @@ use Cineva\Composition;
 use Cineva\Music;
 use Cineva\Render;
 use Cineva\Store;
+use Cineva\Story;
 
 /**
  * Tools
@@ -35,11 +36,36 @@ class Tools
       'required' => ['scenes'],
     ];
     $id = ['type' => 'string', 'description' => 'Composition id (slug)'];
+    $storySchema = [
+      'type' => 'object',
+      'description' => 'A story: {id, title, format, logline, script, theme, grade, lang, voice, music (a library audio path), notes, status (draft|ready|built), '
+        . 'scenes: [{id, title, narration (what is said), visual (what is seen), media (image/video URL or assets/media/… path), template, duration}]}',
+      'properties' => [
+        'id' => ['type' => 'string'], 'title' => ['type' => 'string'], 'format' => ['type' => 'string', 'enum' => array_keys(Composition::FORMATS)],
+        'logline' => ['type' => 'string'], 'script' => ['type' => 'string'], 'scenes' => ['type' => 'array', 'items' => ['type' => 'object']],
+      ],
+      'required' => ['title'],
+    ];
+
 
     return [
       self::tool('cineva_schema', 'Composition schema',
         'Describe the Cineva composition format (themes, styles, motion presets, elements, backgrounds, camera, overlays, animations) with a style guide and an example. Call this before writing a composition.',
         [], [], true),
+      self::tool('cineva_list_stories', 'List stories',
+        'List the stories (pre-production: script, scenes, music, first images) the user is writing on the Story page.',
+        [], [], true),
+      self::tool('cineva_get_story', 'Get story',
+        'Read one story: the user\'s script and notes, the format, and the scenes so far. Start here when the user asks you to make a video from their story.',
+        ['id' => ['type' => 'string', 'description' => 'Story id']], ['id'], true),
+      self::tool('cineva_save_story', 'Save story',
+        'Create or update a story. Use it to turn the user\'s script into scenes (title, narration, visual, media, template, duration) before any video is made. '
+        . 'Keep the user\'s own script and notes; fill or improve the scenes.',
+        ['story' => $storySchema], ['story']),
+      self::tool('cineva_build_story', 'Build story',
+        'Make a first composition from a saved story (one scene per story scene, its narration, look and music). Then refine it with cineva_get_composition / '
+        . 'cineva_create_composition (overwrite: true) — templates, motion, grade — and share the Studio link.',
+        ['id' => ['type' => 'string', 'description' => 'Story id']], ['id']),
       self::tool('cineva_list_compositions', 'List compositions',
         'List the saved compositions with their size, fps, duration and scene count.',
         [], [], true),
@@ -88,6 +114,43 @@ class Tools
   {
     return match ($name) {
       'cineva_schema' => self::ok('Cineva composition schema ' . Composition::SCHEMA, Composition::describe()),
+
+      'cineva_list_stories' => (function () {
+        $list = Story::all();
+        $text = $list ? implode("\n", array_map(fn($x) => "- {$x['id']} — {$x['title']} ({$x['format']}, {$x['scenes']} scenes, ~{$x['duration']}s, {$x['status']}"
+          . ($x['composition'] ? ", composition {$x['composition']}" : '') . ')', $list)) : 'No stories yet.';
+        return self::ok($text, ['stories' => $list]);
+      })(),
+
+      'cineva_get_story' => (function () use ($args) {
+        $story = Story::get(self::need($args, 'id'));
+        return $story ? self::ok(json_encode($story, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ['story' => $story])
+          : self::fail("Story \"{$args['id']}\" not found.");
+      })(),
+
+      'cineva_save_story' => (function () use ($args) {
+        if (!is_array($args['story'] ?? null)) {
+          throw new RpcException(-32602, 'Argument "story" must be an object');
+        }
+        [$story, $errors] = Story::save($args['story']);
+        return $errors ? self::fail("Not saved:\n- " . implode("\n- ", $errors), ['errors' => $errors])
+          : self::ok("Story \"{$story['id']}\" saved: " . count($story['scenes']) . ' scenes, ~' . Story::duration($story) . "s.\nStory page: " . Cineva::url() . '/story', ['story' => $story]);
+      })(),
+
+      'cineva_build_story' => (function () use ($args) {
+        $story = Story::get(self::need($args, 'id'));
+        if (!$story) {
+          return self::fail("Story \"{$args['id']}\" not found.");
+        }
+        [$c, $errors] = Store::save(Composition::normalize(Story::build($story)));
+        if ($errors) {
+          return self::fail("The story did not make a valid composition:\n- " . implode("\n- ", $errors), ['errors' => $errors]);
+        }
+        $story['composition'] = $c['id'];
+        $story['status'] = 'built';
+        Story::save($story);
+        return self::saved($c, 'Built from the story');
+      })(),
 
       'cineva_list_compositions' => (function () {
         $list = Store::all();

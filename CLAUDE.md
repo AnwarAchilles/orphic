@@ -14,13 +14,13 @@ cast                      Rune runite: every command (casts below)
 core/ (PSR-4 Cineva\)     Cineva (paths, ffmpeg), Composition (schema v1 normalize/validate/warnings/narration*),
                           Store (storage/compositions/*.json), Render (jobs, FFmpeg via proc_open args, run()),
                           Narration (save/generate/preview voice files), EdgeTts (python -m edge_tts),
-                          Liberation (find kept binaries, shallowest), Music (Openverse search/download, library dist/assets/music + library.json, use()), Mcp/{Server,Tools,Resources,Prompts,RpcException}
+                          Liberation (find kept binaries, shallowest), Story (storage/stories/*.json pre-production: normalize/validate/save/build → composition), Music (Openverse search/download, library dist/assets/music + library.json, use()), Mcp/{Server,Tools,Resources,Prompts,RpcException}
 src/                      THE WEB — edit here, then `php cast build` (Rune Crafter, relic-web-exura style):
   index.head.html         <head>
-  index.html              <body>: <exura-studio-page> / <exura-narrator-page> / <exura-music-page> / <exura-assets-page> templates
+  index.html              <body>: <exura-story-page> / <exura-studio-page> / <exura-narrator-page> / <exura-music-page> / <exura-assets-page> / <exura-movies-page>; tabs Story · Studio · Narrator · Music · Assets · Movies
   index.css               look (tokens, primary #5DA6E0)
   index.js                Keep (localStorage: current composition, no ?composition= in URLs; sessionStorage: cached status/compositions/music, Keep.drop after changes) +
-                          bootStudio/bootNarrator/bootMusic/bootAssets + classes PageStudio/PageNarrator/PageMusic/PageAssets; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
+                          bootStory/bootStudio/bootNarrator/bootMusic/bootAssets/bootMovies + classes Page*; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
                           (ExuraJS class modules, `static name`, `routed()` → this.router(path) else dom.remove())
   index.php               front door: /api/* → require dist/api.php; static files; else the page
   api.php                 ExuraPHP routes (status, compositions, validate, render/*, narration*, music*, mcp)
@@ -31,7 +31,7 @@ dist/                     web root, BUILT (git-ignored, run php cast build): ind
 exura                     runite: installs Exura into src/vessel/ (EXURA_DIST)
 examples/                 hello-cineva, cineva-intro (narration), travel-reel (portrait, images+video), cinematic-trailer (video, grade, lens), templates-showcase
 COMPOSITION.md            the composition format (root; there is no docs/)
-storage/, dist/assets/narration|music/, @liberation/, .echoes/   git-ignored
+storage/ (compositions, stories, renders), dist/assets/narration|music|media/remote|proxy, @liberation/, .echoes/   git-ignored
 ```
 
 ## Casts
@@ -45,6 +45,9 @@ Theme (`midnight sunset neon paper ocean mono`, `$token` / `$token/NN` resolved 
 
 ## Media & finish
 `image`/`video` src = URL or path under dist/; with the server online (`Cineva.MEDIA.proxy`) they load via `GET /api/media?src=` (`core/Media.php`: remote → dist/assets/media/remote/<sha1>.<ext>, byte-range streaming; Render::asset uses it for FFmpeg audio). Video: one <video> per element id, `videoTime` (trim/speed/loop), `renderExact(frame)` seeks visible videos then draws (Exporter + paused preview), `playVideos` in real time; `volume>0` → `videoTracks` (PHP + JS, `end` → atrim). Fonts: any non-local fontFamily + `fonts: ["Name"]` load from Google Fonts per family (weights used; fallback plain family). Safe area (default 6%/8%, portrait 7%/10%; `safe:false`): text wraps at safe width, shrinks long words, `keepSafe` pulls boxes inside unless x/y animated; Studio ▭ = `engine.guides`. Finish order: scene → `drawLens` (bloom ¼-size blur, aberration via channel buffers, flare, leak) → `applyGrade` (`gradeOf`: GRADES presets + adjustments + washes + fade) → overlay → guides. GRADES/LENS lists in PHP + JS.
+
+## Story (/story) & Movies (/movies)
+Story = pre-production per id: title, format, theme, grade, lang, voice, music (library/asset audio), logline, script, notes (for the AI), status draft|ready|built, scenes [{id,title,narration,visual,media,template,duration}] (duration empty → ~2.5 words/s + 1.2). UI: list + form, "Script → scenes" (one per paragraph), Build → `POST /api/story/build` → `Story::build` (template per scene, media full frame + dim rect, narration, music) → Store::save, story.composition + status built. MCP: cineva_list_stories / get / save / build (AI reads the user's script, shapes scenes, builds, refines). Movies = `GET /api/renders` (url + bytes) plain list, Open/Download/Delete (`DELETE /api/render?job=`, `Render::remove`).
 
 ## Assets page (/assets)
 `Media::library()` lists dist/assets/media/* (uploads), remote/ and proxy/ with `folder` + `format`, `Media::upload(name, bytes)` (raw body `POST /api/assets?name=`, slug name, never overwrites), `Media::remove(src)` (`DELETE /api/assets?src=`). UI: plain list grouped Uploads / Remote / Proxy (nothing loaded or played), drag & drop / Upload, filter by kind, Add to scene (background full frame / center / left / right via `cell`) or Use as music, Copy path. Saves the composition at once.
@@ -67,7 +70,7 @@ Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `d
 - **Narration engines**: `edge` (default) = Microsoft neural voices via **edge-tts in Python** on the server (direct browser/PHP WebSocket to Microsoft → HTTP 403, dead end); `browser` = speechSynthesis + `getDisplayMedia` tab-audio Record (OS/“Online (Natural)” voices are NOT captured; Google voices in Chrome are). Piper has no Indonesian.
 - Crafter strips `<script>`, `</script>` from JS, `<style>` from HTML/CSS and `<?php`, `<?=`, `?>` from PHP shards — never put those strings in src. Pages are removed from the DOM when their route does not match, so duplicate ids across pages are fine.
 - ExuraJS templates: no placeholders inside `<select>` or as bare attributes (parser mangles them) — render whole `<select>` via `{{{select}}}`, use `data-busy="{{busy}}"`. Don't name modules after window builtins (`status` broke → `health`). Re-render replaces innerHTML: keep textareas/sliders out of re-rendered templates or update labels only (`voice.live`).
-- MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 11 tools incl. `cineva_generate_narration`, `cineva_search_music`, `cineva_add_music`. No auth yet — public tunnel = open server (warn the owner).
+- MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 15 tools incl. stories (list/get/save/build), `cineva_generate_narration`, `cineva_search_music`, `cineva_add_music`. No auth yet — public tunnel = open server (warn the owner).
 - Users fixed PHP SSL with `curl.cainfo`/`openssl.cafile` → existing `cacert.pem` in their PHP folder; Sentinel downloads need `-d memory_limit=-1` (big zips) — `cineva_liberate()` does it.
 
 ## Workflow

@@ -9,6 +9,8 @@ storage/compositions/*
 !storage/compositions/.gitkeep
 storage/renders/*
 !storage/renders/.gitkeep
+storage/stories/*
+!storage/stories/.gitkeep
 .DS_Store
 
 # rune liberation: runtimes are fetched per machine (php cast tunnel --install)

@@ -16,6 +16,7 @@ use Cineva\Music;
 use Cineva\Narration;
 use Cineva\Render;
 use Cineva\Store;
+use Cineva\Story;
 
 // dist/api.php → the project root is one folder up
 require_once dirname(__DIR__) . '/vendor/autoload.php';
@@ -144,6 +145,45 @@ Exura::module('POST', 'api/narration', function () {
 });
 
 /*
+ * S T O R I E S  —  the pre-production: script, scenes, music, first images → a composition
+ */
+Exura::module('GET', 'api/stories', fn() => ['data' => Story::all()]);
+
+Exura::module('GET', 'api/story', function () {
+  $s = Story::get((string) Exura::method('id', ''));
+  if (!$s) {
+    Exura::return(['error' => ['message' => 'Story not found']], 404);
+  }
+  return ['data' => $s];
+});
+
+Exura::module('POST', 'api/story', function () {
+  [$s, $errors] = Story::save((array) Exura::method());
+  if ($errors) {
+    Exura::return(['error' => ['message' => 'Invalid story', 'errors' => $errors]], 422);
+  }
+  return ['data' => $s];
+});
+
+Exura::module('DELETE', 'api/story', fn() => ['data' => ['deleted' => Story::delete((string) ($_GET['id'] ?? Exura::method('id', '')))]]);
+
+// build the first composition from a story (replaces the composition it built before)
+Exura::module('POST', 'api/story/build', function () {
+  $s = Story::get((string) Exura::method('id', ''));
+  if (!$s) {
+    Exura::return(['error' => ['message' => 'Story not found — save it first']], 404);
+  }
+  [$c, $errors] = Store::save(Composition::normalize(Story::build($s)));
+  if ($errors) {
+    Exura::return(['error' => ['message' => 'The story did not make a valid composition', 'errors' => $errors]], 422);
+  }
+  $s['composition'] = $c['id'];
+  $s['status'] = 'built';
+  Story::save($s);
+  return ['data' => ['story' => $s, 'composition' => $c['id']]];
+});
+
+/*
  * M E D I A  —  images / videos / audio of compositions: remote files cached locally, byte ranges for seeking
  */
 Exura::module('GET', 'api/media', function () {
@@ -216,7 +256,19 @@ Exura::module('GET', 'api/render/job', function () {
   return ['data' => $meta];
 });
 
-Exura::module('GET', 'api/renders', fn() => ['data' => Render::jobs((int) Exura::method('limit', 20))]);
+Exura::module('GET', 'api/renders', function () {
+  // the Movies page: every job with a link to its file
+  return ['data' => array_map(function ($j) {
+    if (($j['status'] ?? '') === 'done') {
+      $j['url'] = 'api/render/file?job=' . rawurlencode($j['job']);
+      $file = Render::output($j['job']);
+      $j['bytes'] = $file ? filesize($file) : null;
+    }
+    return $j;
+  }, Render::jobs((int) Exura::method('limit', 200)))];
+});
+
+Exura::module('DELETE', 'api/render', fn() => ['data' => ['removed' => Render::remove((string) ($_GET['job'] ?? Exura::method('job', '')))]]);
 
 Exura::module('GET', 'api/render/file', function () {
   $file = Render::output((string) Exura::method('job', ''));
