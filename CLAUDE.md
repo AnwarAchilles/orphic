@@ -71,4 +71,4 @@ Tracks `{src,start,volume,fadeIn,fadeOut,trim,loop,duck}` + narration tracks. `d
 Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (dist/index.php + dist/api.php are git-ignored), push to `main`. Keep README (tutorial + cast reference) and `COMPOSITION.md` (root) in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
 
 ## Open ideas
-Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.
+Media upload (drag & drop images/videos/audio in the Studio → dist/assets/media, POST /api/media, list + pick in the inspector) · Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.
