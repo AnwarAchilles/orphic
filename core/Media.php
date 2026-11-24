@@ -137,14 +137,15 @@ class Media
   }
 
   /**
-   * The asset library: files in dist/assets/media/ (uploads and your own files) plus the copies cached
-   * from URLs (remote/). Proxies are left out.
+   * The asset library by folder: uploads (dist/assets/media/: uploads and your own files), remote
+   * (copies cached from URLs) and proxy (light video copies made by FFmpeg for the canvas).
    */
   public static function library(): array
   {
     $root = Cineva::path('dist/assets/media');
     $list = [];
-    foreach (['' => false, '/remote' => true] as $sub => $remote) {
+    foreach (['' => 'uploads', '/remote' => 'remote', '/proxy' => 'proxy'] as $sub => $folder) {
+      $remote = $folder !== 'uploads';
       foreach (glob($root . $sub . '/*') ?: [] as $file) {
         $kind = is_file($file) ? self::kind($file) : null;
         if (!$kind || str_ends_with($file, '.part')) {
@@ -156,11 +157,14 @@ class Media
           'kind' => $kind,
           'bytes' => filesize($file),
           'time' => filemtime($file),
+          'format' => strtolower(pathinfo($file, PATHINFO_EXTENSION)),
+          'folder' => $folder,
           'remote' => $remote,
         ];
       }
     }
-    usort($list, fn($a, $b) => [$a['remote'], -$a['time']] <=> [$b['remote'], -$b['time']]);
+    $order = ['uploads' => 0, 'remote' => 1, 'proxy' => 2];
+    usort($list, fn($a, $b) => [$order[$a['folder']], -$a['time']] <=> [$order[$b['folder']], -$b['time']]);
     return $list;
   }
 
@@ -184,7 +188,8 @@ class Media
       $file = "$base-$n.$ext";
     }
     file_put_contents("$dir/$file", $bytes);
-    return ['file' => $file, 'src' => "assets/media/$file", 'kind' => self::kind($file), 'bytes' => strlen($bytes), 'time' => time(), 'remote' => false];
+    return ['file' => $file, 'src' => "assets/media/$file", 'kind' => self::kind($file), 'bytes' => strlen($bytes), 'time' => time(),
+      'format' => $ext, 'folder' => 'uploads', 'remote' => false];
   }
 
   /** Delete a library file (src relative to dist/, inside assets/media/). */

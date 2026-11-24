@@ -1311,28 +1311,36 @@ function bootAssets() {
     paint();
   }
 
-  function card(a) {
-    const thumb = a.kind === 'image'
-      ? `<img src="${esc(a.src)}" alt="" loading="lazy">`
-      : a.kind === 'video'
-        ? `<video src="${esc(a.src)}#t=0.5" muted preload="metadata" playsinline></video>`
-        : '<div class="asset-audio">♪</div>';
-    return `<div class="asset-card" data-src="${esc(a.src)}">
-      <div class="asset-thumb">${thumb}<span class="asset-kind">${esc(a.kind)}</span></div>
-      <div class="asset-name" title="${esc(a.src)}">${esc(a.remote ? 'cached from a URL' : a.file)}</div>
-      <div class="asset-meta">${size(a.bytes)}${a.kind === 'audio' ? `<audio src="${esc(a.src)}" controls preload="none"></audio>` : ''}</div>
-      <div class="asset-actions">
-        <button button="primary sm" data-act="use">${a.kind === 'audio' ? 'Use as music' : 'Add to scene'}</button>
+  const FOLDERS = [
+    ['uploads', 'Uploads', 'dist/assets/media — your files'],
+    ['remote', 'Remote', 'dist/assets/media/remote — copies cached from URLs (named by a hash of the URL)'],
+    ['proxy', 'Proxy', 'dist/assets/media/proxy — light video copies made by FFmpeg for the preview (re-made when deleted)'],
+  ];
+
+  // a plain list: nothing is loaded or played here
+  function row(a) {
+    const use = a.folder === 'proxy' ? '' : `<button button="primary sm" data-act="use">${a.kind === 'audio' ? 'Use as music' : 'Add to scene'}</button>`;
+    return `<div class="asset-row" data-src="${esc(a.src)}">
+      <span class="asset-kind ${esc(a.kind)}">${esc(a.kind)}</span>
+      <span class="asset-name" title="${esc(a.src)}">${esc(a.file)}</span>
+      <span class="asset-format">${esc((a.format || '').toUpperCase())}</span>
+      <span class="asset-size">${size(a.bytes)}</span>
+      <span class="asset-actions">${use}
         <button button="sm" data-act="copy" title="Copy the path for the JSON">Copy</button>
         <button button="sm" data-act="delete" title="Delete the file">✕</button>
-      </div>
+      </span>
     </div>`;
   }
 
   function paint() {
     const list = A.list.filter((a) => !A.kind || a.kind === A.kind);
-    $('#asset-grid').innerHTML = list.length ? list.map(card).join('')
-      : '<div class="note small">Nothing here yet — drop files above, or press Upload.</div>';
+    $('#asset-grid').innerHTML = FOLDERS.map(([key, label, hint]) => {
+      const rows = list.filter((a) => (a.folder || (a.remote ? 'remote' : 'uploads')) === key);
+      return `<div class="asset-group">
+        <div class="list-title">${esc(label)} · ${rows.length} <span class="muted small">${esc(hint)}</span></div>
+        ${rows.length ? rows.map(row).join('') : `<div class="note small">${key === 'uploads' ? 'Nothing yet — drop files above, or press Upload.' : 'Empty.'}</div>`}
+      </div>`;
+    }).join('');
   }
 
   async function upload(files) {
@@ -1357,7 +1365,7 @@ function bootAssets() {
   /** Put an asset into the composition and save it. */
   async function use(src) {
     const a = A.list.find((x) => x.src === src);
-    if (!a || !A.comp) return;
+    if (!a || !A.comp || a.folder === 'proxy') return;
     const c = A.comp;
     if (a.kind === 'audio') {
       c.audio = (c.audio || []).filter((t) => !t.music);
@@ -1406,7 +1414,7 @@ function bootAssets() {
   $('#asset-grid').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    const src = b.closest('.asset-card').dataset.src;
+    const src = b.closest('.asset-row').dataset.src;
     if (b.dataset.act === 'use') return use(src);
     if (b.dataset.act === 'copy') return navigator.clipboard.writeText(src).then(() => say(`Copied <code>${esc(src)}</code> — use it as "src" in the JSON.`));
     if (b.dataset.act === 'delete' && confirm(`Delete ${src}?`)) {
