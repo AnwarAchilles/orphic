@@ -1,6 +1,6 @@
 <?php
 
-namespace Cineva\Mcp;
+namespace Orphic\Mcp;
 
 /** A JSON-RPC error with a protocol code (-32602 invalid params, -32601 method not found, ...). */
 class RpcException extends \Exception

@@ -1,6 +1,6 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Store
@@ -12,7 +12,7 @@ class Store
 {
   public static function root(): string
   {
-    return Cineva::path('storage/compositions');
+    return Orphic::path('storage/compositions');
   }
 
   public static function all(): array

@@ -1,8 +1,8 @@
 <?php
 
-namespace Cineva\Mcp;
+namespace Orphic\Mcp;
 
-use Cineva\Cineva;
+use Orphic\Orphic;
 
 /**
  * Server
@@ -114,16 +114,16 @@ class Server
         'logging'   => new \stdClass(),
       ],
       'serverInfo' => [
-        'name'    => Cineva::NAME,
-        'title'   => 'Cineva — Programmatic Video',
-        'version' => Cineva::VERSION,
+        'name'    => Orphic::NAME,
+        'title'   => 'Orphic — Programmatic Video',
+        'version' => Orphic::VERSION,
       ],
-      'instructions' => 'Cineva creates videos from JSON compositions. Before writing one, ask the user what the video is for '
+      'instructions' => 'Orphic creates videos from JSON compositions. Before writing one, ask the user what the video is for '
         . '(YouTube, Reels/TikTok/Shorts, Instagram feed, presentation, …) unless they already said, and set "format" to match '
         . '(landscape, portrait, instagram, square, …): a composition is designed for one size from the start. '
-        . 'When the user has a story on the Story page, read it (cineva_list_stories, cineva_get_story), shape its scenes (cineva_save_story), '
-        . 'then cineva_build_story and refine the composition. '
-        . 'Call cineva_schema to learn the composition format, then cineva_create_composition to save one. Preview it in the Studio at the '
+        . 'When the user has a story on the Story page, read it (orphic_list_stories, orphic_get_story), shape its scenes (orphic_save_story), '
+        . 'then orphic_build_story and refine the composition. '
+        . 'Call orphic_schema to learn the composition format, then orphic_create_composition to save one. Preview it in the Studio at the '
         . 'returned URL; the user exports it there with the Render video button (MP4, WebM, MOV, GIF or PNG frames).',
     ];
   }

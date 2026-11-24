@@ -1,6 +1,6 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Render
@@ -19,7 +19,7 @@ class Render
 
   public static function root(): string
   {
-    return Cineva::path('storage/renders');
+    return Orphic::path('storage/renders');
   }
 
   public static function start(array $composition, string $format = 'mp4'): array
@@ -106,9 +106,9 @@ class Render
     if ($format === 'png') {
       $output = self::zip($job, $meta, $frames);
     } else {
-      $ffmpeg = Cineva::ffmpeg();
+      $ffmpeg = Orphic::ffmpeg();
       if (!$ffmpeg) {
-        throw new \RuntimeException('FFmpeg was not found. Run: php cast ffmpeg --install (or set CINEVA_FFMPEG to its path).');
+        throw new \RuntimeException('FFmpeg was not found. Run: php cast ffmpeg --install (or set ORPHIC_FFMPEG to its path).');
       }
       $output = $dir . '/' . $meta['id'] . '.' . $format;
       $c = json_decode((string) file_get_contents($dir . '/composition.json'), true);
@@ -122,7 +122,7 @@ class Render
       }
     }
 
-    if (getenv('CINEVA_KEEP_FRAMES') !== '1') {
+    if (getenv('ORPHIC_KEEP_FRAMES') !== '1') {
       array_map('unlink', $frames);
     }
     $meta['status'] = 'done';
@@ -219,7 +219,7 @@ class Render
 
   /**
    * Music ducking as an FFmpeg expression: 1, or `duck` while a voice speaks (0.3 s ramps).
-   * Same curve as Cineva duckAt() in the browser.
+   * Same curve as Orphic duckAt() in the browser.
    */
   public static function duckExpression(array $spans, float $duck, float $ramp = 0.3): ?string
   {
@@ -325,7 +325,7 @@ class Render
     if (preg_match('#^https?://#i', $src)) {
       return Media::local($src); // downloaded once into dist/assets/media/remote/
     }
-    $public = realpath(Cineva::path('dist'));
+    $public = realpath(Orphic::path('dist'));
     $file = realpath($public . '/' . ltrim($src, '/'));
     return ($file && $public && str_starts_with($file, $public) && is_file($file)) ? $file : null;
   }

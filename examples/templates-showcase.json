@@ -9,7 +9,7 @@
   "grade": { "preset": "cinema", "amount": 0.5 },
   "overlay": { "grain": 0.04, "vignette": 0.4 },
   "scenes": [
-    { "id": "open", "template": "title", "duration": 4, "kicker": "Cineva templates", "title": "Nine scenes, zero layout work", "subtitle": "Write the words, the grid does the rest",
+    { "id": "open", "template": "title", "duration": 4, "kicker": "Orphic templates", "title": "Nine scenes, zero layout work", "subtitle": "Write the words, the grid does the rest",
       "background": { "base": "$bg", "blobs": ["$primary/50", "$accent/40"] } },
     { "id": "how", "template": "list", "duration": 5, "transition": { "type": "slide-left", "duration": 0.6 }, "title": "How it works",
       "items": ["Pick a template", "Fill in the fields", "Render for any format"], "background": { "radial": ["#16224a", "$bg"] } },
@@ -19,13 +19,13 @@
       "image": "https://picsum.photos/id/1043/1200/1400", "title": "Media beside words", "text": "Images or video on one side, text on the other — stacked in portrait." },
     { "id": "words", "template": "quote", "duration": 5, "transition": { "type": "dip", "duration": 0.6 },
       "text": "Simplicity is the ultimate sophistication.", "author": "Leonardo da Vinci", "background": { "gradient": ["#0b0f1e", "#141a3a"], "angle": 160 } },
-    { "id": "host", "template": "lower-third", "duration": 4, "transition": { "type": "fade", "duration": 0.5 }, "title": "Anwar Achilles", "subtitle": "Creator of Cineva",
+    { "id": "host", "template": "lower-third", "duration": 4, "transition": { "type": "fade", "duration": 0.5 }, "title": "Anwar Achilles", "subtitle": "Creator of Orphic",
       "elements": [
         { "type": "video", "src": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fit": "cover", "loop": true }
       ] },
     { "id": "go", "template": "cta", "duration": 4, "transition": { "type": "zoom", "duration": 0.7 }, "title": "Make your first video", "subtitle": "php cast start", "button": "Open the Studio",
       "background": { "base": "$bg", "blobs": ["$accent/45", "$primary/45"] } },
     { "id": "end", "template": "credits", "duration": 6, "transition": { "type": "fade", "duration": 0.8 }, "title": "Credits",
-      "lines": ["Engine — Cineva", "Look — ExuraCSS", "API — ExuraPHP", "CLI — Rune", "Photo — picsum.photos", "Video — MDN (CC0)"] }
+      "lines": ["Engine — Orphic", "Look — ExuraCSS", "API — ExuraPHP", "CLI — Rune", "Photo — picsum.photos", "Video — MDN (CC0)"] }
   ]
 }

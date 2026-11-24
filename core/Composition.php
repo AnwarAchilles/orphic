@@ -1,18 +1,18 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Composition
  *
- * The single source of truth for the shape of a Cineva composition (schema v1).
- * The browser engine (dist/assets/cineva/cineva.js) reads the same document;
+ * The single source of truth for the shape of a Orphic composition (schema v1).
+ * The browser engine (dist/assets/orphic/orphic.js) reads the same document;
  * this class normalizes it (fills defaults) and validates it, so every entrance —
  * the Studio, the HTTP API and the MCP server — speaks one language.
  */
 class Composition
 {
-  public const SCHEMA = 'cineva/composition@1';
+  public const SCHEMA = 'orphic/composition@1';
 
   public const ELEMENT_TYPES = ['text', 'rect', 'circle', 'polygon', 'star', 'line', 'path', 'image', 'video', 'particles'];
 
@@ -21,12 +21,12 @@ class Composition
     'wipe-left', 'wipe-right', 'wipe-up', 'wipe-down', 'circle', 'blur', 'flash', 'dip',
   ];
 
-  /** Built-in themes (palette + fonts), mirrored by THEMES in cineva.js. Colors: bg surface primary accent text muted. */
+  /** Built-in themes (palette + fonts), mirrored by THEMES in orphic.js. Colors: bg surface primary accent text muted. */
   public const THEMES = ['midnight', 'sunset', 'neon', 'paper', 'ocean', 'mono'];
 
   public const THEME_TOKENS = ['bg', 'surface', 'primary', 'accent', 'text', 'muted', 'display', 'body'];
 
-  /** Motion presets for `in` / `out` (mirrors PRESETS in cineva.js). */
+  /** Motion presets for `in` / `out` (mirrors PRESETS in orphic.js). */
   public const PRESETS = [
     'fade', 'fade-up', 'fade-down', 'fade-left', 'fade-right', 'pop', 'zoom-in', 'zoom-out', 'blur-in',
     'rise', 'drop', 'spin-in', 'flip-x', 'flip-y', 'stretch', 'elastic',
@@ -34,13 +34,13 @@ class Composition
     'typewriter', 'glitch',
   ];
 
-  /** Looping motion for `loop` (mirrors LOOPS in cineva.js). */
+  /** Looping motion for `loop` (mirrors LOOPS in orphic.js). */
   public const LOOPS = ['float', 'bounce', 'pulse', 'breathe', 'spin', 'wobble', 'sway', 'wave', 'shake', 'flicker'];
 
   public const SPLITS = ['letter', 'word', 'line'];
 
   /**
-   * Scene templates (mirror TEMPLATES in cineva.js): template => [required field, other fields].
+   * Scene templates (mirror TEMPLATES in orphic.js): template => [required field, other fields].
    * The engine lays them out on the grid for the format and colours them with the theme.
    */
   public const TEMPLATES = [
@@ -55,10 +55,10 @@ class Composition
     'caption'     => ['text', '(a subtitle-like line at the bottom)'],
   ];
 
-  /** `place` keywords: a 3×3 position inside the safe area (mirror PLACES in cineva.js). */
+  /** `place` keywords: a 3×3 position inside the safe area (mirror PLACES in orphic.js). */
   public const PLACES = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'];
 
-  /** Color grades for `grade` (mirrors GRADES in cineva.js). */
+  /** Color grades for `grade` (mirrors GRADES in orphic.js). */
   public const GRADES = ['cinema', 'teal-orange', 'warm', 'cool', 'noir', 'vintage', 'bleach', 'dream', 'matrix'];
 
   /** Lens effects for `lens`, each 0–1 (aberration in px): bloom, aberration, flare, leak. */
@@ -66,7 +66,7 @@ class Composition
 
   /**
    * Video formats: pick one from the start (ask what the video is for) and design for that size.
-   * `format` fills width/height when they are not given. Mirrored by FORMATS in cineva.js.
+   * `format` fills width/height when they are not given. Mirrored by FORMATS in orphic.js.
    */
   public const FORMATS = [
     'landscape'    => [1920, 1080, '16:9', 'YouTube, website, presentation, TV'],
@@ -403,7 +403,7 @@ class Composition
     return $v;
   }
 
-  /** Same recipe as Cineva.narrationHash() in the browser: sha256 of engine|text|voice|lang|rate|pitch, 16 hex. */
+  /** Same recipe as Orphic.narrationHash() in the browser: sha256 of engine|text|voice|lang|rate|pitch, 16 hex. */
   public static function narrationHash(array $n): string
   {
     $num = fn($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
@@ -453,7 +453,7 @@ class Composition
     return $errors;
   }
 
-  /** The sound of video elements with a volume (mirror of videoTracks() in cineva.js). */
+  /** The sound of video elements with a volume (mirror of videoTracks() in orphic.js). */
   public static function videoTracks(array $c): array
   {
     $tracks = [];
@@ -471,7 +471,7 @@ class Composition
     return $tracks;
   }
 
-  /** When each generated voice is heard: [['from' => s, 'to' => s]] (mirror of narrationSpans() in cineva.js). */
+  /** When each generated voice is heard: [['from' => s, 'to' => s]] (mirror of narrationSpans() in orphic.js). */
   public static function narrationSpans(array $c): array
   {
     $spans = [];
@@ -530,7 +530,7 @@ class Composition
 
   /**
    * A compact, human- and AI-readable description of the schema.
-   * Served by the MCP tool `cineva_schema` and the resource `cineva://schema`.
+   * Served by the MCP tool `orphic_schema` and the resource `orphic://schema`.
    */
   public static function describe(): array
   {
@@ -581,7 +581,7 @@ class Composition
           . 'sepia, grayscale, temperature -1..1, tint -1..1, fade 0-0.5}; a scene may override ("none" to switch it off)',
         'lens' => 'lens effects: {bloom: 0-1, aberration: px, flare: 0-1 or {x, y, amount, color}, leak: 0-1}; a scene may override',
         'scenes' => 'list of scenes (required)',
-        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to dist/. For background music use cineva_search_music + cineva_add_music (looped, ducked under the narration)',
+        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to dist/. For background music use orphic_search_music + orphic_add_music (looped, ducked under the narration)',
         'narrator' => 'defaults for every scene narration: {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
           . 'or "browser" (a browser voice, recorded by the user), lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3}',
       ],
@@ -600,7 +600,7 @@ class Composition
         'overlay' => 'like composition.overlay, for this scene only',
         'elements' => 'list of elements, drawn in order (later = on top)',
         'narration' => 'voice-over text: "text" or {text, engine, voice, lang, rate, pitch, volume, delay}. Keep it short enough for the scene '
-          . '(about 2.5 words per second). Engine "edge" voices are made with cineva_generate_narration; "browser" voices are recorded on the Narrator page',
+          . '(about 2.5 words per second). Engine "edge" voices are made with orphic_generate_narration; "browser" voices are recorded on the Narrator page',
       ],
       'element' => [
         'type' => implode('|', self::ELEMENT_TYPES),
@@ -643,8 +643,8 @@ class Composition
   public static function example(): array
   {
     return [
-      'id' => 'hello-cineva',
-      'title' => 'Hello Cineva',
+      'id' => 'hello-orphic',
+      'title' => 'Hello Orphic',
       'format' => 'landscape',
       'fps' => 30,
       'theme' => 'midnight',

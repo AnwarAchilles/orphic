@@ -1,11 +1,11 @@
 {
-  "name": "devneet/cineva",
-  "description": "Cineva — programmatic video framework: create videos through code with HTML, CSS and JavaScript.",
+  "name": "devneet/orphic",
+  "description": "Orphic — programmatic video framework: create videos through code with HTML, CSS and JavaScript.",
   "type": "project",
   "license": "proprietary",
   "autoload": {
     "psr-4": {
-      "Cineva\\": "core/"
+      "Orphic\\": "core/"
     }
   },
   "require": {

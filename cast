@@ -68,7 +68,7 @@ Keeper::begin();
 /**
  * B U I L D  —  src/ → dist/ with Crafter (the relic-web-exura way)
  *   php cast build
- *     dist/index.php   the UI: src/vessel/{exura.css, exura.js, cineva.js} + src/index.{head.html, html, css, js, php}
+ *     dist/index.php   the UI: src/vessel/{exura.css, exura.js, orphic.js} + src/index.{head.html, html, css, js, php}
  *     dist/api.php     the API: src/vessel/exura.php + src/api.php (every /api/* request)
  * Edit only src/. Exura itself lands in src/vessel/ with `php exura setup`.
  */
@@ -77,7 +77,7 @@ Chanter::cast('build', function () {
     Crafter::seed('DIST', __DIR__ . '/dist/index.php');
     Crafter::seed('TYPE', 'plain');
     Crafter::seed('LANGUAGE', ['html', 'css', 'js', 'php']);
-    foreach (['vessel/exura.css', 'vessel/exura.js', 'vessel/cineva.js',
+    foreach (['vessel/exura.css', 'vessel/exura.js', 'vessel/orphic.js',
       'index.head.html', 'index.html', 'index.css', 'index.js', 'index.php'] as $file) {
       Crafter::shard(__DIR__ . '/src/' . $file);
     }
@@ -95,7 +95,7 @@ Chanter::cast('build', function () {
 }, 'Bundle src/ into dist/index.php (UI) and dist/api.php (API)');
 
 /**
- * C I N E V A
+ * O R P H I C
  * Programmatic video framework — the casts of this runite:
  *   php cast setup                     guided first-time setup (FFmpeg, examples, your domain)
  *   php cast check                     check the tools and the MCP endpoint
@@ -113,15 +113,15 @@ Chanter::cast('build', function () {
  *   php cast music --search="lofi"     free background music (Openverse), --get=, --use= --id=
  *   php cast tunnel                    expose Studio + MCP through Cloudflare Tunnel (cloudflared via Rune Liberation)
  */
-use Cineva\Cineva;
-use Cineva\Composition;
-use Cineva\Liberation;
-use Cineva\EdgeTts;
-use Cineva\Music;
-use Cineva\Narration;
-use Cineva\Render;
-use Cineva\Mcp\Server as McpServer;
-use Cineva\Store;
+use Orphic\Orphic;
+use Orphic\Composition;
+use Orphic\Liberation;
+use Orphic\EdgeTts;
+use Orphic\Music;
+use Orphic\Narration;
+use Orphic\Render;
+use Orphic\Mcp\Server as McpServer;
+use Orphic\Store;
 
 Chanter::cast('serve --host --port --public --url', function () {
   $host = Chanter::spell('public') ? '0.0.0.0' : (Chanter::spell('host') ?: '127.0.0.1');
@@ -130,9 +130,9 @@ Chanter::cast('serve --host --port --public --url', function () {
   // the public address (tunnel / domain) is what links handed to MCP clients should use
   $public = Chanter::spell('url');
   if ($public && $public !== '1') {
-    putenv('CINEVA_URL=' . rtrim($public, '/'));
-  } elseif (!getenv('CINEVA_URL')) {
-    putenv('CINEVA_URL=' . $url);
+    putenv('ORPHIC_URL=' . rtrim($public, '/'));
+  } elseif (!getenv('ORPHIC_URL')) {
+    putenv('ORPHIC_URL=' . $url);
   }
 
   // frames arrive as large uploads: lift the request limits of the built-in server
@@ -144,22 +144,22 @@ Chanter::cast('serve --host --port --public --url', function () {
     escapeshellarg(__DIR__ . '/dist/index.php'),
   ]);
 
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} STUDIO {{color-secondary}}v" . Cineva::VERSION . "{{color-end}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} STUDIO {{color-secondary}}v" . Orphic::VERSION . "{{color-end}}");
   Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}$url");
   Whisper::echo("{{nl}} {{color-secondary}}API      {{color-end}}$url/api/status");
   Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}$url/api/mcp");
-  if (getenv('CINEVA_URL') !== $url) {
-    Whisper::echo("{{nl}} {{color-secondary}}Public   {{color-end}}" . getenv('CINEVA_URL'));
+  if (getenv('ORPHIC_URL') !== $url) {
+    Whisper::echo("{{nl}} {{color-secondary}}Public   {{color-end}}" . getenv('ORPHIC_URL'));
   }
-  Whisper::echo("{{nl}} {{color-secondary}}FFmpeg   {{color-end}}" . (Cineva::ffmpeg() ?: '{{color-danger}}not found — run: php cast ffmpeg --install{{color-end}}'));
+  Whisper::echo("{{nl}} {{color-secondary}}FFmpeg   {{color-end}}" . (Orphic::ffmpeg() ?: '{{color-danger}}not found — run: php cast ffmpeg --install{{color-end}}'));
   Whisper::echo("{{nl}} {{color-secondary}}Stop with [{{color-danger}}Ctrl+C{{color-secondary}}].{{color-end}}{{nl}}{{nl}}");
   passthru($command);
 }, 'Run the Studio, the HTTP API and the MCP HTTP endpoint (--port=8000 --host= --public --url=<public address>)');
 
 Chanter::cast('mcp', function () {
   // stdout belongs to the protocol: one JSON-RPC message per line; notes go to stderr
-  McpServer::logger(fn($m) => fwrite(STDERR, '[cineva-mcp] ' . $m . PHP_EOL));
-  McpServer::log('Cineva MCP ' . Cineva::VERSION . ' ready on stdio');
+  McpServer::logger(fn($m) => fwrite(STDERR, '[orphic-mcp] ' . $m . PHP_EOL));
+  McpServer::log('Orphic MCP ' . Orphic::VERSION . ' ready on stdio');
   while (($line = fgets(STDIN)) !== false) {
     $line = trim($line);
     if ($line === '') {
@@ -175,17 +175,17 @@ Chanter::cast('mcp', function () {
 }, 'Run the MCP server over stdio');
 
 Chanter::cast('mcp-config', function () {
-  $config = ['mcpServers' => ['cineva' => [
+  $config = ['mcpServers' => ['orphic' => [
     'command' => PHP_BINARY,
     'args' => [__FILE__, 'mcp'],
   ]]];
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} MCP CONFIG{{nl}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} MCP CONFIG{{nl}}");
   Whisper::echo("{{nl}} {{color-secondary}}stdio — Claude Desktop (claude_desktop_config.json), Cursor, ...{{color-end}}{{nl}}");
   echo json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
   Whisper::echo("{{nl}} {{color-secondary}}Claude Code{{color-end}}{{nl}}");
-  echo 'claude mcp add cineva -- ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' mcp' . PHP_EOL;
+  echo 'claude mcp add orphic -- ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' mcp' . PHP_EOL;
   Whisper::echo("{{nl}} {{color-secondary}}HTTP (while `php cast serve` runs){{color-end}}{{nl}}");
-  echo 'claude mcp add --transport http cineva ' . Cineva::url() . '/api/mcp' . PHP_EOL;
+  echo 'claude mcp add --transport http orphic ' . Orphic::url() . '/api/mcp' . PHP_EOL;
 }, 'Print the MCP client configuration');
 
 Chanter::cast('new --id --title --format --width --height --fps', function () {
@@ -216,7 +216,7 @@ Chanter::cast('new --id --title --format --width --height --fps', function () {
     return;
   }
   Whisper::echo("{{color-success}}{{icon-success}} Created storage/compositions/{$c['id']}.json{{nl}}");
-  Whisper::echo("{{color-secondary}}Preview: " . Cineva::url() . "/?composition={$c['id']}{{nl}}");
+  Whisper::echo("{{color-secondary}}Preview: " . Orphic::url() . "/?composition={$c['id']}{{nl}}");
 }, 'Create a composition from the starter example (--id= --title= --format=landscape|portrait|instagram|square|… --fps=)');
 
 Chanter::cast('seed --force', function () {
@@ -236,7 +236,7 @@ Chanter::cast('seed --force', function () {
 
 Chanter::cast('list', function () {
   $list = Store::all();
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} COMPOSITIONS{{nl}}{{nl}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} COMPOSITIONS{{nl}}{{nl}}");
   if (!$list) {
     Whisper::echo(" {{color-secondary}}None yet — php cast seed, or php cast new --id=my-video{{color-end}}{{nl}}");
   }
@@ -267,30 +267,30 @@ Chanter::cast('validate --file', function () {
  *   php cast tunnel --install                                   fetch cloudflared for this OS
  *   php cast tunnel                                             quick tunnel (random *.trycloudflare.com, no account)
  *   php cast tunnel --login                                     authorize your Cloudflare account (once)
- *   php cast tunnel --name=cineva --hostname=cineva.example.com named tunnel on your own domain
+ *   php cast tunnel --name=orphic --hostname=orphic.example.com named tunnel on your own domain
  *   php cast tunnel --token=<token>                             tunnel created in the Cloudflare dashboard
  */
 /** Let Rune Liberation download a tool: php cast sentinel --runtime-url=<url> --name=<name>@latest */
-function cineva_liberate(string $name, string $url): bool
+function orphic_liberate(string $name, string $url): bool
 {
   // big archives (FFmpeg ~200 MB) are unpacked in memory by Sentinel: lift the limit for this call only
   passthru(escapeshellarg(PHP_BINARY) . ' -d memory_limit=-1 ' . escapeshellarg(__FILE__) . ' sentinel --runtime-url=' . escapeshellarg($url) . ' --name=' . escapeshellarg("$name@latest"), $code);
   return $code === 0 && Liberation::find($name, $name) !== null;
 }
 
-function cineva_cloudflared(): ?string
+function orphic_cloudflared(): ?string
 {
   return Liberation::find('cloudflared', 'cloudflared');
 }
 
-function cineva_arch(): string
+function orphic_arch(): string
 {
   return in_array(strtolower(php_uname('m')), ['aarch64', 'arm64'], true) ? 'arm64' : 'amd64';
 }
 
-function cineva_cloudflared_url(): string
+function orphic_cloudflared_url(): string
 {
-  $arch = cineva_arch();
+  $arch = orphic_arch();
   return 'https://github.com/cloudflare/cloudflared/releases/latest/download/' . match (PHP_OS_FAMILY) {
     'Windows' => "cloudflared-windows-$arch.exe",
     'Darwin'  => "cloudflared-darwin-$arch.tgz",
@@ -299,7 +299,7 @@ function cineva_cloudflared_url(): string
 }
 
 /** A static FFmpeg build Rune can unpack (zip), or null when the system package manager is the way. */
-function cineva_ffmpeg_url(): ?string
+function orphic_ffmpeg_url(): ?string
 {
   return PHP_OS_FAMILY === 'Windows'
     ? 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip'
@@ -308,24 +308,24 @@ function cineva_ffmpeg_url(): ?string
 
 /**
  * F F M P E G  —  kept by Liberation in @liberation/ffmpeg@latest/ (found before the system PATH)
- *   php cast ffmpeg              show which FFmpeg Cineva uses
+ *   php cast ffmpeg              show which FFmpeg Orphic uses
  *   php cast ffmpeg --install    fetch a static build for this OS
  */
 Chanter::cast('ffmpeg --install', function () {
   if (Chanter::spell('install')) {
-    $url = cineva_ffmpeg_url();
+    $url = orphic_ffmpeg_url();
     if (!$url) {
       $hint = PHP_OS_FAMILY === 'Darwin' ? 'brew install ffmpeg' : 'sudo apt install ffmpeg  (or dnf / pacman)';
       Whisper::echo("{{color-info}}[i]{{color-end}} On " . PHP_OS_FAMILY . " install FFmpeg with your package manager: {{color-danger}}$hint{{color-end}}{{nl}}");
       return;
     }
-    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} FFMPEG {{color-secondary}}fetching through Rune Liberation{{color-end}}{{nl}}");
-    if (!cineva_liberate('ffmpeg', $url)) {
+    Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} FFMPEG {{color-secondary}}fetching through Rune Liberation{{color-end}}{{nl}}");
+    if (!orphic_liberate('ffmpeg', $url)) {
       Whisper::echo("{{color-danger}}{{icon-warning}} FFmpeg could not be fetched{{nl}}");
       return;
     }
   }
-  $bin = Cineva::ffmpeg();
+  $bin = Orphic::ffmpeg();
   if (!$bin) {
     Whisper::echo("{{color-danger}}{{icon-warning}} FFmpeg not found. Run: php cast ffmpeg --install{{nl}}");
     return;
@@ -338,13 +338,13 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
   $port = (int) (Chanter::spell('port') ?: 8000);
   $origin = "http://127.0.0.1:$port";
 
-  if (Chanter::spell('install') || !cineva_cloudflared()) {
-    Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}fetching cloudflared through Rune Liberation{{color-end}}{{nl}}");
-    if (!cineva_liberate('cloudflared', cineva_cloudflared_url()) || Chanter::spell('install')) {
+  if (Chanter::spell('install') || !orphic_cloudflared()) {
+    Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}fetching cloudflared through Rune Liberation{{color-end}}{{nl}}");
+    if (!orphic_liberate('cloudflared', orphic_cloudflared_url()) || Chanter::spell('install')) {
       return;
     }
   }
-  $bin = cineva_cloudflared();
+  $bin = orphic_cloudflared();
   if (!$bin) {
     Whisper::echo("{{color-danger}}{{icon-warning}} cloudflared is not available. Try: php cast tunnel --install{{nl}}");
     return;
@@ -365,7 +365,7 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
   $name = Chanter::spell('name');
   $hostname = Chanter::spell('hostname');
 
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}$origin{{color-end}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} TUNNEL {{color-secondary}}$origin{{color-end}}");
   if ($token && $token !== '1') {
     Whisper::echo("{{nl}} {{color-secondary}}dashboard tunnel — set its public hostname to $origin{{color-end}}{{nl}}{{nl}}");
     passthru("$cf tunnel --no-autoupdate run --token " . escapeshellarg($token));
@@ -375,7 +375,7 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
     exec("$cf tunnel route dns --overwrite-dns $n " . escapeshellarg($hostname) . ' 2>&1', $out);
     Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}https://$hostname/api/mcp");
     Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}https://$hostname");
-    Whisper::echo("{{nl}} {{color-secondary}}Tip: run serve with CINEVA_URL=https://$hostname so links point here.{{color-end}}{{nl}}{{nl}}");
+    Whisper::echo("{{nl}} {{color-secondary}}Tip: run serve with ORPHIC_URL=https://$hostname so links point here.{{color-end}}{{nl}}{{nl}}");
     passthru("$cf tunnel --no-autoupdate run --url " . escapeshellarg($origin) . " $n");
   } else {
     Whisper::echo("{{nl}} {{color-secondary}}quick tunnel — look for the https://*.trycloudflare.com address below; MCP lives at <address>/api/mcp{{color-end}}{{nl}}{{nl}}");
@@ -385,7 +385,7 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
 
 /**
  * S T A R T  —  serve + tunnel, each in its own window (Specter)
- *   php cast start --hostname=cineva.example.com   first time: remembered (Specter soul)
+ *   php cast start --hostname=orphic.example.com   first time: remembered (Specter soul)
  *   php cast start                                 next times
  *   php cast start --quick                         tunnel on a random *.trycloudflare.com address
  *   php cast start --local                         only the server, no tunnel
@@ -393,19 +393,19 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
  */
 Chanter::cast('start --port --name --hostname --quick --local --forget', function () {
   if (Chanter::spell('forget')) {
-    Specter::soul('cineva-start', null);
+    Specter::soul('orphic-start', null);
     Whisper::echo("{{color-success}}{{icon-success}} Forgot the remembered tunnel settings{{nl}}");
     return;
   }
-  $saved = (array) (Specter::soul('cineva-start') ?: []);
+  $saved = (array) (Specter::soul('orphic-start') ?: []);
   $spell = fn($key) => (($v = Chanter::spell($key)) && $v !== '1') ? $v : null;
 
   $port = (int) ($spell('port') ?? $saved['port'] ?? 8000);
   $hostname = $spell('hostname') ?? $saved['hostname'] ?? null;
-  $name = $spell('name') ?? $saved['name'] ?? 'cineva';
+  $name = $spell('name') ?? $saved['name'] ?? 'orphic';
   $mode = Chanter::spell('local') ? 'local' : (Chanter::spell('quick') ? 'quick' : ($hostname ? 'named' : 'local'));
   if ($hostname) {
-    Specter::soul('cineva-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
+    Specter::soul('orphic-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
   }
 
   // a visible window where there is a desktop; in the background otherwise (servers, containers)
@@ -413,14 +413,14 @@ Chanter::cast('start --port --name --hostname --quick --local --forget', functio
     || (getenv('DISPLAY') && trim((string) shell_exec('command -v gnome-terminal 2>/dev/null')) !== '');
   $window = fn($title) => ['title' => $title, 'visible' => (bool) $desktop, 'exit' => false, 'blocking' => false];
 
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} START{{nl}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} START{{nl}}");
 
   // 1. the server
   if (@fsockopen('127.0.0.1', $port, $errno, $errstr, 1)) {
     Whisper::echo(" {{color-secondary}}Port $port already answers — using it{{color-end}}{{nl}}");
   } else {
     $url = $mode === 'named' ? ' --url=https://' . $hostname : '';
-    Specter::cast("{{self}} serve --port=$port$url", $window('Cineva - Serve'));
+    Specter::cast("{{self}} serve --port=$port$url", $window('Orphic - Serve'));
     $ready = false;
     for ($i = 0; $i < 50 && !$ready; $i++) {
       usleep(200000);
@@ -435,15 +435,15 @@ Chanter::cast('start --port --name --hostname --quick --local --forget', functio
 
   // 2. the tunnel
   if ($mode === 'named') {
-    if (!cineva_cloudflared()) {
+    if (!orphic_cloudflared()) {
       Whisper::echo("{{color-danger}}{{icon-warning}} cloudflared is missing — run: php cast tunnel --install{{nl}}");
       return;
     }
-    Specter::cast("{{self}} tunnel --port=$port --name=$name --hostname=$hostname", $window('Cineva - Tunnel'));
+    Specter::cast("{{self}} tunnel --port=$port --name=$name --hostname=$hostname", $window('Orphic - Tunnel'));
     Whisper::echo(" {{color-success}}{{icon-success}}{{color-end}} Tunnel   https://$hostname{{nl}}");
     Whisper::echo(" {{color-secondary}}MCP      {{color-end}}https://$hostname/api/mcp{{nl}}");
   } elseif ($mode === 'quick') {
-    Specter::cast("{{self}} tunnel --port=$port", $window('Cineva - Tunnel'));
+    Specter::cast("{{self}} tunnel --port=$port", $window('Orphic - Tunnel'));
     Whisper::echo(" {{color-success}}{{icon-success}}{{color-end}} Tunnel   see the *.trycloudflare.com address in its window{{nl}}");
   } else {
     Whisper::echo(" {{color-secondary}}No tunnel — add one with --hostname=<your domain> or --quick{{color-end}}{{nl}}");
@@ -457,7 +457,7 @@ Chanter::cast('start --port --name --hostname --quick --local --forget', functio
  *   php cast check                          check the tools and the MCP endpoint (remembered domain, else local)
  *   php cast check --url=https://my.domain  check a given address
  */
-function cineva_http(string $method, string $url, ?string $body = null, int $timeout = 15): array
+function orphic_http(string $method, string $url, ?string $body = null, int $timeout = 15): array
 {
   $start = microtime(true);
   if (function_exists('curl_init')) {
@@ -468,7 +468,7 @@ function cineva_http(string $method, string $url, ?string $body = null, int $tim
       CURLOPT_FOLLOWLOCATION => true,
       CURLOPT_TIMEOUT => $timeout,
       CURLOPT_CONNECTTIMEOUT => 8,
-      CURLOPT_USERAGENT => 'cineva-check',
+      CURLOPT_USERAGENT => 'orphic-check',
       CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json, text/event-stream'],
     ]);
     if ($body !== null) {
@@ -495,7 +495,7 @@ function cineva_http(string $method, string $url, ?string $body = null, int $tim
 }
 
 /** One readable reason for a failed request. */
-function cineva_http_hint(array $r): string
+function orphic_http_hint(array $r): string
 {
   $e = strtolower($r['error']);
   return match (true) {
@@ -505,20 +505,20 @@ function cineva_http_hint(array $r): string
     str_contains($e, 'refused') || str_contains($e, 'connect') => 'nothing answers — start it: php cast start',
     str_contains($e, 'timed out') => 'timed out — the server or the tunnel is not running',
     in_array($r['code'], [502, 503, 504, 530], true) => "HTTP {$r['code']} from Cloudflare — the tunnel is up but the local server is not (php cast start)",
-    $r['code'] === 404 => 'HTTP 404 — this address is not a Cineva server (wrong hostname or path?)',
+    $r['code'] === 404 => 'HTTP 404 — this address is not a Orphic server (wrong hostname or path?)',
     $r['code'] > 0 => "HTTP {$r['code']}",
     default => $r['error'] ?: 'no answer',
   };
 }
 
-function cineva_cloudflared_cert(): string
+function orphic_cloudflared_cert(): string
 {
   $home = getenv('USERPROFILE') ?: getenv('HOME') ?: '';
   return $home . DIRECTORY_SEPARATOR . '.cloudflared' . DIRECTORY_SEPARATOR . 'cert.pem';
 }
 
 Chanter::cast('check --url --port', function () {
-  $saved = (array) (Specter::soul('cineva-start') ?: []);
+  $saved = (array) (Specter::soul('orphic-start') ?: []);
   $port = (int) ((Chanter::spell('port') && Chanter::spell('port') !== '1') ? Chanter::spell('port') : ($saved['port'] ?? 8000));
   $url = Chanter::spell('url');
   $url = ($url && $url !== '1') ? $url : (!empty($saved['hostname']) ? 'https://' . $saved['hostname'] : "http://127.0.0.1:$port");
@@ -533,46 +533,46 @@ Chanter::cast('check --url --port', function () {
     Whisper::echo(" $mark " . str_pad($label, 13) . "{{color-secondary}}$detail{{color-end}}{{nl}}");
   };
   $rpc = function (int $id, string $method, array $params = []) use ($url) {
-    $r = cineva_http('POST', "$url/api/mcp", json_encode(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params ?: new stdClass()]));
+    $r = orphic_http('POST', "$url/api/mcp", json_encode(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params ?: new stdClass()]));
     $r['json'] = json_decode($r['body'], true);
     return $r;
   };
 
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} CHECK {{color-secondary}}$url{{color-end}}{{nl}}{{nl}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} CHECK {{color-secondary}}$url{{color-end}}{{nl}}{{nl}}");
 
   // this machine
   Whisper::echo(" {{color-info}}This machine{{color-end}}{{nl}}");
   $line(version_compare(PHP_VERSION, '8.2', '>='), 'PHP', PHP_VERSION . (version_compare(PHP_VERSION, '8.2', '>=') ? '' : ' — 8.2+ needed for Rune Liberation downloads'));
-  $ffmpeg = Cineva::ffmpeg();
+  $ffmpeg = Orphic::ffmpeg();
   $line((bool) $ffmpeg, 'FFmpeg', $ffmpeg ?: 'missing — php cast ffmpeg --install (Windows) or brew / apt install ffmpeg');
   $tts = EdgeTts::version();
   $line((bool) $tts, 'edge-tts', $tts ? "$tts (neural voices)" : 'optional — php cast voice --install (neural narration voices)', true);
-  $cf = cineva_cloudflared();
+  $cf = orphic_cloudflared();
   $line((bool) $cf, 'cloudflared', $cf ? basename(dirname($cf)) : 'missing — php cast tunnel --install (needed for a public address)', true);
   if (!empty($saved['hostname'])) {
-    $line(is_file(cineva_cloudflared_cert()), 'Cloudflare', is_file(cineva_cloudflared_cert()) ? 'authorized' : 'not authorized — php cast tunnel --login', true);
+    $line(is_file(orphic_cloudflared_cert()), 'Cloudflare', is_file(orphic_cloudflared_cert()) ? 'authorized' : 'not authorized — php cast tunnel --login', true);
   }
   $local = (bool) @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
   $line($local, 'Local server', $local ? "http://127.0.0.1:$port" : "not running on port $port — php cast start", !str_starts_with($url, 'http://127.0.0.1'));
 
   // the endpoint
   Whisper::echo("{{nl}} {{color-info}}MCP endpoint{{color-end}}{{nl}}");
-  $status = cineva_http('GET', "$url/api/status");
+  $status = orphic_http('GET', "$url/api/status");
   $data = json_decode($status['body'], true)['data'] ?? null;
-  $isCineva = $status['code'] === 200 && ($data['name'] ?? '') === 'cineva';
-  $line($isCineva, 'API', $isCineva ? "Cineva {$data['version']} · {$status['ms']} ms · FFmpeg " . ($data['ffmpeg'] ? 'on' : 'off') : cineva_http_hint($status));
+  $isOrphic = $status['code'] === 200 && ($data['name'] ?? '') === 'orphic';
+  $line($isOrphic, 'API', $isOrphic ? "Orphic {$data['version']} · {$status['ms']} ms · FFmpeg " . ($data['ffmpeg'] ? 'on' : 'off') : orphic_http_hint($status));
 
-  if ($isCineva) {
-    $init = $rpc(1, 'initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => new stdClass(), 'clientInfo' => ['name' => 'cineva-check', 'version' => Cineva::VERSION]]);
+  if ($isOrphic) {
+    $init = $rpc(1, 'initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => new stdClass(), 'clientInfo' => ['name' => 'orphic-check', 'version' => Orphic::VERSION]]);
     $info = $init['json']['result'] ?? null;
-    $line((bool) $info, 'initialize', $info ? "protocol {$info['protocolVersion']} · {$info['serverInfo']['name']} {$info['serverInfo']['version']}" : cineva_http_hint($init));
+    $line((bool) $info, 'initialize', $info ? "protocol {$info['protocolVersion']} · {$info['serverInfo']['name']} {$info['serverInfo']['version']}" : orphic_http_hint($init));
 
     $tools = $rpc(2, 'tools/list')['json']['result']['tools'] ?? [];
-    $line(count($tools) > 0, 'tools/list', count($tools) . ' tools' . (count($tools) ? ' — ' . implode(', ', array_map(fn($t) => str_replace('cineva_', '', $t['name']), $tools)) : ''));
+    $line(count($tools) > 0, 'tools/list', count($tools) . ' tools' . (count($tools) ? ' — ' . implode(', ', array_map(fn($t) => str_replace('orphic_', '', $t['name']), $tools)) : ''));
 
-    $call = $rpc(3, 'tools/call', ['name' => 'cineva_list_compositions', 'arguments' => new stdClass()])['json']['result'] ?? null;
+    $call = $rpc(3, 'tools/call', ['name' => 'orphic_list_compositions', 'arguments' => new stdClass()])['json']['result'] ?? null;
     $count = isset($call['structuredContent']['compositions']) ? count($call['structuredContent']['compositions']) : 0;
-    $line($call && empty($call['isError']), 'tools/call', $call ? "cineva_list_compositions → $count composition(s)" : 'no answer');
+    $line($call && empty($call['isError']), 'tools/call', $call ? "orphic_list_compositions → $count composition(s)" : 'no answer');
 
     $resources = $rpc(4, 'resources/list')['json']['result']['resources'] ?? null;
     $line(is_array($resources), 'resources', is_array($resources) ? count($resources) . ' resource(s)' : 'no answer');
@@ -586,7 +586,7 @@ Chanter::cast('check --url --port', function () {
   }
 
   Whisper::echo("{{nl}}");
-  if ($failed === 0 && $isCineva) {
+  if ($failed === 0 && $isOrphic) {
     Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/api/mcp{{color-end}}{{nl}}");
     if (str_starts_with($url, 'https://')) {
       Whisper::echo(" {{color-secondary}}Claude.ai → Settings → Connectors → Add custom connector → paste the URL.{{color-end}}{{nl}}");
@@ -608,25 +608,25 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
     return $answer === '' ? $default : $answer;
   };
   $spell = fn($key) => (($v = Chanter::spell($key)) && $v !== '1') ? $v : null;
-  $saved = (array) (Specter::soul('cineva-start') ?: []);
+  $saved = (array) (Specter::soul('orphic-start') ?: []);
 
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} SETUP{{nl}}{{nl}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} SETUP{{nl}}{{nl}}");
 
   // 1. PHP
   if (version_compare(PHP_VERSION, '8.2', '<')) {
-    Whisper::echo(" {{color-danger}}✕{{color-end}} PHP " . PHP_VERSION . " — Cineva needs PHP 8.2+{{nl}}");
+    Whisper::echo(" {{color-danger}}✕{{color-end}} PHP " . PHP_VERSION . " — Orphic needs PHP 8.2+{{nl}}");
     return;
   }
   Whisper::echo(" {{color-success}}✓{{color-end}} PHP " . PHP_VERSION . "{{nl}}");
 
   // 2. FFmpeg
-  if ($ffmpeg = Cineva::ffmpeg()) {
+  if ($ffmpeg = Orphic::ffmpeg()) {
     Whisper::echo(" {{color-success}}✓{{color-end}} FFmpeg {{color-secondary}}$ffmpeg{{color-end}}{{nl}}");
-  } elseif (cineva_ffmpeg_url()) {
+  } elseif (orphic_ffmpeg_url()) {
     if (strtolower($ask(' FFmpeg is missing. Fetch it now through Rune Liberation? (y/n)', 'y')) === 'y') {
-      cineva_liberate('ffmpeg', cineva_ffmpeg_url());
+      orphic_liberate('ffmpeg', orphic_ffmpeg_url());
     }
-    Whisper::echo(Cineva::ffmpeg() ? " {{color-success}}✓{{color-end}} FFmpeg{{nl}}" : " {{color-warning}}!{{color-end}} FFmpeg still missing — php cast ffmpeg --install{{nl}}");
+    Whisper::echo(Orphic::ffmpeg() ? " {{color-success}}✓{{color-end}} FFmpeg{{nl}}" : " {{color-warning}}!{{color-end}} FFmpeg still missing — php cast ffmpeg --install{{nl}}");
   } else {
     $hint = PHP_OS_FAMILY === 'Darwin' ? 'brew install ffmpeg' : 'sudo apt install ffmpeg';
     Whisper::echo(" {{color-warning}}!{{color-end}} FFmpeg missing — install it: {{color-danger}}$hint{{color-end}}{{nl}}");
@@ -640,7 +640,7 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
 
   // 4. public address
   Whisper::echo(" {{color-info}}Public address{{color-end}} {{color-secondary}}(needed for Claude.ai; your domain must use Cloudflare DNS){{color-end}}{{nl}}");
-  $hostname = $spell('hostname') ?? $ask(' Hostname, e.g. cineva.example.com (empty = local only)', $saved['hostname'] ?? '');
+  $hostname = $spell('hostname') ?? $ask(' Hostname, e.g. orphic.example.com (empty = local only)', $saved['hostname'] ?? '');
   $hostname = strtolower(trim(preg_replace('#^https?://#', '', $hostname), '/ '));
   $port = (int) ($spell('port') ?? $saved['port'] ?? 8000);
 
@@ -654,26 +654,26 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
   }
   $name = $spell('name') ?? $saved['name'] ?? Composition::slug(explode('.', $hostname)[0]);
 
-  if (!cineva_cloudflared()) {
-    cineva_liberate('cloudflared', cineva_cloudflared_url());
+  if (!orphic_cloudflared()) {
+    orphic_liberate('cloudflared', orphic_cloudflared_url());
   }
-  if (!cineva_cloudflared()) {
+  if (!orphic_cloudflared()) {
     Whisper::echo(" {{color-danger}}✕{{color-end}} cloudflared could not be fetched — php cast tunnel --install{{nl}}");
     return;
   }
   Whisper::echo(" {{color-success}}✓{{color-end}} cloudflared{{nl}}");
 
-  if (!is_file(cineva_cloudflared_cert())) {
+  if (!is_file(orphic_cloudflared_cert())) {
     Whisper::echo(" {{color-secondary}}A browser opens: sign in to Cloudflare and pick the zone of $hostname.{{color-end}}{{nl}}");
-    passthru(escapeshellarg(cineva_cloudflared()) . ' tunnel login');
+    passthru(escapeshellarg(orphic_cloudflared()) . ' tunnel login');
   }
-  if (!is_file(cineva_cloudflared_cert())) {
+  if (!is_file(orphic_cloudflared_cert())) {
     Whisper::echo(" {{color-danger}}✕{{color-end}} Cloudflare is not authorized — php cast tunnel --login{{nl}}");
     return;
   }
   Whisper::echo(" {{color-success}}✓{{color-end}} Cloudflare authorized{{nl}}");
 
-  Specter::soul('cineva-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
+  Specter::soul('orphic-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
   Whisper::echo(" {{color-success}}✓{{color-end}} Remembered: tunnel \"$name\" → https://$hostname (port $port){{nl}}{{nl}}");
   Whisper::echo(" {{color-info}}Next{{color-end}}{{nl}}");
   Whisper::echo("  1. php cast start{{nl}}");
@@ -688,7 +688,7 @@ Chanter::cast('lint', function () {
   $files = array_merge(
     [__FILE__, __DIR__ . '/src/index.php', __DIR__ . '/src/api.php', __DIR__ . '/dist/index.php', __DIR__ . '/dist/api.php'],
     glob(__DIR__ . '/core/*.php') ?: [], glob(__DIR__ . '/core/*/*.php') ?: [],
-    [__DIR__ . '/src/index.js', __DIR__ . '/src/vessel/cineva.js']
+    [__DIR__ . '/src/index.js', __DIR__ . '/src/vessel/orphic.js']
   );
   $node = trim((string) shell_exec(PHP_OS_FAMILY === 'Windows' ? 'where node 2>NUL' : 'command -v node 2>/dev/null')) !== '';
   $failed = 0;
@@ -719,14 +719,14 @@ Chanter::cast('lint', function () {
  *   php cast voice --install    fetch a portable Python (Windows) and pip install edge-tts
  *   php cast voice --test       say a sample into storage/voice-test.mp3
  */
-function cineva_python_url(): ?string
+function orphic_python_url(): ?string
 {
   // the official embeddable Python for Windows (a zip Rune can unpack); macOS / Linux use the system python3
   return PHP_OS_FAMILY === 'Windows' ? 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip' : null;
 }
 
 /** The embeddable Python ships without pip and with site-packages off: turn them on. */
-function cineva_python_prepare(string $python): bool
+function orphic_python_prepare(string $python): bool
 {
   $dir = dirname($python);
   foreach (glob($dir . '/python*._pth') ?: [] as $pth) {
@@ -755,19 +755,19 @@ function cineva_python_prepare(string $python): bool
 }
 
 Chanter::cast('voice --install --test', function () {
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} VOICE {{color-secondary}}neural voices with edge-tts{{color-end}}{{nl}}{{nl}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} VOICE {{color-secondary}}neural voices with edge-tts{{color-end}}{{nl}}{{nl}}");
 
   if (Chanter::spell('install')) {
-    if (!EdgeTts::python() && ($url = cineva_python_url())) {
+    if (!EdgeTts::python() && ($url = orphic_python_url())) {
       Whisper::echo(" {{color-secondary}}fetching a portable Python through Rune Liberation{{color-end}}{{nl}}");
-      cineva_liberate('python', $url);
+      orphic_liberate('python', $url);
     }
     $python = EdgeTts::python();
     if (!$python) {
-      Whisper::echo("{{color-danger}}{{icon-warning}} Python not found. Install Python 3 (macOS: brew install python · Linux: apt install python3-pip) or set CINEVA_PYTHON{{nl}}");
+      Whisper::echo("{{color-danger}}{{icon-warning}} Python not found. Install Python 3 (macOS: brew install python · Linux: apt install python3-pip) or set ORPHIC_PYTHON{{nl}}");
       return;
     }
-    if (str_contains($python, '@liberation') && !cineva_python_prepare($python)) {
+    if (str_contains($python, '@liberation') && !orphic_python_prepare($python)) {
       Whisper::echo("{{color-danger}}{{icon-warning}} pip could not be set up in $python{{nl}}");
       return;
     }
@@ -787,7 +787,7 @@ Chanter::cast('voice --install --test', function () {
   if ($version && Chanter::spell('test')) {
     $file = __DIR__ . '/storage/voice-test.mp3';
     try {
-      $length = EdgeTts::synthesize('Halo, ini suara Gadis dari Cineva.', 'id-ID-GadisNeural', 1, 1, $file);
+      $length = EdgeTts::synthesize('Halo, ini suara Gadis dari Orphic.', 'id-ID-GadisNeural', 1, 1, $file);
       Whisper::echo(" {{color-success}}✓{{color-end}} Test      {{color-secondary}}$file ({$length}s){{color-end}}{{nl}}");
     } catch (Throwable $e) {
       Whisper::echo(" {{color-danger}}✕{{color-end}} Test      {{color-secondary}}" . $e->getMessage() . "{{color-end}}{{nl}}");
@@ -845,8 +845,8 @@ Chanter::cast('music --search --page --length --get --use --id --volume --duck',
 
 /**
  * N A R R A T E  —  neural voices for the narration of a composition (Microsoft, through edge-tts)
- *   php cast narrate --id=cineva-intro          voices of the scenes that need one
- *   php cast narrate --id=cineva-intro --all    every scene again
+ *   php cast narrate --id=orphic-intro          voices of the scenes that need one
+ *   php cast narrate --id=orphic-intro --all    every scene again
  */
 Chanter::cast('narrate --id --all', function () {
   $id = (string) Chanter::spell('id');
@@ -855,7 +855,7 @@ Chanter::cast('narrate --id --all', function () {
     Whisper::echo("{{color-danger}}{{icon-warning}} Unknown composition. Use --id=<id> (php cast list){{nl}}");
     return;
   }
-  Whisper::echo("{{nl}} CINEVA {{color-danger}}::{{color-end}} NARRATE {{color-secondary}}$id{{color-end}}{{nl}}");
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} NARRATE {{color-secondary}}$id{{color-end}}{{nl}}");
   try {
     [$c, $done] = Narration::generate($c, null, (bool) Chanter::spell('all'), function ($scene) {
       Whisper::echo(" {{color-secondary}}… $scene{{color-end}}{{nl}}");

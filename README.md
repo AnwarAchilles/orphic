@@ -1,10 +1,10 @@
-# Cineva
+# Orphic
 
 **Programmatic Video Framework** — create videos through code.
 
 **PREPARE TO CHANGE NAME PROJECT TO : ORPHIC**
 
-Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Cineva is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
+Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Orphic is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
 Built on the DEVNEET ecosystem: **Rune** (the `cast` CLI), **ExuraCSS** + **ExuraJS** (the Studio), **ExuraPHP** (the HTTP API), with native HTML, CSS and JavaScript underneath.
 
@@ -29,7 +29,7 @@ JSON composition ──► Studio preview ──► Render video ──► FFmpe
 9. [Security](#security)
 10. [Troubleshooting](#troubleshooting)
 11. [How It Works](#how-it-works)
-12. [About Cineva](#about-cineva) — vision, architecture, roadmap
+12. [About Orphic](#about-orphic) — vision, architecture, roadmap
 
 ---
 
@@ -40,7 +40,7 @@ JSON composition ──► Studio preview ──► Render video ──► FFmpe
 | **PHP 8.2+** with `curl` | everything | [php.net](https://www.php.net/downloads) |
 | **Composer** | installing Rune | [getcomposer.org](https://getcomposer.org) |
 | **FFmpeg** | exporting video | Windows: `php cast ffmpeg --install` · macOS: `brew install ffmpeg` · Linux: `sudo apt install ffmpeg` |
-| A domain on **Cloudflare** *(optional)* | using Cineva from Claude.ai | any domain whose DNS is on Cloudflare (free plan is fine) |
+| A domain on **Cloudflare** *(optional)* | using Orphic from Claude.ai | any domain whose DNS is on Cloudflare (free plan is fine) |
 
 `cloudflared` (the tunnel) and FFmpeg on Windows are downloaded for you by **Rune Liberation** into `@liberation/`.
 
@@ -49,14 +49,14 @@ JSON composition ──► Studio preview ──► Render video ──► FFmpe
 ## Quick Start
 
 ```bash
-git clone https://github.com/AnwarAchilles/cineva
-cd cineva
+git clone https://github.com/AnwarAchilles/orphic
+cd orphic
 composer install
 php cast setup
 php cast start
 ```
 
-Open <http://127.0.0.1:8000>, choose **Cineva Intro**, press **Render video**. The file appears in the Export panel and in `storage/renders/`.
+Open <http://127.0.0.1:8000>, choose **Orphic Intro**, press **Render video**. The file appears in the Export panel and in `storage/renders/`.
 
 ---
 
@@ -65,8 +65,8 @@ Open <http://127.0.0.1:8000>, choose **Cineva Intro**, press **Render video**. T
 ### 1. Install
 
 ```bash
-git clone https://github.com/AnwarAchilles/cineva
-cd cineva
+git clone https://github.com/AnwarAchilles/orphic
+cd orphic
 composer install
 ```
 
@@ -83,7 +83,7 @@ The setup walks you through everything once:
 1. checks PHP,
 2. finds FFmpeg — or offers to fetch it (Windows) / tells you the install command (macOS, Linux),
 3. loads the example compositions,
-4. asks for a **hostname** for Claude.ai, e.g. `cineva.example.com` — leave it empty to stay local,
+4. asks for a **hostname** for Claude.ai, e.g. `orphic.example.com` — leave it empty to stay local,
 5. if you gave one: fetches `cloudflared`, opens the browser to authorize your Cloudflare account, and remembers the hostname.
 
 The tunnel and its DNS record are created on the first `php cast start`. Run `php cast setup` again whenever you want to change the hostname.
@@ -94,13 +94,13 @@ The tunnel and its DNS record are created on the first `php cast start`. Run `ph
 php cast start
 ```
 
-Opens two windows — **Cineva - Serve** (Studio + API + MCP) and **Cineva - Tunnel** (your public address) — and prints the URLs. Close both windows to stop.
+Opens two windows — **Orphic - Serve** (Studio + API + MCP) and **Orphic - Tunnel** (your public address) — and prints the URLs. Close both windows to stop.
 
 | You want | Command |
 |---|---|
 | Studio on this computer only | `php cast start --local` |
 | A quick public address, no domain | `php cast start --quick` → random `https://….trycloudflare.com` |
-| Your own domain (remembered after the first time) | `php cast start --hostname=cineva.example.com` |
+| Your own domain (remembered after the first time) | `php cast start --hostname=orphic.example.com` |
 
 ### 4. The Studio
 
@@ -140,7 +140,7 @@ Press **New**, type an id (`my-first-video`), choose what the video is for (the 
       "camera": { "zoom": [1, 1.06] },
       "elements": [
         { "type": "particles", "mode": "bokeh", "colors": ["$primary", "$accent"] },
-        { "type": "text", "content": "Hello, Cineva!", "x": "50%", "y": "50%", "fontSize": 150, "fontWeight": 800,
+        { "type": "text", "content": "Hello, Orphic!", "x": "50%", "y": "50%", "fontSize": 150, "fontWeight": 800,
           "in": { "preset": "mask-up", "split": "word" }, "out": "fade" }
       ]
     },
@@ -173,14 +173,14 @@ php cast voice --test
 Then open the **Narrator** tab (top bar), or <http://127.0.0.1:8000/narrator>:
 
 1. **Choose the voice** (left):
-   - **Neural voice (edge-tts)** — natural Microsoft voices such as *Gadis* and *Ardi* (Indonesian), also Javanese, Sundanese, Malay and English. The Cineva server makes the MP3 (needs internet).
+   - **Neural voice (edge-tts)** — natural Microsoft voices such as *Gadis* and *Ardi* (Indonesian), also Javanese, Sundanese, Malay and English. The Orphic server makes the MP3 (needs internet).
    - **Browser voice (record)** — a voice of your browser, recorded from the tab: when asked what to share, choose **this tab** and tick **Share tab audio**. In Chrome use a *Google* voice; voices that play through the operating system are not captured.
    - Speed, pitch, volume, and how long after the scene starts the voice begins. **Test voice** plays a sample.
 2. **Write the script** (right) — one box per scene. The bar under each box shows whether the text fits the scene (about 2.5 words per second); it turns red when it is too long.
 3. **Generate missing** (neural) / **● Record missing** (browser) — makes the voice of every scene that needs one, saves it to `dist/assets/narration/` and saves the composition. The button on a card does one scene; **▶ Play** listens to it.
 4. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks the scene as *needs voice* again.
 
-From the terminal or from Claude: `php cast narrate --id=<id>` or the MCP tool `cineva_generate_narration`.
+From the terminal or from Claude: `php cast narrate --id=<id>` or the MCP tool `orphic_generate_narration`.
 
 In the JSON it looks like this (the Narrator page writes it for you):
 
@@ -213,7 +213,7 @@ Open the **Music** tab (`/music`): search free music on [Openverse](https://open
 - `loop` repeats it until the video ends, `duck` lowers it while a narration voice speaks (0.35 = 35 %), with smooth 0.3 s ramps — the same in the preview, the browser recording and the FFmpeg render.
 - **CC BY** tracks need the artist credited: the Music page shows the credit line with a **Copy** button — put it in the video description or an end card.
 - Your own files: drop MP3/OGG/WAV files into `dist/assets/music/`.
-- From the terminal: `php cast music --search="calm piano"`, `php cast music --use=<id> --id=<composition>`; from an AI: `cineva_search_music`, `cineva_add_music`.
+- From the terminal: `php cast music --search="calm piano"`, `php cast music --use=<id> --id=<composition>`; from an AI: `orphic_search_music`, `orphic_add_music`.
 
 ### Your media (Assets)
 
@@ -226,15 +226,15 @@ Open the **Assets** tab (`/assets`): drop images, videos or audio on the page (o
 1. `php cast start`
 2. `php cast check` — must end with **Ready** and print the connector URL
 3. Claude.ai → **Settings → Connectors → Add custom connector** → paste `https://<your-hostname>/api/mcp` → **Add**
-4. In a chat, enable **Cineva** in the tools menu and ask: *"Make a 10-second video about our coffee launch with 3 scenes, then give me the preview link."*
+4. In a chat, enable **Orphic** in the tools menu and ask: *"Make a 10-second video about our coffee launch with 3 scenes, then give me the preview link."*
 5. Open the link and press **Render video** to export it.
 
-The connector is private to your Claude account. You can stop Cineva any time; the connector stays registered and works again after the next `php cast start` (same hostname).
+The connector is private to your Claude account. You can stop Orphic any time; the connector stays registered and works again after the next `php cast start` (same hostname).
 
 **Claude Code**
 
 ```bash
-claude mcp add cineva -- php /full/path/to/cineva/cast mcp
+claude mcp add orphic -- php /full/path/to/orphic/cast mcp
 ```
 
 **Claude Desktop, Cursor and other clients** — print the exact configuration for your machine:
@@ -252,7 +252,7 @@ php cast check
 Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, local server) and the MCP endpoint (API, `initialize`, `tools/list`, a real `tools/call`, resources, prompts), and tells you how to fix anything that fails. It checks your remembered hostname, or the local server; check any address with `--url`:
 
 ```text
- CINEVA :: CHECK https://cineva.example.com
+ ORPHIC :: CHECK https://orphic.example.com
 
  This machine
  ✓ PHP          8.2.36
@@ -262,14 +262,14 @@ Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, local server) a
  ✓ Local server http://127.0.0.1:8000
 
  MCP endpoint
- ✓ API          Cineva 0.1.0 · 84 ms · FFmpeg on
- ✓ initialize   protocol 2025-06-18 · cineva 0.1.0
+ ✓ API          Orphic 0.1.0 · 84 ms · FFmpeg on
+ ✓ initialize   protocol 2025-06-18 · orphic 0.1.0
  ✓ tools/list   8 tools — schema, list_compositions, …
- ✓ tools/call   cineva_list_compositions → 3 composition(s)
+ ✓ tools/call   orphic_list_compositions → 3 composition(s)
  ✓ resources    4 resource(s)
  ✓ prompts      1 prompt(s)
 
- [√] Ready. Connector URL: https://cineva.example.com/api/mcp
+ [√] Ready. Connector URL: https://orphic.example.com/api/mcp
 ```
 
 ---
@@ -285,8 +285,8 @@ Guided first-time setup: PHP, FFmpeg, example compositions, hostname + Cloudflar
 
 | Option | Meaning |
 |---|---|
-| `--hostname=cineva.example.com` | Skip the question and use this hostname |
-| `--name=cineva` | Tunnel name in your Cloudflare account (default: first part of the hostname) |
+| `--hostname=orphic.example.com` | Skip the question and use this hostname |
+| `--name=orphic` | Tunnel name in your Cloudflare account (default: first part of the hostname) |
 | `--port=8000` | Local port |
 | `--yes` | Accept the defaults, ask nothing |
 
@@ -295,11 +295,11 @@ Starts the server and the tunnel, each in its own window (Rune Specter). Waits u
 
 | Option | Meaning |
 |---|---|
-| `--hostname=cineva.example.com` | Use (and remember) this hostname |
+| `--hostname=orphic.example.com` | Use (and remember) this hostname |
 | `--quick` | Random `trycloudflare.com` address, no account needed |
 | `--local` | Server only, no tunnel |
 | `--port=8000` | Local port |
-| `--name=cineva` | Tunnel name |
+| `--name=orphic` | Tunnel name |
 | `--forget` | Forget the remembered settings |
 
 Without a desktop (a Linux server), the two processes run in the background instead of windows.
@@ -309,7 +309,7 @@ Diagnoses this machine and the MCP endpoint (see [Guide § 9](#9-check)).
 
 | Option | Meaning |
 |---|---|
-| `--url=https://cineva.example.com` | Address to check (default: remembered hostname, else `http://127.0.0.1:<port>`) |
+| `--url=https://orphic.example.com` | Address to check (default: remembered hostname, else `http://127.0.0.1:<port>`) |
 | `--port=8000` | Local port |
 
 ### Running pieces by hand
@@ -322,7 +322,7 @@ Runs the Studio, HTTP API and MCP endpoint in the current window.
 | `--port=8000` | Port |
 | `--host=127.0.0.1` | Interface to listen on |
 | `--public` | Listen on all interfaces (other devices on your network) |
-| `--url=https://cineva.example.com` | Public address used in links given to AI clients |
+| `--url=https://orphic.example.com` | Public address used in links given to AI clients |
 
 #### `php cast tunnel`
 Cloudflare Tunnel with `cloudflared` (fetched through Rune Liberation on first use). Start `serve` first.
@@ -331,7 +331,7 @@ Cloudflare Tunnel with `cloudflared` (fetched through Rune Liberation on first u
 |---|---|
 | `php cast tunnel` | Quick tunnel, random `trycloudflare.com` address |
 | `php cast tunnel --login` | Authorize your Cloudflare account (once) |
-| `php cast tunnel --name=cineva --hostname=cineva.example.com` | Named tunnel on your domain (creates the tunnel and its DNS record) |
+| `php cast tunnel --name=orphic --hostname=orphic.example.com` | Named tunnel on your domain (creates the tunnel and its DNS record) |
 | `php cast tunnel --token=<token>` | Run a tunnel made in the Cloudflare dashboard |
 | `php cast tunnel --install` | Fetch / refresh `cloudflared` |
 | `--port=8000` | Local port to expose |
@@ -348,7 +348,7 @@ Lists saved compositions with size, fps, duration and scene count.
 Checks a composition file and prints every problem, or its duration and frame count.
 
 #### `php cast seed`
-Copies `examples/*.json` into `storage/compositions/`: `hello-cineva`, `cineva-intro` (motion + narration), `travel-reel` (portrait, photos + video, teal-orange grade) `cinematic-trailer` (video, cinema grade, lens flare, letterbox) and `templates-showcase` (every scene template). `--force` overwrites existing ones.
+Copies `examples/*.json` into `storage/compositions/`: `hello-orphic`, `orphic-intro` (motion + narration), `travel-reel` (portrait, photos + video, teal-orange grade) `cinematic-trailer` (video, cinema grade, lens flare, letterbox) and `templates-showcase` (every scene template). `--force` overwrites existing ones.
 
 #### `php cast music`
 Free background music. No option: lists the library (`dist/assets/music`). `--search="calm piano"` searches Openverse (CC0 / Public Domain / CC BY; `--page=`, `--length=short|medium|long`). `--get=<id>` downloads a track into the library. `--use=<file|id> --id=<composition>` sets it as the composition's music (`--volume=`, `--duck=`).
@@ -356,7 +356,7 @@ Free background music. No option: lists the library (`dist/assets/music`). `--se
 ### Building the web
 
 #### `php cast build`
-Bundles `src/` into two files with Rune Crafter: `dist/index.php` (the UI: `src/vessel/` exura.css, exura.js, cineva.js + `src/index.*`) and `dist/api.php` (the API: `src/vessel/exura.php` + `src/api.php`, answering every `/api/*`). Edit only `src/`, then run it again — `dist/` is the web root that `php cast serve` serves.
+Bundles `src/` into two files with Rune Crafter: `dist/index.php` (the UI: `src/vessel/` exura.css, exura.js, orphic.js + `src/index.*`) and `dist/api.php` (the API: `src/vessel/exura.php` + `src/api.php`, answering every `/api/*`). Edit only `src/`, then run it again — `dist/` is the web root that `php cast serve` serves.
 
 #### `php exura setup`
 The second runite: installs or updates the Exura series (CSS, JS, PHP) from the CDN into `src/vessel/` (`php exura css|js|php --install --tags=1.1.0`). Run `php cast build` afterwards.
@@ -364,7 +364,7 @@ The second runite: installs or updates the Exura series (CSS, JS, PHP) from the 
 ### Tools
 
 #### `php cast ffmpeg`
-Shows which FFmpeg Cineva uses. `--install` fetches a static build through Rune Liberation (Windows); on macOS / Linux it prints the package-manager command.
+Shows which FFmpeg Orphic uses. `--install` fetches a static build through Rune Liberation (Windows); on macOS / Linux it prints the package-manager command.
 
 #### `php cast mcp`
 The MCP server over stdio — what Claude Code / Claude Desktop launch. You do not run it by hand.
@@ -373,7 +373,7 @@ The MCP server over stdio — what Claude Code / Claude Desktop launch. You do n
 Prints the MCP client configuration (stdio and HTTP) for this machine.
 
 #### `php cast voice`
-Neural narration voices. `--install` fetches a portable Python through Rune Liberation (Windows; macOS / Linux use the system `python3`) and runs `pip install --upgrade edge-tts`; `--test` says a sample into `storage/voice-test.mp3`. Without options it shows the Python and edge-tts in use. `CINEVA_PYTHON` points to another Python.
+Neural narration voices. `--install` fetches a portable Python through Rune Liberation (Windows; macOS / Linux use the system `python3`) and runs `pip install --upgrade edge-tts`; `--test` says a sample into `storage/voice-test.mp3`. Without options it shows the Python and edge-tts in use. `ORPHIC_PYTHON` points to another Python.
 
 #### `php cast narrate --id=my-video`
 Makes the neural narration voices of a composition (scenes that need one; `--all` for every scene) and saves them — same as **Generate missing** on the Narrator page.
@@ -422,22 +422,22 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 
 | Tool | What it does |
 |---|---|
-| `cineva_schema` | Describes the composition format with an example — AI clients call it first |
-| `cineva_list_stories` / `cineva_get_story` | The stories written on the Story page |
-| `cineva_save_story` | Creates or updates a story (the AI shapes the scenes from the script) |
-| `cineva_build_story` | Makes a first composition from a story |
-| `cineva_list_compositions` | Lists saved compositions |
-| `cineva_get_composition` | Reads one composition |
-| `cineva_validate_composition` | Checks a composition without saving |
-| `cineva_create_composition` | Saves a composition (`overwrite: true` replaces) and returns the preview link |
-| `cineva_add_scene` | Appends or inserts a scene |
-| `cineva_delete_composition` | Deletes a composition |
-| `cineva_generate_narration` | Makes the narration voices with edge-tts neural voices |
-| `cineva_search_music` | Searches free music on Openverse (CC0 / Public Domain / CC BY) and lists the library |
-| `cineva_add_music` | Downloads a track and sets it as a composition's background music (looped, faded, ducked) |
-| `cineva_list_renders` | Recent render jobs |
+| `orphic_schema` | Describes the composition format with an example — AI clients call it first |
+| `orphic_list_stories` / `orphic_get_story` | The stories written on the Story page |
+| `orphic_save_story` | Creates or updates a story (the AI shapes the scenes from the script) |
+| `orphic_build_story` | Makes a first composition from a story |
+| `orphic_list_compositions` | Lists saved compositions |
+| `orphic_get_composition` | Reads one composition |
+| `orphic_validate_composition` | Checks a composition without saving |
+| `orphic_create_composition` | Saves a composition (`overwrite: true` replaces) and returns the preview link |
+| `orphic_add_scene` | Appends or inserts a scene |
+| `orphic_delete_composition` | Deletes a composition |
+| `orphic_generate_narration` | Makes the narration voices with edge-tts neural voices |
+| `orphic_search_music` | Searches free music on Openverse (CC0 / Public Domain / CC BY) and lists the library |
+| `orphic_add_music` | Downloads a track and sets it as a composition's background music (looped, faded, ducked) |
+| `orphic_list_renders` | Recent render jobs |
 
-Resources: `cineva://schema`, `cineva://compositions/{id}`. Prompt: `cineva_storyboard` (topic, duration, format).
+Resources: `orphic://schema`, `orphic://compositions/{id}`. Prompt: `orphic_storyboard` (topic, duration, format).
 
 ---
 
@@ -479,11 +479,11 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 
 | Environment variable | Default | Meaning |
 |---|---|---|
-| `CINEVA_URL` | set by `start` / `serve --url` | Public address used in preview links |
-| `CINEVA_FFMPEG` | auto | Path to an FFmpeg binary |
-| `CINEVA_PYTHON` | auto | Python with edge-tts (default: `@liberation/python@latest`, then the system one) |
-| `CINEVA_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
-| `CINEVA_MODE` | `development` | `production` hides the API trace block |
+| `ORPHIC_URL` | set by `start` / `serve --url` | Public address used in preview links |
+| `ORPHIC_FFMPEG` | auto | Path to an FFmpeg binary |
+| `ORPHIC_PYTHON` | auto | Python with edge-tts (default: `@liberation/python@latest`, then the system one) |
+| `ORPHIC_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
+| `ORPHIC_MODE` | `development` | `production` hides the API trace block |
 
 | Folder | Holds | In git |
 |---|---|---|
@@ -498,7 +498,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 
 ## Security
 
-- The Claude.ai connector is **private to your account**, but the server behind it is **public**: anyone who knows the address can open the Studio and call the API — including creating, deleting and rendering compositions. Cineva has **no authentication yet**.
+- The Claude.ai connector is **private to your account**, but the server behind it is **public**: anyone who knows the address can open the Studio and call the API — including creating, deleting and rendering compositions. Orphic has **no authentication yet**.
 - Hostnames are not secret (HTTPS certificates are published in public logs).
 - So: run `php cast start` only while you use it, and close the windows afterwards. Use `--local` when you do not need Claude.ai.
 
@@ -510,10 +510,10 @@ Run `php cast check` first — it names most problems and their fix.
 
 | Problem | Fix |
 |---|---|
-| `FFmpeg was not found` | Windows: `php cast ffmpeg --install` · macOS / Linux: `brew` / `apt install ffmpeg` · or set `CINEVA_FFMPEG` |
+| `FFmpeg was not found` | Windows: `php cast ffmpeg --install` · macOS / Linux: `brew` / `apt install ffmpeg` · or set `ORPHIC_FFMPEG` |
 | `error adding trust anchors` / `unable to get local issuer certificate` | PHP cannot verify HTTPS. Download [cacert.pem](https://curl.se/ca/cacert.pem) into your PHP folder and set `curl.cainfo` and `openssl.cafile` in `php.ini` (see `php --ini`) to that file |
 | `Undefined constant "CURLOPT_XFERINFOFUNCTION"` | Use PHP 8.2+ |
-| `Allowed memory size … exhausted` while fetching | Update Cineva (`git pull`); the fetch now lifts the memory limit |
+| `Allowed memory size … exhausted` while fetching | Update Orphic (`git pull`); the fetch now lifts the memory limit |
 | `… is already in @liberation/` | `php cast sentinel --runtime-remove=ffmpeg@latest` (or `cloudflared@latest`), then `--install` |
 | Studio says **API offline** | Open it through `php cast start` / `serve`, not as a file |
 | `Address already in use` | Use another port: `php cast start --port=8080` |
@@ -540,9 +540,9 @@ composition.json ─► Engine (canvas, deterministic frame N) ─► PNG frames
 The engine draws every frame on a canvas; frame N is always the same picture, so renders are reproducible. Rendering always happens in the Studio: the browser draws the frames, FFmpeg on the server encodes them.
 
 ```text
-cineva/
+orphic/
 ├── cast                     Rune runite — every command
-├── core/                    PHP core (PSR-4 Cineva\)
+├── core/                    PHP core (PSR-4 Orphic\)
 │   ├── Composition.php      schema v1: normalize + validate
 │   ├── Store.php            compositions as JSON files
 │   ├── Render.php           render jobs: frames → FFmpeg (+ audio)
@@ -557,7 +557,7 @@ cineva/
 │   ├── index.js             ExuraJS modules: one class per page, each routes itself
 │   ├── index.php            front door: /api/* → dist/api.php, files, the page
 │   ├── api.php              HTTP API (ExuraPHP routes)
-│   └── vessel/              libraries: exura.css, exura.js, exura.php (php exura setup), cineva.js (engine)
+│   └── vessel/              libraries: exura.css, exura.js, exura.php (php exura setup), orphic.js (engine)
 ├── dist/                    web root — built, do not edit
 │   ├── index.php            the UI in one file (php cast build)
 │   ├── api.php              the API in one file (php cast build)
@@ -569,13 +569,13 @@ cineva/
 
 ---
 
-## About Cineva
+## About Orphic
 
 ### Vision
 
 Make video creation programmable, composable, and reproducible.
 
-Cineva treats video as a programmable composition of scenes, elements, animations, assets, and audio.
+Orphic treats video as a programmable composition of scenes, elements, animations, assets, and audio.
 
 The goal is to enable developers to build videos through structured code and eventually support automated video production workflows.
 
@@ -589,7 +589,7 @@ Video compositions are defined and controlled through code rather than manually 
 
 #### Native Web Technologies
 
-Cineva uses HTML, CSS, and JavaScript as its fundamental visual technologies.
+Orphic uses HTML, CSS, and JavaScript as its fundamental visual technologies.
 
 #### Structured Development
 
@@ -605,7 +605,7 @@ The same composition and configuration should produce predictable output.
 
 #### Automation Friendly
 
-Cineva should be suitable for automated video generation, including AI-driven workflows.
+Orphic should be suitable for automated video generation, including AI-driven workflows.
 
 ---
 
@@ -675,7 +675,7 @@ The architecture is planned to separate composition, timeline evaluation, render
 
 ```text
 ┌───────────────────────────────────┐
-│              CINEVA              │
+│              ORPHIC              │
 │                                   │
 │       Video Composition API       │
 │                                   │
@@ -701,7 +701,7 @@ The architecture is planned to separate composition, timeline evaluation, render
 └─────────────────┬─────────────────┘
                   │
 ┌─────────────────▼─────────────────┐
-│          CINEVA ENGINE            │
+│          ORPHIC ENGINE            │
 │                                   │
 │  Timeline Evaluation              │
 │  Frame Scheduler                 │
@@ -847,7 +847,7 @@ The architecture is planned to separate composition, timeline evaluation, render
 
 ### Future Possibilities
 
-Cineva may eventually support integrations with:
+Orphic may eventually support integrations with:
 
 - AI script generation.
 - Text-to-speech.

@@ -1,6 +1,6 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Story
@@ -15,7 +15,7 @@ class Story
 
   public static function root(): string
   {
-    $dir = Cineva::path('storage/stories');
+    $dir = Orphic::path('storage/stories');
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }

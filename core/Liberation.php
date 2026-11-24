@@ -1,13 +1,13 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Liberation
  *
  * Portable tools kept next to the runite in @liberation/<name>@<version>/ by Rune's
  * Liberation mode (`php cast sentinel --runtime-url=...`, recorded in liberation.json).
- * Cineva only finds their executables here; Rune downloads and unpacks them.
+ * Orphic only finds their executables here; Rune downloads and unpacks them.
  *
  *   ffmpeg       video encoding (php cast ffmpeg --install)
  *   cloudflared  Cloudflare Tunnel (php cast tunnel --install)
@@ -16,7 +16,7 @@ class Liberation
 {
   public static function root(): string
   {
-    return Cineva::path('@liberation');
+    return Orphic::path('@liberation');
   }
 
   /** Find an executable of a kept tool, searching its folders recursively. */

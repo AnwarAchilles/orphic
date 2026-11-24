@@ -3,7 +3,7 @@
 .echoes/
 # /rune
 
-# cineva
+# orphic
 node_modules/
 storage/compositions/*
 !storage/compositions/.gitkeep

@@ -1,17 +1,17 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
- * Cineva
+ * Orphic
  *
  * Shared facts of the project: where it lives, its version and its settings.
  */
-class Cineva
+class Orphic
 {
   public const VERSION = '0.1.0';
 
-  public const NAME = 'cineva';
+  public const NAME = 'orphic';
 
   public static function root(): string
   {
@@ -26,17 +26,17 @@ class Cineva
   /** Base URL of the Studio, used in links handed to MCP clients. */
   public static function url(): string
   {
-    return rtrim(getenv('CINEVA_URL') ?: 'http://127.0.0.1:8000', '/');
+    return rtrim(getenv('ORPHIC_URL') ?: 'http://127.0.0.1:8000', '/');
   }
 
   public static function ffmpeg(): ?string
   {
-    $bin = getenv('CINEVA_FFMPEG') ?: 'ffmpeg';
+    $bin = getenv('ORPHIC_FFMPEG') ?: 'ffmpeg';
     if (is_file($bin)) {
       return $bin;
     }
     // a build kept by Rune Liberation (php cast ffmpeg --install) comes before the system PATH
-    if (!getenv('CINEVA_FFMPEG') && ($kept = Liberation::find('ffmpeg', 'ffmpeg'))) {
+    if (!getenv('ORPHIC_FFMPEG') && ($kept = Liberation::find('ffmpeg', 'ffmpeg'))) {
       return $kept;
     }
     $lookup = PHP_OS_FAMILY === 'Windows' ? 'where ' : 'command -v ';

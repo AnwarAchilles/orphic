@@ -1,6 +1,6 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Music
@@ -24,7 +24,7 @@ class Music
 
   public static function dir(): string
   {
-    $dir = Cineva::path('dist/assets/music');
+    $dir = Orphic::path('dist/assets/music');
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }
@@ -126,7 +126,7 @@ class Music
   /** Every audio file in dist/assets/music, with its license when it came from Openverse. */
   public static function library(): array
   {
-    $dir = Cineva::path('dist/assets/music');
+    $dir = Orphic::path('dist/assets/music');
     if (!is_dir($dir)) {
       return [];
     }
@@ -145,7 +145,7 @@ class Music
   public static function remove(string $file): bool
   {
     $file = basename($file);
-    $path = Cineva::path('dist/assets/music/' . $file);
+    $path = Orphic::path('dist/assets/music/' . $file);
     $meta = self::meta();
     unset($meta[$file]);
     self::saveMeta($meta);
@@ -199,7 +199,7 @@ class Music
 
   private static function meta(): array
   {
-    $file = Cineva::path('dist/assets/music/library.json');
+    $file = Orphic::path('dist/assets/music/library.json');
     return is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
   }
 
@@ -212,7 +212,7 @@ class Music
   private static function http(string $url, ?string $saveTo = null): string
   {
     if (!function_exists('curl_init')) {
-      $context = stream_context_create(['http' => ['header' => "User-Agent: Cineva/" . Cineva::VERSION . "\r\nAccept: application/json, audio/*\r\n", 'timeout' => 60, 'follow_location' => 1]]);
+      $context = stream_context_create(['http' => ['header' => "User-Agent: Orphic/" . Orphic::VERSION . "\r\nAccept: application/json, audio/*\r\n", 'timeout' => 60, 'follow_location' => 1]]);
       $data = @file_get_contents($url, false, $context);
       if ($data === false) {
         throw new \RuntimeException("Could not reach $url (enable the PHP curl extension for better errors)");
@@ -229,7 +229,7 @@ class Music
       CURLOPT_MAXREDIRS => 6,
       CURLOPT_CONNECTTIMEOUT => 10,
       CURLOPT_TIMEOUT => $saveTo ? 300 : 30,
-      CURLOPT_USERAGENT => 'Cineva/' . Cineva::VERSION,
+      CURLOPT_USERAGENT => 'Orphic/' . Orphic::VERSION,
       CURLOPT_HTTPHEADER => ['Accept: application/json, audio/*, */*'],
     ] + ($out ? [CURLOPT_FILE => $out] : [CURLOPT_RETURNTRANSFER => true]));
     $data = curl_exec($curl);

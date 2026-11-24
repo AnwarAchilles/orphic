@@ -1,4 +1,4 @@
-# Composition format — `cineva/composition@1`
+# Composition format — `orphic/composition@1`
 
 A video is a list of **scenes** played one after another. Each scene holds **elements** drawn on a canvas, in order (later = on top). Times are in seconds; positions accept pixels (`960`) or percentages of the frame (`"50%"`); elements are centred on `(x, y)` unless `anchor: "top-left"`.
 
@@ -10,11 +10,11 @@ Style is built in layers — use as many as you like:
 4. **Scene dressing** — animated backgrounds, camera, particles, overlays, transitions.
 5. **Keyframe animation** — any property, any easing, for everything else.
 
-The single source of truth is `core/Composition.php` (normalize + validate); the browser engine `src/vessel/cineva.js` reads the same document. AI clients get this description with the MCP tool `cineva_schema`. Everything is deterministic (seeded particles, closed-form motion): frame N is always the same picture in preview and export.
+The single source of truth is `core/Composition.php` (normalize + validate); the browser engine `src/vessel/orphic.js` reads the same document. AI clients get this description with the MCP tool `orphic_schema`. Everything is deterministic (seeded particles, closed-form motion): frame N is always the same picture in preview and export.
 
 ```json
 {
-  "id": "hello-cineva",
+  "id": "hello-orphic",
   "format": "landscape", "fps": 30,
   "theme": "midnight",
   "background": "$bg",
@@ -232,7 +232,7 @@ Order of the finish: scene → lens → grade → overlay (grain, vignette, lett
 
 ## Elements
 
-Media (`image`, `video`, audio) can be a URL: the Cineva server downloads it once into `dist/assets/media/remote/` and serves it with byte ranges (`/api/media?src=`), so videos seek frame by frame and exports never break on another site's CORS. Videos are drawn **frame-exact** in the export (each frame seeks the video first). With FFmpeg installed, the server makes a light **edit proxy** of each video once (H.264, no taller than the composition, a keyframe every 12 frames) so seeking and preview stay fast; the original file is still used for the video's sound.
+Media (`image`, `video`, audio) can be a URL: the Orphic server downloads it once into `dist/assets/media/remote/` and serves it with byte ranges (`/api/media?src=`), so videos seek frame by frame and exports never break on another site's CORS. Videos are drawn **frame-exact** in the export (each frame seeks the video first). With FFmpeg installed, the server makes a light **edit proxy** of each video once (H.264, no taller than the composition, a keyframe every 12 frames) so seeking and preview stay fast; the original file is still used for the video's sound.
 
 | Type | Properties |
 |---|---|
@@ -314,4 +314,4 @@ Voice-over, one per scene — written on the **Narrator** page (`/narrator`):
 | `volume` | `1` | mix level 0–1 |
 | `delay` | `0.3` | seconds after the scene starts |
 
-Keep the text short enough for the scene (≈ 2.5 words per second). The voice file is stored as `src`, `hash`, `length`, `lead` — do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again. AI clients make `edge` voices with the MCP tool `cineva_generate_narration`.
+Keep the text short enough for the scene (≈ 2.5 words per second). The voice file is stored as `src`, `hash`, `length`, `lead` — do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again. AI clients make `edge` voices with the MCP tool `orphic_generate_narration`.

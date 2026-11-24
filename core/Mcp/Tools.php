@@ -1,18 +1,18 @@
 <?php
 
-namespace Cineva\Mcp;
+namespace Orphic\Mcp;
 
-use Cineva\Cineva;
-use Cineva\Composition;
-use Cineva\Music;
-use Cineva\Render;
-use Cineva\Store;
-use Cineva\Story;
+use Orphic\Orphic;
+use Orphic\Composition;
+use Orphic\Music;
+use Orphic\Render;
+use Orphic\Store;
+use Orphic\Story;
 
 /**
  * Tools
  *
- * What an AI can do with Cineva through MCP. Every tool answers with a short text
+ * What an AI can do with Orphic through MCP. Every tool answers with a short text
  * summary plus `structuredContent`, so both chat clients and programs can read it.
  */
 class Tools
@@ -21,7 +21,7 @@ class Tools
   {
     $compositionSchema = [
       'type' => 'object',
-      'description' => 'A Cineva composition (see cineva_schema). Must contain "scenes".',
+      'description' => 'A Orphic composition (see orphic_schema). Must contain "scenes".',
       'properties' => [
         'id' => ['type' => 'string'],
         'title' => ['type' => 'string'],
@@ -49,62 +49,62 @@ class Tools
 
 
     return [
-      self::tool('cineva_schema', 'Composition schema',
-        'Describe the Cineva composition format (themes, styles, motion presets, elements, backgrounds, camera, overlays, animations) with a style guide and an example. Call this before writing a composition.',
+      self::tool('orphic_schema', 'Composition schema',
+        'Describe the Orphic composition format (themes, styles, motion presets, elements, backgrounds, camera, overlays, animations) with a style guide and an example. Call this before writing a composition.',
         [], [], true),
-      self::tool('cineva_list_stories', 'List stories',
+      self::tool('orphic_list_stories', 'List stories',
         'List the stories (pre-production: script, scenes, music, first images) the user is writing on the Story page.',
         [], [], true),
-      self::tool('cineva_get_story', 'Get story',
+      self::tool('orphic_get_story', 'Get story',
         'Read one story: the user\'s script and notes, the format, and the scenes so far. Start here when the user asks you to make a video from their story.',
         ['id' => ['type' => 'string', 'description' => 'Story id']], ['id'], true),
-      self::tool('cineva_save_story', 'Save story',
+      self::tool('orphic_save_story', 'Save story',
         'Create or update a story. Use it to turn the user\'s script into scenes (title, narration, visual, media, template, duration) before any video is made. '
         . 'Keep the user\'s own script and notes; fill or improve the scenes.',
         ['story' => $storySchema], ['story']),
-      self::tool('cineva_build_story', 'Build story',
-        'Make a first composition from a saved story (one scene per story scene, its narration, look and music). Then refine it with cineva_get_composition / '
-        . 'cineva_create_composition (overwrite: true) — templates, motion, grade — and share the Studio link.',
+      self::tool('orphic_build_story', 'Build story',
+        'Make a first composition from a saved story (one scene per story scene, its narration, look and music). Then refine it with orphic_get_composition / '
+        . 'orphic_create_composition (overwrite: true) — templates, motion, grade — and share the Studio link.',
         ['id' => ['type' => 'string', 'description' => 'Story id']], ['id']),
-      self::tool('cineva_list_compositions', 'List compositions',
+      self::tool('orphic_list_compositions', 'List compositions',
         'List the saved compositions with their size, fps, duration and scene count.',
         [], [], true),
-      self::tool('cineva_get_composition', 'Get composition',
+      self::tool('orphic_get_composition', 'Get composition',
         'Read one saved composition as JSON.',
         ['id' => $id], ['id'], true),
-      self::tool('cineva_validate_composition', 'Validate composition',
+      self::tool('orphic_validate_composition', 'Validate composition',
         'Check a composition without saving it. Returns the normalized document and any errors.',
         ['composition' => $compositionSchema], ['composition'], true),
-      self::tool('cineva_create_composition', 'Create or replace composition',
+      self::tool('orphic_create_composition', 'Create or replace composition',
         'Save a composition (create, or replace when the id exists and overwrite is true). Set "format" from what the video is for (ask the user first if unknown). Returns its Studio preview URL.',
         ['composition' => $compositionSchema, 'overwrite' => ['type' => 'boolean', 'default' => false]], ['composition']),
-      self::tool('cineva_add_scene', 'Add scene',
+      self::tool('orphic_add_scene', 'Add scene',
         'Append a scene to a saved composition, or insert it at a position.',
         ['id' => $id, 'scene' => ['type' => 'object', 'description' => 'A scene: {id, duration, background, transition, elements}'],
           'index' => ['type' => 'integer', 'description' => 'Insert position (0-based); omitted = append']],
         ['id', 'scene']),
-      self::tool('cineva_delete_composition', 'Delete composition',
+      self::tool('orphic_delete_composition', 'Delete composition',
         'Delete a saved composition.',
         ['id' => $id], ['id'], false, true),
-      self::tool('cineva_generate_narration', 'Generate narration voices',
+      self::tool('orphic_generate_narration', 'Generate narration voices',
         'Generate the voice-over files of a saved composition with Microsoft neural voices through edge-tts (scene narration with engine "edge", '
         . 'the default; Indonesian voice id-ID-GadisNeural). Write the narration text first; then the user can render the video in the Studio.',
         ['id' => $id, 'all' => ['type' => 'boolean', 'default' => false, 'description' => 'Also regenerate voices that are up to date']],
         ['id']),
-      self::tool('cineva_search_music', 'Search free music',
+      self::tool('orphic_search_music', 'Search free music',
         'Search free background music on Openverse (CC0, Public Domain or CC BY — usable in videos). Query with a mood or genre in English, '
         . 'e.g. "calm piano", "upbeat corporate", "lofi", "cinematic". Also lists the local music library.',
         ['query' => ['type' => 'string'], 'page' => ['type' => 'integer', 'default' => 1],
           'length' => ['type' => 'string', 'enum' => ['short', 'medium', 'long'], 'description' => 'short < 30 s, medium, long > 10 min']],
         [], true),
-      self::tool('cineva_add_music', 'Add background music',
-        'Download a track (Openverse id from cineva_search_music, or a library file name) and set it as the background music of a saved '
+      self::tool('orphic_add_music', 'Add background music',
+        'Download a track (Openverse id from orphic_search_music, or a library file name) and set it as the background music of a saved '
         . 'composition: looped, faded, quiet (volume 0.35) and ducked under the narration (duck 0.35). Replaces the previous music.',
         ['id' => $id, 'track' => ['type' => 'string', 'description' => 'Openverse audio id, or a file in the music library'],
           'volume' => ['type' => 'number', 'default' => 0.35], 'duck' => ['type' => 'number', 'default' => 0.35, 'description' => 'Volume factor while a voice speaks (1 = no ducking)'],
           'fadeIn' => ['type' => 'number', 'default' => 1.5], 'fadeOut' => ['type' => 'number', 'default' => 2.5], 'loop' => ['type' => 'boolean', 'default' => true]],
         ['id', 'track']),
-      self::tool('cineva_list_renders', 'List renders',
+      self::tool('orphic_list_renders', 'List renders',
         'List recent render jobs and their output files.',
         ['limit' => ['type' => 'integer', 'default' => 10]], [], true),
     ];
@@ -113,31 +113,31 @@ class Tools
   public static function call(string $name, array $args): array
   {
     return match ($name) {
-      'cineva_schema' => self::ok('Cineva composition schema ' . Composition::SCHEMA, Composition::describe()),
+      'orphic_schema' => self::ok('Orphic composition schema ' . Composition::SCHEMA, Composition::describe()),
 
-      'cineva_list_stories' => (function () {
+      'orphic_list_stories' => (function () {
         $list = Story::all();
         $text = $list ? implode("\n", array_map(fn($x) => "- {$x['id']} — {$x['title']} ({$x['format']}, {$x['scenes']} scenes, ~{$x['duration']}s, {$x['status']}"
           . ($x['composition'] ? ", composition {$x['composition']}" : '') . ')', $list)) : 'No stories yet.';
         return self::ok($text, ['stories' => $list]);
       })(),
 
-      'cineva_get_story' => (function () use ($args) {
+      'orphic_get_story' => (function () use ($args) {
         $story = Story::get(self::need($args, 'id'));
         return $story ? self::ok(json_encode($story, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ['story' => $story])
           : self::fail("Story \"{$args['id']}\" not found.");
       })(),
 
-      'cineva_save_story' => (function () use ($args) {
+      'orphic_save_story' => (function () use ($args) {
         if (!is_array($args['story'] ?? null)) {
           throw new RpcException(-32602, 'Argument "story" must be an object');
         }
         [$story, $errors] = Story::save($args['story']);
         return $errors ? self::fail("Not saved:\n- " . implode("\n- ", $errors), ['errors' => $errors])
-          : self::ok("Story \"{$story['id']}\" saved: " . count($story['scenes']) . ' scenes, ~' . Story::duration($story) . "s.\nStory page: " . Cineva::url() . '/story', ['story' => $story]);
+          : self::ok("Story \"{$story['id']}\" saved: " . count($story['scenes']) . ' scenes, ~' . Story::duration($story) . "s.\nStory page: " . Orphic::url() . '/story', ['story' => $story]);
       })(),
 
-      'cineva_build_story' => (function () use ($args) {
+      'orphic_build_story' => (function () use ($args) {
         $story = Story::get(self::need($args, 'id'));
         if (!$story) {
           return self::fail("Story \"{$args['id']}\" not found.");
@@ -152,15 +152,15 @@ class Tools
         return self::saved($c, 'Built from the story');
       })(),
 
-      'cineva_list_compositions' => (function () {
+      'orphic_list_compositions' => (function () {
         $list = Store::all();
         $text = $list
           ? implode("\n", array_map(fn($c) => "- {$c['id']} — {$c['title']} ({$c['width']}x{$c['height']} @{$c['fps']}fps, {$c['duration']}s, {$c['scenes']} scenes)", $list))
-          : 'No compositions yet. Create one with cineva_create_composition.';
+          : 'No compositions yet. Create one with orphic_create_composition.';
         return self::ok($text, ['compositions' => $list]);
       })(),
 
-      'cineva_get_composition' => (function () use ($args) {
+      'orphic_get_composition' => (function () use ($args) {
         $c = Store::get(self::need($args, 'id'));
         if (!$c) {
           return self::fail("Composition \"{$args['id']}\" not found.");
@@ -168,7 +168,7 @@ class Tools
         return self::ok(json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ['composition' => $c]);
       })(),
 
-      'cineva_validate_composition' => (function () use ($args) {
+      'orphic_validate_composition' => (function () use ($args) {
         $c = Composition::normalize(self::composition($args));
         $errors = Composition::validate($c);
         return $errors
@@ -176,7 +176,7 @@ class Tools
           : self::ok("Valid: {$c['duration']}s, " . Composition::frames($c) . " frames at {$c['fps']}fps.", ['valid' => true, 'composition' => $c]);
       })(),
 
-      'cineva_create_composition' => (function () use ($args) {
+      'orphic_create_composition' => (function () use ($args) {
         $input = Composition::normalize(self::composition($args));
         if (Store::has($input['id']) && empty($args['overwrite'])) {
           return self::fail("Composition \"{$input['id']}\" already exists. Pass overwrite: true to replace it, or use another id.");
@@ -188,7 +188,7 @@ class Tools
         return self::saved($c, 'Saved');
       })(),
 
-      'cineva_add_scene' => (function () use ($args) {
+      'orphic_add_scene' => (function () use ($args) {
         $c = Store::get(self::need($args, 'id'));
         if (!$c) {
           return self::fail("Composition \"{$args['id']}\" not found.");
@@ -206,17 +206,17 @@ class Tools
         return self::saved($c, "Scene added at position $index to");
       })(),
 
-      'cineva_delete_composition' => Store::delete(self::need($args, 'id'))
+      'orphic_delete_composition' => Store::delete(self::need($args, 'id'))
         ? self::ok("Deleted \"{$args['id']}\".", ['deleted' => true])
         : self::fail("Composition \"{$args['id']}\" not found."),
 
-      'cineva_generate_narration' => (function () use ($args) {
+      'orphic_generate_narration' => (function () use ($args) {
         $c = Store::get(self::need($args, 'id'));
         if (!$c) {
           return self::fail("Composition \"{$args['id']}\" not found.");
         }
         try {
-          [$c, $done] = \Cineva\Narration::generate($c, null, !empty($args['all']));
+          [$c, $done] = \Orphic\Narration::generate($c, null, !empty($args['all']));
         } catch (\Throwable $e) {
           return self::fail('Voice generation failed: ' . $e->getMessage());
         }
@@ -224,7 +224,7 @@ class Tools
         if ($errors) {
           return self::fail("Voices were made but the composition is invalid:\n- " . implode("\n- ", $errors));
         }
-        $errors = \Cineva\Composition::warnings($c);
+        $errors = \Orphic\Composition::warnings($c);
         $lines = array_map(fn($d) => "- {$d['scene']}: {$d['length']}s ({$d['voice']})", $done);
         return self::ok(
           ($done ? 'Generated ' . count($done) . " voice(s):\n" . implode("\n", $lines) : 'All voices are up to date.')
@@ -234,7 +234,7 @@ class Tools
         );
       })(),
 
-      'cineva_search_music' => (function () use ($args) {
+      'orphic_search_music' => (function () use ($args) {
         $library = Music::library();
         $found = isset($args['query']) || isset($args['length']) ? Music::search((string) ($args['query'] ?? ''), (int) ($args['page'] ?? 1), $args['length'] ?? null) : null;
         $lines = [];
@@ -248,7 +248,7 @@ class Tools
         return self::ok(implode("\n", $lines), ['results' => $found['results'] ?? [], 'library' => $library]);
       })(),
 
-      'cineva_add_music' => (function () use ($args) {
+      'orphic_add_music' => (function () use ($args) {
         $id = self::need($args, 'id');
         $track = self::need($args, 'track');
         $file = preg_match('/^[0-9a-f-]{36}$/i', $track) ? Music::download($track)['file'] : $track;
@@ -259,7 +259,7 @@ class Tools
           ['track' => $t, 'studio' => self::studio($id)]);
       })(),
 
-      'cineva_list_renders' => (function () use ($args) {
+      'orphic_list_renders' => (function () use ($args) {
         $jobs = Render::jobs((int) ($args['limit'] ?? 10));
         $text = $jobs
           ? implode("\n", array_map(fn($j) => "- {$j['job']} [{$j['status']}] {$j['format']}" . (isset($j['output']) ? " → {$j['output']}" : ''), $jobs))
@@ -283,7 +283,7 @@ class Tools
 
   private static function studio(string $id): string
   {
-    return Cineva::url() . '/?composition=' . rawurlencode($id);
+    return Orphic::url() . '/?composition=' . rawurlencode($id);
   }
 
   private static function composition(array $args): array

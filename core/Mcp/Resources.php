@@ -1,29 +1,29 @@
 <?php
 
-namespace Cineva\Mcp;
+namespace Orphic\Mcp;
 
-use Cineva\Composition;
-use Cineva\Store;
+use Orphic\Composition;
+use Orphic\Store;
 
 /**
  * Resources
  *
- *   cineva://schema                 the composition schema
- *   cineva://compositions/{id}      a saved composition
+ *   orphic://schema                 the composition schema
+ *   orphic://compositions/{id}      a saved composition
  */
 class Resources
 {
   public static function list(): array
   {
     $list = [[
-      'uri' => 'cineva://schema',
+      'uri' => 'orphic://schema',
       'name' => 'schema',
-      'title' => 'Cineva composition schema',
+      'title' => 'Orphic composition schema',
       'mimeType' => 'application/json',
     ]];
     foreach (Store::all() as $c) {
       $list[] = [
-        'uri' => 'cineva://compositions/' . $c['id'],
+        'uri' => 'orphic://compositions/' . $c['id'],
         'name' => $c['id'],
         'title' => $c['title'],
         'description' => "{$c['width']}x{$c['height']} @{$c['fps']}fps, {$c['duration']}s",
@@ -36,18 +36,18 @@ class Resources
   public static function templates(): array
   {
     return [[
-      'uriTemplate' => 'cineva://compositions/{id}',
+      'uriTemplate' => 'orphic://compositions/{id}',
       'name' => 'composition',
-      'title' => 'Cineva composition',
+      'title' => 'Orphic composition',
       'mimeType' => 'application/json',
     ]];
   }
 
   public static function read(string $uri): array
   {
-    if ($uri === 'cineva://schema') {
+    if ($uri === 'orphic://schema') {
       $data = Composition::describe();
-    } elseif (preg_match('#^cineva://compositions/([a-z0-9-]+)$#', $uri, $m) && ($c = Store::get($m[1]))) {
+    } elseif (preg_match('#^orphic://compositions/([a-z0-9-]+)$#', $uri, $m) && ($c = Store::get($m[1]))) {
       $data = $c;
     } else {
       throw new RpcException(-32002, 'Resource not found', ['uri' => $uri]);

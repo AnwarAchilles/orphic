@@ -1,13 +1,13 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * EdgeTts
  *
  * Neural voices (Microsoft, e.g. id-ID-GadisNeural) through the Python package edge-tts,
  * run by a portable Python kept by Rune Liberation in @liberation/python@latest/
- * (or CINEVA_PYTHON, or the Python of the system). `php cast voice --install` sets it up.
+ * (or ORPHIC_PYTHON, or the Python of the system). `php cast voice --install` sets it up.
  *
  * edge-tts talks to the online service behind Microsoft Edge's Read Aloud. It is not an
  * official API and may change; edge-tts is kept up to date by its authors (pip --upgrade).
@@ -17,7 +17,7 @@ class EdgeTts
   /** Bitrate of the MP3 edge-tts writes (audio-24khz-48kbitrate-mono-mp3). */
   public const BITRATE = 48000;
 
-  /** Neural voices per language; the first one is the default (mirror of Cineva.EDGE_VOICES). */
+  /** Neural voices per language; the first one is the default (mirror of Orphic.EDGE_VOICES). */
   public const VOICES = [
     'id-ID' => ['id-ID-GadisNeural', 'id-ID-ArdiNeural'],
     'jv-ID' => ['jv-ID-SitiNeural', 'jv-ID-DimasNeural'],
@@ -27,10 +27,10 @@ class EdgeTts
     'en-GB' => ['en-GB-SoniaNeural', 'en-GB-RyanNeural'],
   ];
 
-  /** The Python to use: CINEVA_PYTHON, the one kept by Liberation, then the system one. */
+  /** The Python to use: ORPHIC_PYTHON, the one kept by Liberation, then the system one. */
   public static function python(): ?string
   {
-    $env = getenv('CINEVA_PYTHON');
+    $env = getenv('ORPHIC_PYTHON');
     if ($env && is_file($env)) {
       return $env;
     }

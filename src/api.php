@@ -1,6 +1,6 @@
 <?php
 /**
- * Cineva HTTP API — shaped with ExuraPHP.
+ * Orphic HTTP API — shaped with ExuraPHP.
  * Built with ExuraPHP (src/vessel/exura.php) into dist/api.php by `php cast build`;
  * dist/index.php hands it every /api/* request.
  *
@@ -8,15 +8,15 @@
  * the file route streams the rendered video, so both of them leave on their own.
  */
 
-use Cineva\Cineva;
-use Cineva\Composition;
-use Cineva\Mcp\Server;
-use Cineva\Media;
-use Cineva\Music;
-use Cineva\Narration;
-use Cineva\Render;
-use Cineva\Store;
-use Cineva\Story;
+use Orphic\Orphic;
+use Orphic\Composition;
+use Orphic\Mcp\Server;
+use Orphic\Media;
+use Orphic\Music;
+use Orphic\Narration;
+use Orphic\Render;
+use Orphic\Store;
+use Orphic\Story;
 
 // dist/api.php → the project root is one folder up
 require_once dirname(__DIR__) . '/vendor/autoload.php';
@@ -24,7 +24,7 @@ if (!class_exists('Exura')) {
   require_once __DIR__ . '/vessel/exura.php'; // src/api.php run unbundled
 }
 
-Exura::configure(['mode' => getenv('CINEVA_MODE') ?: 'development']);
+Exura::configure(['mode' => getenv('ORPHIC_MODE') ?: 'development']);
 
 // a frame upload carries megabytes of base64; answer it first and without echoing the request back
 Exura::module('POST', 'api/render/frame', function () {
@@ -60,13 +60,13 @@ Exura::module(['GET', 'DELETE'], 'api/mcp', function () {
  */
 Exura::module('GET', 'api/status', function () {
   return ['data' => [
-    'name'    => Cineva::NAME,
-    'version' => Cineva::VERSION,
+    'name'    => Orphic::NAME,
+    'version' => Orphic::VERSION,
     'schema'  => Composition::SCHEMA,
-    'ffmpeg'  => Cineva::ffmpeg() !== null,
-    'voices'  => \Cineva\EdgeTts::version() !== null, // neural voices (edge-tts) ready
+    'ffmpeg'  => Orphic::ffmpeg() !== null,
+    'voices'  => \Orphic\EdgeTts::version() !== null, // neural voices (edge-tts) ready
     'formats' => Render::FORMATS,
-    'mcp'     => Cineva::url() . '/api/mcp',
+    'mcp'     => Orphic::url() . '/api/mcp',
   ]];
 });
 

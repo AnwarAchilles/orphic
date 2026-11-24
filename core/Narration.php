@@ -1,6 +1,6 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Narration
@@ -13,7 +13,7 @@ class Narration
 {
   public static function root(): string
   {
-    return Cineva::path('dist/assets/narration');
+    return Orphic::path('dist/assets/narration');
   }
 
   /**
@@ -71,7 +71,7 @@ class Narration
   /** Make a sample MP3 without keeping it. Returns the bytes. */
   public static function preview(array $v): string
   {
-    $file = tempnam(sys_get_temp_dir(), 'cineva') . '.mp3';
+    $file = tempnam(sys_get_temp_dir(), 'orphic') . '.mp3';
     try {
       EdgeTts::synthesize($v['text'], EdgeTts::voiceFor($v['voice'], $v['lang']), (float) $v['rate'], (float) $v['pitch'], $file);
       return (string) file_get_contents($file);

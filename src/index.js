@@ -1,7 +1,7 @@
 /*
- * C I N E V A — UI
+ * O R P H I C — UI
  * Built into dist/index.php with src/index.head.html, src/index.html, src/index.css and the
- * vessel (exura.css, exura.js, cineva.js) by `php cast build`.
+ * vessel (exura.css, exura.js, orphic.js) by `php cast build`.
  *
  * ExuraJS, one class per <exura-*>: `static async start()` wakes it and it routes itself.
  *   <exura-studio-page>     PageStudio     /            editor · stage · timeline · export
@@ -20,13 +20,13 @@
  */
 const Keep = {
   read(key, store = sessionStorage) {
-    try { return JSON.parse(store.getItem(`cineva.${key}`)); } catch (e) { return null; }
+    try { return JSON.parse(store.getItem(`orphic.${key}`)); } catch (e) { return null; }
   },
   write(key, value, store = sessionStorage) {
-    try { store.setItem(`cineva.${key}`, JSON.stringify(value)); } catch (e) { /* private mode, quota */ }
+    try { store.setItem(`orphic.${key}`, JSON.stringify(value)); } catch (e) { /* private mode, quota */ }
   },
   drop(key) {
-    try { sessionStorage.removeItem(`cineva.${key}`); } catch (e) { /* ignore */ }
+    try { sessionStorage.removeItem(`orphic.${key}`); } catch (e) { /* ignore */ }
   },
 
   /** The composition to open: a ?composition= link (from MCP) wins once, then the remembered one. */
@@ -55,10 +55,10 @@ const Keep = {
 /* bootStudio — the page as it boots (runs only on its route) */
 function bootStudio() {
 /*
- * C I N E V A — Studio
+ * O R P H I C — Studio
  * The web UI around the engine, organized as ExuraJS modules:
  *   health · library · editor · inspector · timeline · exporter
- * The transport (play, seek, scrub) talks to the Cineva.Player directly.
+ * The transport (play, seek, scrub) talks to the Orphic.Player directly.
  */
 (function () {
   'use strict';
@@ -70,11 +70,11 @@ function bootStudio() {
   const Studio = {
     base: '',
     online: false,
-    engine: new Cineva.Engine($('#canvas')),
+    engine: new Orphic.Engine($('#canvas')),
     player: null,
     composition: null,
   };
-  Studio.player = new Cineva.Player(Studio.engine);
+  Studio.player = new Orphic.Player(Studio.engine);
 
   const pad = (n, size = 2) => String(Math.floor(n)).padStart(size, '0');
   const clock = (s) => `${pad(s / 60)}:${pad(s % 60)}.${pad((s % 1) * 100)}`;
@@ -82,8 +82,8 @@ function bootStudio() {
 
   /** Fallback when the API is not running (the page opened as a plain file or on a static host). */
   const STARTER = {
-    id: 'hello-cineva',
-    title: 'Hello Cineva',
+    id: 'hello-orphic',
+    title: 'Hello Orphic',
     width: 1920, height: 1080, fps: 30, theme: 'midnight', background: '$bg',
     overlay: { grain: 0.05, vignette: 0.45 },
     scenes: [{
@@ -119,14 +119,14 @@ function bootStudio() {
   Exura.module(function health() {
     health.state.set('api', 'off');
     health.state.set('ffmpeg', 'off');
-    health.state.set('version', Cineva.version);
+    health.state.set('version', Orphic.version);
     health.effect(() => health.render());
 
     health.check = async () => {
       try {
-        const data = await Keep.fresh('status', () => Cineva.api(Studio.base, 'status', null, 'GET'), 30000);
+        const data = await Keep.fresh('status', () => Orphic.api(Studio.base, 'status', null, 'GET'), 30000);
         Studio.online = true;
-        Cineva.MEDIA.proxy = true; // images / videos / audio through api/media (cached, seekable, same origin)
+        Orphic.MEDIA.proxy = true; // images / videos / audio through api/media (cached, seekable, same origin)
         Studio.ffmpeg = data.ffmpeg;
         health.state.set('api', 'on');
         health.state.set('ffmpeg', data.ffmpeg ? 'on' : 'off');
@@ -156,13 +156,13 @@ function bootStudio() {
 
     library.refresh = async () => {
       if (!Studio.online) return library.paint(Studio.composition && Studio.composition.id);
-      library.list = await Keep.fresh('compositions', () => Cineva.api(Studio.base, 'compositions', null, 'GET')).catch(() => []);
+      library.list = await Keep.fresh('compositions', () => Orphic.api(Studio.base, 'compositions', null, 'GET')).catch(() => []);
       library.paint(Studio.composition && Studio.composition.id);
     };
 
     library.open = async (id) => {
       try {
-        const c = Studio.online ? await Cineva.api(Studio.base, `composition?id=${encodeURIComponent(id)}`, null, 'GET') : STARTER;
+        const c = Studio.online ? await Orphic.api(Studio.base, `composition?id=${encodeURIComponent(id)}`, null, 'GET') : STARTER;
         await load(c);
         editor.setSource(c);
         editor.say(`Opened <b>${esc(c.title)}</b>.`, 'ok');
@@ -177,12 +177,12 @@ function bootStudio() {
       const id = prompt('Id of the new composition (letters, numbers, dashes):', `video-${Date.now().toString(36)}`);
       if (!id) return;
       // the size is chosen once, at the start: compositions are designed for one format
-      const names = Object.keys(Cineva.FORMATS);
-      const menu = names.map((n, i) => `${i + 1}. ${n} — ${Cineva.FORMATS[n][0]}×${Cineva.FORMATS[n][1]} · ${Cineva.FORMATS[n][3]}`).join('\n');
+      const names = Object.keys(Orphic.FORMATS);
+      const menu = names.map((n, i) => `${i + 1}. ${n} — ${Orphic.FORMATS[n][0]}×${Orphic.FORMATS[n][1]} · ${Orphic.FORMATS[n][3]}`).join('\n');
       const pick = prompt(`What is the video for? Type the number of the format:\n\n${menu}`, '1');
       if (pick === null) return;
       const format = names[Number(pick) - 1] || (names.includes(pick.trim()) ? pick.trim() : 'landscape');
-      const c = { ...JSON.parse(JSON.stringify(STARTER)), id: Cineva.slug(id), title: id, format };
+      const c = { ...JSON.parse(JSON.stringify(STARTER)), id: Orphic.slug(id), title: id, format };
       delete c.width;
       delete c.height;
       await load(c);
@@ -228,7 +228,7 @@ function bootStudio() {
       const c = editor.read();
       if (!c) return null;
       if (Studio.online) {
-        const check = await Cineva.api(Studio.base, 'validate', c).catch((e) => ({ valid: false, errors: [e.message] }));
+        const check = await Orphic.api(Studio.base, 'validate', c).catch((e) => ({ valid: false, errors: [e.message] }));
         if (!check.valid) {
           editor.say(`<ul>${check.errors.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`, 'error');
           return null;
@@ -244,7 +244,7 @@ function bootStudio() {
       if (!c) return;
       if (!Studio.online) return editor.say('Applied locally — start <code>php cast serve</code> to save.', 'info');
       try {
-        const saved = await Cineva.api(Studio.base, 'composition', c);
+        const saved = await Orphic.api(Studio.base, 'composition', c);
         editor.say(`Saved <code>storage/compositions/${esc(saved.id)}.json</code>.`, 'ok');
         Keep.use(saved.id);
         Keep.drop('cache.compositions');
@@ -275,15 +275,15 @@ function bootStudio() {
 
     inspector.show = (c) => {
       const raw = c; // the loaded composition keeps theme and format as written
-      const format = raw.format && Cineva.FORMATS[raw.format] ? raw.format : '';
+      const format = raw.format && Orphic.FORMATS[raw.format] ? raw.format : '';
       inspector.state.set('name', c.title);
       inspector.state.set('facts', `
         <dl class="facts">
           <dt>Title</dt><dd><input data-key="title" value="${esc(c.title)}" aria-label="Title"></dd>
-          <dt>Grade</dt><dd><select data-key="grade" aria-label="Color grade">${options([['', 'none'], ...Object.keys(Cineva.GRADES).map((g) => [g, g])], typeof raw.grade === 'string' ? raw.grade : raw.grade ? raw.grade.preset : '')}</select></dd>
+          <dt>Grade</dt><dd><select data-key="grade" aria-label="Color grade">${options([['', 'none'], ...Object.keys(Orphic.GRADES).map((g) => [g, g])], typeof raw.grade === 'string' ? raw.grade : raw.grade ? raw.grade.preset : '')}</select></dd>
           <dt>Fonts</dt><dd><input data-key="fonts" value="${esc((raw.fonts || []).filter((f) => f.google).map((f) => f.google).join(', '))}" placeholder="Google Fonts, e.g. Bebas Neue, Inter" aria-label="Google Fonts"></dd>
           <dt>Safe area</dt><dd><select data-key="safe" aria-label="Safe area">${options([['on', 'on (margins)'], ['off', 'off']], raw.safe === false ? 'off' : 'on')}</select></dd>
-          <dt>Theme</dt><dd><select data-key="theme" aria-label="Theme">${options([['', 'none'], ...Object.keys(Cineva.THEMES).map((t) => [t, t])], typeof raw.theme === 'string' ? raw.theme : raw.theme ? raw.theme.base : '')}</select></dd>
+          <dt>Theme</dt><dd><select data-key="theme" aria-label="Theme">${options([['', 'none'], ...Object.keys(Orphic.THEMES).map((t) => [t, t])], typeof raw.theme === 'string' ? raw.theme : raw.theme ? raw.theme.base : '')}</select></dd>
           <dt>Frame rate</dt><dd><select data-key="fps" aria-label="Frame rate">${options([...new Set([...FPS, c.fps])].sort((a, b) => a - b).map((f) => [f, `${f} fps`]), c.fps)}</select></dd>
           <dt>Format</dt><dd>${format ? esc(format) : 'custom'} · ${c.width} × ${c.height}</dd>
           <dt>Duration</dt><dd>${c.duration} s</dd>
@@ -475,7 +475,7 @@ function bootStudio() {
     narrator.show = async (c) => {
       const run = (narrator.run = (narrator.run || 0) + 1);
       const scenes = c.scenes.filter((s) => s.narration && String(s.narration.text || '').trim());
-      const pending = await Cineva.Narrator.pending(c);
+      const pending = await Orphic.Narrator.pending(c);
       if (run !== narrator.run) return;
       narrator.pending = pending.length;
       narrator.state.set('count', scenes.length ? `${scenes.length} scene(s)` : '');
@@ -548,8 +548,8 @@ function bootStudio() {
       try {
         const options = { onProgress: progress, signal: exporter.controller.signal, base: Studio.base, format };
         const out = mode === 'server'
-          ? await Cineva.Exporter.server(Studio.engine, options)
-          : await Cineva.Exporter.browser(Studio.engine, options);
+          ? await Orphic.Exporter.server(Studio.engine, options)
+          : await Orphic.Exporter.browser(Studio.engine, options);
         const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
         const name = mode === 'server' ? out.output : `${Studio.composition.id}.webm`;
         add({ url: out.url, name, download: mode === 'browser' ? name : null, info: `${kb(out.bytes)} · ${seconds}s` });
@@ -568,7 +568,7 @@ function bootStudio() {
     exporter.cancel = () => exporter.controller && exporter.controller.abort();
 
     exporter.snapshot = async () => {
-      const blob = await Cineva.Exporter.snapshot(Studio.engine, Studio.player.frame);
+      const blob = await Orphic.Exporter.snapshot(Studio.engine, Studio.player.frame);
       const name = `${Studio.composition.id}-frame-${Studio.player.frame}.png`;
       add({ url: URL.createObjectURL(blob), name, download: name, info: kb(blob.size) });
     };
@@ -653,14 +653,14 @@ function bootStudio() {
     if (params.get('export')) exporter.state.set('format', params.get('export'));
   }
 
-  window.CinevaStudio = { studio: Studio, ready: boot() };
+  window.OrphicStudio = { studio: Studio, ready: boot() };
 })();
 }
 
 /* bootNarrator — the page as it boots (runs only on its route) */
 function bootNarrator() {
 /*
- * C I N E V A — Narrator
+ * O R P H I C — Narrator
  * Write the voice-over of a composition scene by scene, choose the voice, and generate
  * the voice files in the browser. ExuraJS modules: picker · voice · summary.
  * The scene cards are plain DOM, so typing never re-renders a textarea.
@@ -680,8 +680,8 @@ function bootNarrator() {
     audio: null,      // the <audio> playing a voice file
   };
 
-  const api = (route, body, method) => Cineva.api('', route, body, method);
-  const normalized = () => Cineva.normalize(N.raw);
+  const api = (route, body, method) => Orphic.api('', route, body, method);
+  const normalized = () => Orphic.normalize(N.raw);
   const narratorOf = () => normalized().narrator;
 
   /* ─────────────────────────── load / save ─────────────────────────── */
@@ -734,7 +734,7 @@ function bootNarrator() {
     N.status = await Promise.all(c.scenes.map(async (s) => {
       const n = s.narration;
       if (!n || !String(n.text || '').trim()) return 'none';
-      const hash = await Cineva.narrationHash(Cineva.voiceOf(n, c.narrator));
+      const hash = await Orphic.narrationHash(Orphic.voiceOf(n, c.narrator));
       return n.src && n.hash === hash ? 'ready' : 'pending';
     }));
     c.scenes.forEach((_, i) => paintCard(i));
@@ -793,7 +793,7 @@ function bootNarrator() {
     const scene = c.scenes[i];
     const n = scene.narration;
     const text = n ? String(n.text || '').trim() : '';
-    const v = n ? Cineva.voiceOf(n, c.narrator) : Cineva.voiceOf({ text: '' }, c.narrator);
+    const v = n ? Orphic.voiceOf(n, c.narrator) : Orphic.voiceOf({ text: '' }, c.narrator);
     const words = text ? text.split(/\s+/).length : 0;
     const status = N.status[i] || 'none';
     const seconds = status === 'ready' && n.length ? n.length : words / WORDS_PER_SECOND / (v.rate || 1);
@@ -822,22 +822,22 @@ function bootNarrator() {
     if (!n) return;
     if (N.status[i] === 'ready') {
       N.audio = new Audio(n.src);
-      N.audio.volume = Cineva.voiceOf(n, c.narrator).volume;
+      N.audio.volume = Orphic.voiceOf(n, c.narrator).volume;
       N.audio.play().catch((e) => summary.say(esc(e.message), 'warn'));
-    } else if (Cineva.voiceOf(n, c.narrator).engine === 'edge') {
-      const v = Cineva.voiceOf(n, c.narrator);
+    } else if (Orphic.voiceOf(n, c.narrator).engine === 'edge') {
+      const v = Orphic.voiceOf(n, c.narrator);
       summary.say('Making a sample…');
-      Cineva.Narrator.preview(v)
+      Orphic.Narrator.preview(v)
         .then((blob) => { summary.say(''); N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
         .catch((e) => summary.say(esc(e.message), 'warn'));
     } else {
-      Cineva.Narrator.speak(Cineva.voiceOf(n, c.narrator)).catch((e) => summary.say(esc(e.message), 'warn'));
+      Orphic.Narrator.speak(Orphic.voiceOf(n, c.narrator)).catch((e) => summary.say(esc(e.message), 'warn'));
     }
   }
 
   function stopPlaying() {
     if (N.audio) N.audio.pause();
-    Cineva.Narrator.stop();
+    Orphic.Narrator.stop();
   }
 
   /** Generate voices: `only` = scene indexes, or every scene that needs one. */
@@ -849,7 +849,7 @@ function bootNarrator() {
       if (N.dirty) await save();
       const c = N.raw;
       c.narrator = narratorOf();
-      const out = await Cineva.Narrator.generate(c, {
+      const out = await Orphic.Narrator.generate(c, {
         only,
         onProgress: ({ phase, done, total, scene, index }) => {
           if (phase === 'voice') {
@@ -862,7 +862,7 @@ function bootNarrator() {
         },
       });
       await save();
-      const warn = (Cineva.Narrator.warnings || []).map((w) => `<br><span class="warn">${esc(w)}</span>`).join('');
+      const warn = (Orphic.Narrator.warnings || []).map((w) => `<br><span class="warn">${esc(w)}</span>`).join('');
       summary.say((out.generated ? `<span class="ok">Made ${out.generated} voice(s) and saved.</span>` : '<span class="ok">All voices are up to date.</span>') + warn);
     } catch (e) {
       summary.say(e.name === 'NotAllowedError' ? 'Sharing was cancelled — choose this tab and tick "Share tab audio".' : esc(e.message), 'warn');
@@ -904,23 +904,23 @@ function bootNarrator() {
       voice.state.set('engine', select('engine', [['edge', 'Neural voice (edge-tts)'], ['browser', 'Browser voice (record)']], n.engine));
       voice.state.set('engineNote', edge
         ? (N.voicesReady
-          ? 'Natural Microsoft voices made by the Cineva server as MP3 (needs internet).'
+          ? 'Natural Microsoft voices made by the Orphic server as MP3 (needs internet).'
           : '<span class="warn">edge-tts is not set up on the server — run <code>php cast voice --install</code>, or use "Browser voice".</span>')
         : 'The browser speaks each scene while this tab\'s audio is recorded. When the share dialog opens: choose <b>this tab</b> and tick <b>Share tab audio</b>.');
       voice.state.set('lang', select('lang', LANGS.some(([l]) => l === n.lang) ? LANGS : [[n.lang, n.lang], ...LANGS], n.lang));
       summary.state.set('action', edge ? 'Generate' : '● Record');
 
       if (edge) {
-        const list = Cineva.EDGE_VOICES[n.lang] || Cineva.EDGE_VOICES['id-ID'];
-        const current = Cineva.Narrator.edgeVoice(n);
+        const list = Orphic.EDGE_VOICES[n.lang] || Orphic.EDGE_VOICES['id-ID'];
+        const current = Orphic.Narrator.edgeVoice(n);
         const options = list.map((name) => [name, name.replace(/^[a-z]{2,3}-[A-Z]{2}-/, '').replace(/Neural$/, '')]);
         if (!list.includes(current)) options.unshift([current, current]);
         voice.state.set('voice', select('voice', options, current));
       } else {
-        const voices = await Cineva.Narrator.voices();
+        const voices = await Orphic.Narrator.voices();
         const base = n.lang.split('-')[0].toLowerCase();
         const inLang = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(base));
-        const picked = Cineva.Narrator.pick(voices, Cineva.voiceOf({ text: '' }, n));
+        const picked = Orphic.Narrator.pick(voices, Orphic.voiceOf({ text: '' }, n));
         const options = (inLang.length ? inLang : voices).map((v) => [v.name, `${v.name}${v.localService ? '' : ' · online'}`]);
         voice.state.set('voice', options.length
           ? select('voice', options, picked ? picked.name : '')
@@ -945,7 +945,7 @@ function bootNarrator() {
     };
 
     voice.release = () => {
-      Cineva.Narrator.release();
+      Orphic.Narrator.release();
       summary.say('Stopped sharing this tab.');
     };
 
@@ -953,15 +953,15 @@ function bootNarrator() {
       stopPlaying();
       const c = normalized();
       const first = c.scenes.find((s) => s.narration && String(s.narration.text || '').trim());
-      const v = Cineva.voiceOf(first ? first.narration : { text: 'Halo, ini suara narator Cineva.' }, c.narrator);
+      const v = Orphic.voiceOf(first ? first.narration : { text: 'Halo, ini suara narator Orphic.' }, c.narrator);
       if (v.engine === 'edge') {
         // hear the exact neural voice that will be saved
         summary.say('Making a sample…');
-        Cineva.Narrator.preview(v)
+        Orphic.Narrator.preview(v)
           .then((blob) => { summary.say(''); N.audio = new Audio(URL.createObjectURL(blob)); N.audio.volume = v.volume; return N.audio.play(); })
           .catch((e) => summary.say(esc(e.message), 'warn'));
       } else {
-        Cineva.Narrator.speak(v).catch((e) => summary.say(esc(e.message), 'warn'));
+        Orphic.Narrator.speak(v).catch((e) => summary.say(esc(e.message), 'warn'));
       }
     };
   });
@@ -1023,14 +1023,14 @@ function bootNarrator() {
     summary.say('Write the narration of each scene, choose the voice, then <b>Generate</b> (neural) or <b>● Record</b> (browser voice). Changes to text or voice mark scenes as <i>needs voice</i>.');
   }
 
-  window.CinevaNarrator = { state: N, ready: boot() };
+  window.OrphicNarrator = { state: N, ready: boot() };
 })();
 }
 
 /* bootMusic — the page as it boots (runs only on its route) */
 function bootMusic() {
 /*
- * C I N E V A — Music
+ * O R P H I C — Music
  * Free background music for a composition: search Openverse (CC0 / Public Domain / CC BY),
  * preview, download into the library (dist/assets/music) and set it as the music track —
  * looped, faded and ducked under the narration. Plain DOM, no re-rendered inputs.
@@ -1041,7 +1041,7 @@ function bootMusic() {
   const $ = (selector, root = document) => root.querySelector(selector);
   const esc = Exura.escape;
   const params = new URLSearchParams(location.search);
-  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const api = (route, body, method) => Orphic.api('', route, body, method);
   const MOODS = ['calm piano', 'upbeat', 'corporate', 'cinematic', 'lofi', 'ambient', 'acoustic', 'electronic', 'epic', 'happy', 'inspiring', 'jazz'];
 
   const M = {
@@ -1291,7 +1291,7 @@ function bootAssets() {
 
   const $ = (selector) => document.querySelector(selector);
   const esc = Exura.escape;
-  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const api = (route, body, method) => Orphic.api('', route, body, method);
   const A = { comp: null, list: [], kind: '' };
 
   const say = (html, kind = '') => { $('#asset-note').innerHTML = kind ? `<span class="${kind}">${html}</span>` : html; };
@@ -1449,9 +1449,9 @@ function bootStory() {
 
   const $ = (selector) => document.querySelector(selector);
   const esc = Exura.escape;
-  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const api = (route, body, method) => Orphic.api('', route, body, method);
   const S = { story: null, list: [], dirty: false };
-  const TEMPLATES = ['', ...Object.keys(Cineva.TEMPLATES)];
+  const TEMPLATES = ['', ...Object.keys(Orphic.TEMPLATES)];
 
   const say = (html, kind = '') => { $('#story-note').innerHTML = kind ? `<span class="${kind}">${html}</span>` : html; };
   const options = (list, current) => list.map(([v, label]) => `<option value="${esc(v)}"${String(v) === String(current ?? '') ? ' selected' : ''}>${esc(label)}</option>`).join('');
@@ -1487,9 +1487,9 @@ function bootStory() {
     $('#story-title').value = s.title;
     $('#story-id').value = s.id;
     $('#story-status').value = s.status || 'draft';
-    $('#story-format').innerHTML = options(Object.entries(Cineva.FORMATS).map(([k, f]) => [k, `${k} — ${f[0]}×${f[1]} · ${f[3]}`]), s.format);
-    $('#story-theme').innerHTML = options([['', 'default'], ...Object.keys(Cineva.THEMES).map((t) => [t, t])], s.theme);
-    $('#story-grade').innerHTML = options([['', 'none'], ...Object.keys(Cineva.GRADES).map((g) => [g, g])], s.grade);
+    $('#story-format').innerHTML = options(Object.entries(Orphic.FORMATS).map(([k, f]) => [k, `${k} — ${f[0]}×${f[1]} · ${f[3]}`]), s.format);
+    $('#story-theme').innerHTML = options([['', 'default'], ...Object.keys(Orphic.THEMES).map((t) => [t, t])], s.theme);
+    $('#story-grade').innerHTML = options([['', 'none'], ...Object.keys(Orphic.GRADES).map((g) => [g, g])], s.grade);
     $('#story-lang').value = s.lang || '';
     $('#story-voice').value = s.voice || '';
     $('#story-logline').value = s.logline || '';
@@ -1543,7 +1543,7 @@ function bootStory() {
     const s = S.story;
     if (!s) return null;
     s.title = $('#story-title').value.trim();
-    s.id = Cineva.slug($('#story-id').value.trim() || s.title || 'story');
+    s.id = Orphic.slug($('#story-id').value.trim() || s.title || 'story');
     s.status = $('#story-status').value;
     s.format = $('#story-format').value;
     s.theme = $('#story-theme').value;
@@ -1698,7 +1698,7 @@ function bootMovies() {
 
   const $ = (selector) => document.querySelector(selector);
   const esc = Exura.escape;
-  const api = (route, body, method) => Cineva.api('', route, body, method);
+  const api = (route, body, method) => Orphic.api('', route, body, method);
   const size = (b) => (b == null ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
   const when = (iso) => { try { return new Date(iso).toLocaleString(); } catch (e) { return iso || ''; } };
 

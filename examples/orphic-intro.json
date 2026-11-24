@@ -1,6 +1,6 @@
 {
-  "id": "cineva-intro",
-  "title": "Cineva Intro",
+  "id": "orphic-intro",
+  "title": "Orphic Intro",
   "width": 1920,
   "height": 1080,
   "fps": 30,
@@ -19,14 +19,14 @@
       "duration": 4,
       "background": { "base": "$bg", "blobs": ["$primary/55", "$accent/45", "#1b2a55"], "speed": 1.2 },
       "camera": { "zoom": [1.08, 1] , "easing": "easeOutCubic" },
-      "narration": "Cineva. Bikin video lewat kode.",
+      "narration": "Orphic. Bikin video lewat kode.",
       "elements": [
         { "type": "particles", "mode": "bokeh", "colors": ["$primary", "$accent"], "count": 16 },
         { "type": "circle", "x": "50%", "y": "50%", "radius": 0, "fill": "none", "stroke": "$primary", "strokeWidth": 4,
           "animation": { "radius": [60, 520], "opacity": [0.9, 0], "duration": 2.4, "easing": "easeOutExpo" } },
         { "type": "polygon", "sides": 6, "x": "50%", "y": "34%", "radius": 70, "fill": { "gradient": ["$primary", "$accent"], "angle": 135 }, "glow": 40,
           "in": { "preset": "spin-in", "delay": 0.1 }, "loop": "float" },
-        { "style": "headline", "content": "CINEVA", "x": "50%", "y": "54%", "fontSize": 190, "letterSpacing": 24,
+        { "style": "headline", "content": "ORPHIC", "x": "50%", "y": "54%", "fontSize": 190, "letterSpacing": 24,
           "color": { "gradient": ["#ffffff", "$primary"], "angle": 90 },
           "in": { "preset": "fade-up", "split": "letter", "stagger": 0.06, "delay": 0.4 } },
         { "type": "text", "content": "Create videos through code.", "x": "50%", "y": "68%", "fontSize": 46, "color": "$muted",
@@ -82,7 +82,7 @@
         { "type": "particles", "mode": "float", "colors": ["$text"], "count": 60, "size": [1.5, 3.5] },
         { "style": "headline", "content": "Composable.\nReproducible.\nAutomation friendly.", "x": "50%", "y": "46%", "fontSize": 104,
           "in": { "preset": "mask-up", "split": "line", "stagger": 0.25, "delay": 0.3 }, "out": { "preset": "fade", "duration": 0.6 } },
-        { "type": "text", "content": "cineva", "x": "50%", "y": "84%", "fontSize": 36, "fontWeight": 700, "letterSpacing": 14, "color": "$primary", "transform": "uppercase",
+        { "type": "text", "content": "orphic", "x": "50%", "y": "84%", "fontSize": 36, "fontWeight": 700, "letterSpacing": 14, "color": "$primary", "transform": "uppercase",
           "in": { "preset": "blur-in", "delay": 1.6 }, "loop": { "preset": "breathe", "delay": 0.5 } }
       ]
     }

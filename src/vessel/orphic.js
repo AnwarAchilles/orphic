@@ -1,16 +1,16 @@
 /*
- * C I N E V A — engine
+ * O R P H I C — engine
  * Programmatic video framework: composition → scenes → elements → animation → frame.
  *
  * Deterministic by design: frame N of a composition is always the same picture,
  * whatever the speed of the machine. The Player plays it in real time, the
- * Exporter steps through it frame by frame. Schema: cineva/composition@1
+ * Exporter steps through it frame by frame. Schema: orphic/composition@1
  * (mirrors core/Composition.php).
  */
 (function (global) {
   'use strict';
 
-  const SCHEMA = 'cineva/composition@1';
+  const SCHEMA = 'orphic/composition@1';
 
   /* ───────────────────────────── E A S I N G ───────────────────────────── */
 
@@ -328,7 +328,7 @@
   }
 
   /**
-   * Media (images, videos, audio) through the Cineva server when it runs: GET api/media?src= caches
+   * Media (images, videos, audio) through the Orphic server when it runs: GET api/media?src= caches
    * remote files in dist/assets/media/remote/ and answers byte ranges, so videos seek and the canvas
    * is never tainted by another origin. Without the server, the original URL is used.
    */
@@ -1084,7 +1084,7 @@
           const face = new FontFace(font.family, `url(${font.src})`, font.descriptors || {});
           document.fonts.add(await face.load());
         } catch (e) {
-          console.warn(`Cineva: font "${font.family}" could not load`, e);
+          console.warn(`Orphic: font "${font.family}" could not load`, e);
         }
       });
       specs.forEach((spec) => jobs.push(link(css(spec)).then(() => {
@@ -1095,7 +1095,7 @@
         const list = [...new Set(['400', ...weights])].filter((w) => /^\d{3}$/.test(w)).sort();
         // the weights asked for; when the family does not have them all, the family as it comes
         const ok = await link(css(`${family}:wght@${list.join(';')}`)) || await link(css(family));
-        if (!ok) return console.warn(`Cineva: Google Fonts has no family "${family}" (or you are offline)`);
+        if (!ok) return console.warn(`Orphic: Google Fonts has no family "${family}" (or you are offline)`);
         list.forEach((w) => loads.push(document.fonts.load(`${w} 32px "${family}"`).catch(() => null)));
       })()));
 
@@ -1129,7 +1129,7 @@
           img.crossOrigin = 'anonymous';
           img.src = mediaSrc(src, 'image');
           if (await wait(img, 'load', 'error', 20000)) this.images.set(src, img);
-          else console.warn(`Cineva: image "${src}" could not load`);
+          else console.warn(`Orphic: image "${src}" could not load`);
         }),
         ...videos.map(async (e) => {
           const v = document.createElement('video');
@@ -1139,7 +1139,7 @@
           v.crossOrigin = 'anonymous';
           v.src = mediaSrc(e.src, 'video');
           if (await wait(v, 'loadeddata', 'error', 300000)) this.videos.set(e.id, v); // the first time, the server downloads + makes the proxy
-          else console.warn(`Cineva: video "${e.src}" could not load`);
+          else console.warn(`Orphic: video "${e.src}" could not load`);
         }),
       ]);
     }
@@ -2073,7 +2073,7 @@
         info = { path: new Path2D(d), x: b.x, y: b.y, w: b.width || 1, h: b.height || 1, length: el.getTotalLength() };
         el.remove();
       } catch (e) {
-        console.warn('Cineva: path could not be read', e);
+        console.warn('Orphic: path could not be read', e);
       }
       this.paths.set(d, info);
       return info;
@@ -2520,7 +2520,7 @@
         const dest = ac.createMediaStreamDestination();
         const buffers = await Promise.all(tracks.map(async (t) => {
           try { return await ac.decodeAudioData(await (await fetch(mediaSrc(t.src, 'audio'))).arrayBuffer()); } catch (e) {
-            console.warn(`Cineva: audio "${t.src}" could not load`, e);
+            console.warn(`Orphic: audio "${t.src}" could not load`, e);
             return null;
           }
         }));
@@ -2586,7 +2586,7 @@
 
   /* ───────────────────────────── P U B L I C ───────────────────────────── */
 
-  const Cineva = {
+  const Orphic = {
     version: '0.1.0',
     schema: SCHEMA,
     Easing,
@@ -2616,7 +2616,7 @@
     videoTracks,
     audioTracks,
     api,
-    /** Cineva.create(composition, canvas?) → a loaded Engine (the README's entry point). */
+    /** Orphic.create(composition, canvas?) → a loaded Engine (the README's entry point). */
     async create(composition, canvas = document.createElement('canvas')) {
       const engine = new Engine(canvas);
       await engine.load(composition);
@@ -2624,5 +2624,5 @@
     },
   };
 
-  global.Cineva = Cineva;
+  global.Orphic = Orphic;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 <?php
 
-namespace Cineva;
+namespace Orphic;
 
 /**
  * Media
@@ -23,7 +23,7 @@ class Media
 
   public static function dir(): string
   {
-    $dir = Cineva::path('dist/assets/media/remote');
+    $dir = Orphic::path('dist/assets/media/remote');
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }
@@ -46,7 +46,7 @@ class Media
       }
       return self::download($src);
     }
-    $root = realpath(Cineva::path('dist'));
+    $root = realpath(Orphic::path('dist'));
     $file = realpath($root . '/' . ltrim(parse_url($src, PHP_URL_PATH) ?: $src, '/'));
     return ($file && $root && str_starts_with($file, $root) && is_file($file)) ? $file : null;
   }
@@ -61,11 +61,11 @@ class Media
   public static function proxy(string $file, int $height): string
   {
     $height = max(144, min($height ?: 1080, 2160));
-    $ffmpeg = Cineva::ffmpeg();
+    $ffmpeg = Orphic::ffmpeg();
     if (!$ffmpeg || !in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), self::VIDEO, true)) {
       return $file;
     }
-    $dir = Cineva::path('dist/assets/media/proxy');
+    $dir = Orphic::path('dist/assets/media/proxy');
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }
@@ -142,7 +142,7 @@ class Media
    */
   public static function library(): array
   {
-    $root = Cineva::path('dist/assets/media');
+    $root = Orphic::path('dist/assets/media');
     $list = [];
     foreach (['' => 'uploads', '/remote' => 'remote', '/proxy' => 'proxy'] as $sub => $folder) {
       $remote = $folder !== 'uploads';
@@ -178,7 +178,7 @@ class Media
     if (strlen($bytes) < 16) {
       throw new \InvalidArgumentException('The file arrived empty (too large for the server?)');
     }
-    $dir = Cineva::path('dist/assets/media');
+    $dir = Orphic::path('dist/assets/media');
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }
@@ -195,8 +195,8 @@ class Media
   /** Delete a library file (src relative to dist/, inside assets/media/). */
   public static function remove(string $src): bool
   {
-    $root = realpath(Cineva::path('dist/assets/media'));
-    $file = realpath(Cineva::path('dist/' . ltrim($src, '/')));
+    $root = realpath(Orphic::path('dist/assets/media'));
+    $file = realpath(Orphic::path('dist/' . ltrim($src, '/')));
     return $root && $file && str_starts_with($file, $root) && is_file($file) && unlink($file);
   }
 
@@ -211,7 +211,7 @@ class Media
     $path = self::dir() . '/' . self::key($url);
     $part = "$path.part";
     if (!function_exists('curl_init')) {
-      $data = @file_get_contents($url, false, stream_context_create(['http' => ['header' => 'User-Agent: Cineva/' . Cineva::VERSION . "\r\n", 'timeout' => 120]]));
+      $data = @file_get_contents($url, false, stream_context_create(['http' => ['header' => 'User-Agent: Orphic/' . Orphic::VERSION . "\r\n", 'timeout' => 120]]));
       if ($data === false) {
         return null;
       }
@@ -222,7 +222,7 @@ class Media
       $curl = curl_init($url);
       curl_setopt_array($curl, [
         CURLOPT_FILE => $out, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 6,
-        CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 600, CURLOPT_USERAGENT => 'Cineva/' . Cineva::VERSION,
+        CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 600, CURLOPT_USERAGENT => 'Orphic/' . Orphic::VERSION,
       ]);
       $ok = curl_exec($curl);
       $code = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
