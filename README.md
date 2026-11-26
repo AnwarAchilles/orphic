@@ -1,6 +1,6 @@
 # Orphic
 
-**Programmatic Video Framework** — create videos through code.
+**An Agentic System for Video Creation** — create videos through code, or let an AI agent create them.
 
 Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Orphic is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
@@ -111,10 +111,11 @@ Opens two windows — **Orphic - Serve** (Studio + API + MCP) and **Orphic - Tun
 
 ### 4. The Studio
 
-Open <http://127.0.0.1:8000> (or your public address).
+Open <http://127.0.0.1:8000> (or your public address) — the landing page; the Studio is at `/studio`.
 
 | Area | What it does |
 |---|---|
+| **Landing page** (`/`) | Orphic in one screen: what it is, **Go to Studio**, and your rendered movies as an auto-playing carousel (click a movie for sound) |
 | **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Story / Studio / Voice / Sound / Music / Assets / Movies** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **Full / Half / Quarter** preview quality (export is always full size) · **▭** safe area guides · **⛶** / `F` / double-click = full screen |
@@ -510,13 +511,31 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 
 ## Configuration
 
-| Environment variable | Default | Meaning |
-|---|---|---|
-| `ORPHIC_URL` | set by `start` / `serve --url` | Public address used in preview links |
-| `ORPHIC_FFMPEG` | auto | Path to an FFmpeg binary |
-| `ORPHIC_PYTHON` | auto | Python with edge-tts (default: `@liberation/python@latest`, then the system one) |
-| `ORPHIC_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
-| `ORPHIC_MODE` | `development` | `production` hides the API trace block |
+No `.env`: this machine's settings live in **`.echoes/data.json`** (git-ignored, next to Rune's own `.echoes/cast/`). `php cast setup` and `php cast start --hostname=` fill it; read and change it with:
+
+```bash
+php cast echoes                                   # show (secrets hidden)
+php cast echoes --set=server.mode=production      # set one value
+php cast echoes --forget=server.hostname          # remove one value
+```
+
+```json
+{ "server": { "hostname": "orphic.example.com", "port": 8000, "tunnel": "orphic", "url": "https://orphic.example.com", "mode": "production" },
+  "tools":  { "ffmpeg": "C:/tools/ffmpeg.exe", "python": null } }
+```
+
+An environment variable still wins over the file:
+
+| Key in `.echoes/data.json` | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `server.url` | `ORPHIC_URL` | `https://<hostname>`, else local | Public address used in preview links |
+| `server.hostname` · `server.port` · `server.tunnel` | — | — · `8000` · — | Your domain, the local port and the Cloudflare tunnel name (`start`, `check`, `setup`) |
+| `server.mode` | `ORPHIC_MODE` | `development` | `production` hides the API trace block |
+| `tools.ffmpeg` | `ORPHIC_FFMPEG` | auto | Path to an FFmpeg binary |
+| `tools.python` | `ORPHIC_PYTHON` | auto | Python with edge-tts (default: `@liberation/python@latest`, then the system one) |
+| — | `ORPHIC_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
+
+Older versions kept the domain in Rune's Specter soul (`.echoes/cast/soul.json`); it is moved into `data.json` automatically. The Cloudflare login itself stays where cloudflared keeps it (`~/.cloudflared/`).
 
 | Folder | Holds | In git |
 |---|---|---|
@@ -531,9 +550,24 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 
 ## Security
 
-- The Claude.ai connector is **private to your account**, but the server behind it is **public**: anyone who knows the address can open the Studio and call the API — including creating, deleting and rendering compositions. Orphic has **no authentication yet**.
-- Hostnames are not secret (HTTPS certificates are published in public logs).
-- So: run `php cast start` only while you use it, and close the windows afterwards. Use `--local` when you do not need Claude.ai.
+A public address (Cloudflare Tunnel) is reachable by anyone — hostnames are not secret (HTTPS certificates are published in public logs). **Set an owner password** and Orphic protects it:
+
+```bash
+php cast auth --password            # asks for it (or --password=…); php cast setup asks too
+php cast auth                       # status: on/off, connected clients, live tokens
+php cast auth --revoke              # sign every client and browser out
+php cast auth --off                 # remove the password (OPEN again)
+```
+
+| Who | How they get in |
+|---|---|
+| This machine (`http://127.0.0.1:8000`, `php cast mcp`) | always — no password |
+| Claude.ai and other MCP clients | **OAuth 2.1**, the way MCP specifies it: the client registers itself (dynamic client registration), opens Orphic's authorize page, you type the owner password and press **Allow**; it gets a 1-hour token (PKCE S256, refreshed for 30 days, rotated). `/api/mcp` without a token answers `401` with the discovery header |
+| You in a browser on the public address | the Studio asks for the owner password once (a 14-day session cookie); `/oauth/logout` signs out |
+
+Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/login`, `/oauth/logout`. The password hash is in `.echoes/data.json` (`auth.owner`), clients and the sha256 of codes, tokens and sessions in `.echoes/auth.json` — both git-ignored, never pushed.
+
+Without a password the public address is **open**: anyone who knows it can open the Studio and call the API, including creating, deleting and rendering compositions — `php cast check` says so. Run `php cast start` only while you use it, or `--local` when you do not need Claude.ai. Set `php cast echoes --set=server.mode=production` to hide the request trace (file paths) in API answers.
 
 ---
 
@@ -911,4 +945,4 @@ The architecture, API, technology choices, and implementation details may change
 
 ### License
 
-To be determined.
+[MIT](LICENSE) © 2026 Anwar Achilles. The license covers Orphic's own code — not the media you put in your videos (see the copyright warning at the top), nor third-party parts with their own licenses (Rune, Exura, GSAP, FFmpeg, edge-tts, cloudflared).

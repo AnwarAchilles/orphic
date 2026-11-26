@@ -1,8 +1,8 @@
 {
   "name": "devneet/orphic",
-  "description": "Orphic — programmatic video framework: create videos through code with HTML, CSS and JavaScript.",
+  "description": "Orphic — An Agentic System for Video Creation: create videos through code (HTML, CSS and JavaScript) or let an AI agent make them through MCP.",
   "type": "project",
-  "license": "proprietary",
+  "license": "MIT",
   "autoload": {
     "psr-4": {
       "Orphic\\": "core/"

@@ -115,7 +115,7 @@ class Server
       ],
       'serverInfo' => [
         'name'    => Orphic::NAME,
-        'title'   => 'Orphic — Programmatic Video',
+        'title'   => 'Orphic — An Agentic System for Video Creation',
         'version' => Orphic::VERSION,
       ],
       'instructions' => 'Orphic creates videos from JSON compositions. Before writing one, ask the user what the video is for '

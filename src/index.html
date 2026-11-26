@@ -2,13 +2,13 @@
      each routes itself (src/index.js). Page tools live inside the page's own panels. -->
 
 <header class="bar" id="app-bar">
-  <a class="brand" href="./" title="Orphic Studio">
+  <a class="brand" href="./" title="Orphic">
     <span class="brand-mark"><i class='bx bx-play'></i></span>
     <span class="brand-name">ORPHIC</span>
   </a>
   <nav class="tabs" id="app-tabs">
     <a href="story" data-page="story">Story</a>
-    <a href="./" data-page="studio">Studio</a>
+    <a href="studio" data-page="studio">Studio</a>
     <a href="voice" data-page="narrator">Voice</a>
     <a href="sound" data-page="sound">Sound</a>
     <a href="music" data-page="music">Music</a>
@@ -23,6 +23,37 @@
   </div>
   <div class="loadbar" id="loadbar" aria-hidden="true"></div>
 </header>
+
+<exura-home-page>
+  <main class="home">
+    <!-- backdrop: a slow moving gradient, then the small movie windows and the feature cards around the title -->
+    <div class="home-reel" aria-hidden="true"></div>
+    <div class="home-veil" aria-hidden="true"></div>
+
+    <!-- two rendered movies, each cycling through the Movies list: one fading out of a soft circle, one tilted -->
+    <figure class="home-clip clip-a rise" data-reel="0" style="--d: 2.4s" aria-hidden="true"></figure>
+    <figure class="home-clip clip-b rise" data-reel="1" style="--d: 2.7s" aria-hidden="true"></figure>
+
+    <!-- what Orphic does, one card at a time -->
+    <div aria-hidden="true" class="home-feat f-story rise" style="--d: 2.9s; --f: 0s"><i class='bx bx-book-open'></i><b>Story</b><span>script → scenes</span></div>
+    <div aria-hidden="true" class="home-feat f-json rise" style="--d: 3.05s; --f: -2s"><i class='bx bx-code-curly'></i><b>JSON based</b><span>one file per video</span></div>
+    <div aria-hidden="true" class="home-feat f-voice rise" style="--d: 3.2s; --f: -4s"><i class='bx bx-microphone'></i><b>Voice</b><span>neural voice-over</span></div>
+    <div aria-hidden="true" class="home-feat f-sound rise" style="--d: 3.35s; --f: -1s"><i class='bx bx-bell'></i><b>Sound</b><span>music + effects</span></div>
+    <div aria-hidden="true" class="home-feat f-mcp rise" style="--d: 3.5s; --f: -3s"><i class='bx bx-bot'></i><b>MCP · AI</b><span>Claude writes videos</span></div>
+    <div aria-hidden="true" class="home-feat f-gsap rise" style="--d: 3.65s; --f: -5s"><i class='bx bx-move'></i><b>GSAP motion</b><span>frame-exact timelines</span></div>
+
+    <section class="home-hero">
+      <span class="home-mark rise" style="--d: .2s"><i class='bx bx-play'></i></span>
+      <h1 class="home-title" aria-label="Orphic"><span style="--i: 0">O</span><span style="--i: 1">R</span><span style="--i: 2">P</span><span style="--i: 3">H</span><span style="--i: 4">I</span><span style="--i: 5">C</span></h1>
+      <p class="home-tag rise" style="--d: 1.5s">An Agentic System for Video Creation</p>
+      <p class="home-lead rise" style="--d: 1.8s">Write a video as JSON — scenes, motion, voice and sound — preview it live, and render it frame-exact with FFmpeg. Or let an AI write it for you through MCP.</p>
+      <div class="home-actions rise" style="--d: 2.15s">
+        <a button="primary" class="home-go" href="studio">Go to Studio <i class='bx bx-right-arrow-alt'></i></a>
+        <a button class="home-more" href="https://github.com/AnwarAchilles/orphic" target="_blank" rel="noopener"><i class='bx bxl-github'></i> GitHub</a>
+      </div>
+    </section>
+  </main>
+</exura-home-page>
 
 <exura-studio-page>
   <main class="studio">
@@ -304,7 +335,7 @@
         </label>
         <div class="note small">Audio becomes the composition's background music (looped, faded, quieter under the narration).</div>
         <div class="note small" id="asset-target"></div>
-        <a class="small" href="./">Open in the Studio <i class='bx bx-right-arrow-alt'></i></a>
+        <a class="small" href="studio">Open in the Studio <i class='bx bx-right-arrow-alt'></i></a>
       </div>
     </aside>
 

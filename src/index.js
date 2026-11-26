@@ -740,7 +740,9 @@ function bootStudio() {
     function field(name, path, value, { type = 'text', options = null, wide = false, area = false, hint = '' } = {}) {
       const cls = `ff${wide || area ? ' wide' : ''}`;
       if (!plain(value) && !['preset', 'transition', 'narration'].includes(type)) {
-        return `<div class="${cls}"><span>${esc(name)}</span><button type="button" class="ff-json" data-jump="${esc(path)}"><i class='bx bx-code-curly'></i> ${Array.isArray(value) ? 'animated' : 'object'} — edit in JSON</button></div>`;
+        // an empty list (e.g. "animation": [] that normalize writes) is nothing yet, not "animated"
+        const what = Array.isArray(value) ? (value.length ? `${value.length} step${value.length > 1 ? 's' : ''}` : 'none') : 'object';
+        return `<div class="${cls}"><span>${esc(name)}</span><button type="button" class="ff-json" data-jump="${esc(path)}"><i class='bx bx-code-curly'></i> ${what} — edit in JSON</button></div>`;
       }
       const v = value ?? '';
       let input;
@@ -2091,7 +2093,7 @@ function bootNarrator() {
     summary.studio = async () => {
       if (N.dirty) await save();
       Keep.use(N.raw.id);
-      location.href = './';
+      location.href = 'studio';
     };
   });
 
@@ -2218,7 +2220,7 @@ function bootMusic() {
         ${t.credit ? '<button button="sm" id="copy">Copy credit</button>' : ''}
         <button button="sm" id="remove" title="Remove the music from this composition">Remove</button>
       </div>
-      <a class="small" href="./">Preview in the Studio <i class='bx bx-right-arrow-alt'></i></a>`;
+      <a class="small" href="studio">Preview in the Studio <i class='bx bx-right-arrow-alt'></i></a>`;
 
     box.querySelectorAll('input[type="range"]').forEach((input) => {
       input.addEventListener('input', () => {
@@ -2441,7 +2443,7 @@ function bootSound() {
     S.comp = saved;
     setDirty(false);
     paintPlaced();
-    say('<span class="ok">Saved.</span> Preview it in the <a href="./">Studio</a> — the sounds sit on the Sound lane of the timeline.');
+    say('<span class="ok">Saved.</span> Preview it in the <a href="studio">Studio</a> — the sounds sit on the Sound lane of the timeline.');
   }
 
   /* ─────────────────────────── placed sounds (left) ─────────────────────────── */
@@ -2771,7 +2773,7 @@ function bootAssets() {
       Keep.drop('cache.compositions');
       say(a.kind === 'audio'
         ? `<b>${esc(a.file)}</b> is the music of ${esc(c.title || c.id)} now. Fine-tune it on the Music page.`
-        : `Added to scene <b>${esc(c.scenes[Number($('#asset-scene').value) || 0].id)}</b>. <a href="./">See it in the Studio <i class='bx bx-right-arrow-alt'></i></a>`);
+        : `Added to scene <b>${esc(c.scenes[Number($('#asset-scene').value) || 0].id)}</b>. <a href="studio">See it in the Studio <i class='bx bx-right-arrow-alt'></i></a>`);
     } catch (e) {
       say(`Not saved: ${esc(e.message)}`, 'warn');
     }
@@ -2980,7 +2982,7 @@ function bootStory() {
       Keep.drop('cache.compositions');
       fill();
       await refreshList(true);
-      say(`Built <b>${esc(done.composition)}</b>. <a href="./">Open it in the Studio <i class='bx bx-right-arrow-alt'></i></a> (then narrate, add music, render).`);
+      say(`Built <b>${esc(done.composition)}</b>. <a href="studio">Open it in the Studio <i class='bx bx-right-arrow-alt'></i></a> (then narrate, add music, render).`);
     } catch (e) {
       say(`Not built: ${esc(e.message)}`, 'warn');
     }
@@ -3008,7 +3010,7 @@ function bootStory() {
   $('#story-open').addEventListener('click', () => {
     if (!S.story || !S.story.composition) return;
     Keep.use(S.story.composition);
-    location.href = './';
+    location.href = 'studio';
   });
   $('#story-delete').addEventListener('click', async (e) => {
     if (!S.story || !S.story.id || !(await UI.confirm(`"${S.story.title || S.story.id}" — its composition stays.`, { title: 'Delete this story?', ok: 'Delete', danger: true }))) return;
@@ -3123,6 +3125,65 @@ function bootMovies() {
   refresh();
 }
 
+/* bootHome — the landing page: the title, Go to Studio / GitHub, feature cards, and two small movie windows
+ * ([data-reel]) that each cycle through the rendered movies on their own (window 2 starts one movie later) */
+function bootHome() {
+  'use strict';
+
+  const esc = Exura.escape;
+  const PLAYABLE = ['mp4', 'webm', 'gif'];
+  const reels = [...document.querySelectorAll('.home [data-reel]')].map((el) => ({ el, offset: Number(el.dataset.reel) || 0, index: 0, timer: null }));
+  let movies = [];
+
+  function stop(r) {
+    clearTimeout(r.timer);
+    r.el.querySelectorAll('video').forEach((v) => v.pause());
+  }
+
+  /** Show movie i in window r: only it plays (muted); the next comes when it ends, or after 12 s. */
+  function show(r, i) {
+    if (!movies.length) return;
+    stop(r);
+    r.index = (i + movies.length) % movies.length;
+    r.el.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('on', k === r.index));
+    const video = r.el.querySelector(`.slide[data-i="${r.index}"] video`);
+    const next = () => show(r, r.index + 1);
+    if (video) {
+      video.currentTime = 0;
+      video.play().catch(() => {});
+      video.onended = movies.length > 1 ? next : () => { video.currentTime = 0; video.play().catch(() => {}); };
+    }
+    if (movies.length > 1) r.timer = setTimeout(next, Math.min(Number(movies[r.index].duration) || 8, 12) * 1000 + 400);
+  }
+
+  async function load() {
+    let list = [];
+    try {
+      list = await Orphic.api('', 'renders?limit=40', null, 'GET');
+      UI.online();
+    } catch (e) {
+      UI.offline();
+      return;
+    }
+    movies = list.filter((j) => j.status === 'done' && j.url && PLAYABLE.includes(String(j.format).toLowerCase())).slice(0, 12);
+    if (!movies.length) {
+      reels.forEach((r) => r.el.remove()); // no movies yet: the title and the cards alone
+      return;
+    }
+    const slides = movies.map((j, i) => `<div class="slide" data-i="${i}">${String(j.format).toLowerCase() === 'gif'
+      ? `<img src="${esc(j.url)}" alt="">`
+      : `<video src="${esc(j.url)}" muted playsinline preload="metadata"></video>`}</div>`).join('');
+    reels.forEach((r) => {
+      r.el.innerHTML = slides;
+      r.el.title = 'Rendered with Orphic';
+      setTimeout(() => show(r, r.offset), 2400 + r.offset * 300); // after the title has formed
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => reels.forEach((r) => (document.hidden ? stop(r) : show(r, r.index))));
+  load();
+}
+
 /* P A G E S */
 
 /** Boot `page` when one of `paths` matches the address; otherwise remove its template. */
@@ -3137,9 +3198,16 @@ function routed(page, paths, boot) {
   boot();
 }
 
+// the landing page at / (the Studio moved to /studio)
+class PageHome {
+  static name = 'home-page';
+  static async start() { routed(this, ['/', '/index.php'], bootHome); }
+}
+Exura.module(PageHome);
+
 class PageStudio {
   static name = 'studio-page';
-  static async start() { routed(this, ['/', '/index.php'], bootStudio); }
+  static async start() { routed(this, ['/studio', '/studio/'], bootStudio); }
 }
 Exura.module(PageStudio);
 
@@ -3180,15 +3248,19 @@ class PageMusic {
 }
 Exura.module(PageMusic);
 
-// <body>: the loader — unknown paths fall back to the Studio
+// <body>: the loader — unknown paths fall back to the landing page
 class Pages {
   static start() {
     Exura.dom('body').attr('dark', '');
     UI.status();
-    UI.$('#app-clean').addEventListener('click', () => Cleanup.open());
-    const known = ['/', '/index.php', '/story', '/story/', '/voice', '/voice/', '/narrator', '/narrator/', '/sound', '/sound/',
+    const clean = UI.$('#app-clean');
+    if (clean) clean.addEventListener('click', () => Cleanup.open());
+    const known = ['/', '/index.php', '/studio', '/studio/', '/story', '/story/', '/voice', '/voice/', '/narrator', '/narrator/', '/sound', '/sound/',
       '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/'];
     if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
+    // an old link to a composition (/?composition=…, from MCP) still opens it in the Studio
+    if (location.pathname === '/' && new URLSearchParams(location.search).has('composition')) history.replaceState(null, '', '/studio' + location.search);
+    PageHome.start();
     PageStudio.start();
     PageNarrator.start();
     PageSound.start();

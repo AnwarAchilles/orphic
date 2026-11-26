@@ -97,7 +97,7 @@ Chanter::cast('build', function () {
 
 /**
  * O R P H I C
- * Programmatic video framework — the casts of this runite:
+ * An Agentic System for Video Creation — the casts of this runite:
  *   php cast setup                     guided first-time setup (FFmpeg, examples, your domain)
  *   php cast check                     check the tools and the MCP endpoint
  *   php cast start                     serve + tunnel in their own windows (Specter)
@@ -123,6 +123,25 @@ use Orphic\Narration;
 use Orphic\Render;
 use Orphic\Mcp\Server as McpServer;
 use Orphic\Store;
+use Orphic\Echoes;
+
+// settings live in .echoes/data.json (Orphic\Echoes); older versions kept them in the Specter soul
+Echoes::migrate();
+
+/** The remembered server settings: port, hostname, tunnel name (data.json "server"). */
+function orphic_saved(): array
+{
+  $s = (array) Echoes::get('server', []);
+  return array_filter(['port' => $s['port'] ?? null, 'hostname' => $s['hostname'] ?? null, 'name' => $s['tunnel'] ?? null], fn($v) => $v !== null && $v !== '');
+}
+
+function orphic_remember(int $port, ?string $hostname, ?string $name): void
+{
+  Echoes::set('server.port', $port);
+  Echoes::set('server.hostname', $hostname ?: null);
+  Echoes::set('server.tunnel', $name ?: null);
+  Echoes::set('server.url', $hostname ? "https://$hostname" : null);
+}
 
 Chanter::cast('serve --host --port --public --url', function () {
   $host = Chanter::spell('public') ? '0.0.0.0' : (Chanter::spell('host') ?: '127.0.0.1');
@@ -130,10 +149,10 @@ Chanter::cast('serve --host --port --public --url', function () {
   $url = 'http://' . ($host === '0.0.0.0' ? '127.0.0.1' : $host) . ':' . $port;
   // the public address (tunnel / domain) is what links handed to MCP clients should use
   $public = Chanter::spell('url');
-  if ($public && $public !== '1') {
+  if (is_string($public) && $public !== '') {
     putenv('ORPHIC_URL=' . rtrim($public, '/'));
-  } elseif (!getenv('ORPHIC_URL')) {
-    putenv('ORPHIC_URL=' . $url);
+  } elseif (!getenv('ORPHIC_URL') && !Echoes::get('server.url')) {
+    putenv('ORPHIC_URL=' . $url); // nothing remembered (.echoes/data.json server.url): links point here
   }
 
   // frames arrive as large uploads: lift the request limits of the built-in server
@@ -149,8 +168,8 @@ Chanter::cast('serve --host --port --public --url', function () {
   Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}$url");
   Whisper::echo("{{nl}} {{color-secondary}}API      {{color-end}}$url/api/status");
   Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}$url/api/mcp");
-  if (getenv('ORPHIC_URL') !== $url) {
-    Whisper::echo("{{nl}} {{color-secondary}}Public   {{color-end}}" . getenv('ORPHIC_URL'));
+  if (Orphic::url() !== $url) {
+    Whisper::echo("{{nl}} {{color-secondary}}Public   {{color-end}}" . Orphic::url());
   }
   Whisper::echo("{{nl}} {{color-secondary}}FFmpeg   {{color-end}}" . (Orphic::ffmpeg() ?: '{{color-danger}}not found — run: php cast ffmpeg --install{{color-end}}'));
   Whisper::echo("{{nl}} {{color-secondary}}Stop with [{{color-danger}}Ctrl+C{{color-secondary}}].{{color-end}}{{nl}}{{nl}}");
@@ -217,7 +236,7 @@ Chanter::cast('new --id --title --format --width --height --fps', function () {
     return;
   }
   Whisper::echo("{{color-success}}{{icon-success}} Created storage/compositions/{$c['id']}.json{{nl}}");
-  Whisper::echo("{{color-secondary}}Preview: " . Orphic::url() . "/?composition={$c['id']}{{nl}}");
+  Whisper::echo("{{color-secondary}}Preview: " . Orphic::url() . "/studio?composition={$c['id']}{{nl}}");
 }, 'Create a composition from the starter example (--id= --title= --format=landscape|portrait|instagram|square|… --fps=)');
 
 Chanter::cast('seed --force', function () {
@@ -386,7 +405,7 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
 
 /**
  * S T A R T  —  serve + tunnel, each in its own window (Specter)
- *   php cast start --hostname=orphic.example.com   first time: remembered (Specter soul)
+ *   php cast start --hostname=orphic.example.com   first time: remembered in .echoes/data.json
  *   php cast start                                 next times
  *   php cast start --quick                         tunnel on a random *.trycloudflare.com address
  *   php cast start --local                         only the server, no tunnel
@@ -394,11 +413,11 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
  */
 Chanter::cast('start --port --name --hostname --quick --local --forget', function () {
   if (Chanter::spell('forget')) {
-    Specter::soul('orphic-start', null);
+    foreach (['hostname', 'tunnel', 'url'] as $key) { Echoes::forget("server.$key"); }
     Whisper::echo("{{color-success}}{{icon-success}} Forgot the remembered tunnel settings{{nl}}");
     return;
   }
-  $saved = (array) (Specter::soul('orphic-start') ?: []);
+  $saved = orphic_saved();
   $spell = fn($key) => (($v = Chanter::spell($key)) && $v !== '1') ? $v : null;
 
   $port = (int) ($spell('port') ?? $saved['port'] ?? 8000);
@@ -406,7 +425,7 @@ Chanter::cast('start --port --name --hostname --quick --local --forget', functio
   $name = $spell('name') ?? $saved['name'] ?? 'orphic';
   $mode = Chanter::spell('local') ? 'local' : (Chanter::spell('quick') ? 'quick' : ($hostname ? 'named' : 'local'));
   if ($hostname) {
-    Specter::soul('orphic-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
+    orphic_remember($port, $hostname, $name);
   }
 
   // a visible window where there is a desktop; in the background otherwise (servers, containers)
@@ -519,7 +538,7 @@ function orphic_cloudflared_cert(): string
 }
 
 Chanter::cast('check --url --port', function () {
-  $saved = (array) (Specter::soul('orphic-start') ?: []);
+  $saved = orphic_saved();
   $port = (int) ((Chanter::spell('port') && Chanter::spell('port') !== '1') ? Chanter::spell('port') : ($saved['port'] ?? 8000));
   $url = Chanter::spell('url');
   $url = ($url && $url !== '1') ? $url : (!empty($saved['hostname']) ? 'https://' . $saved['hostname'] : "http://127.0.0.1:$port");
@@ -556,8 +575,32 @@ Chanter::cast('check --url --port', function () {
   $local = (bool) @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
   $line($local, 'Local server', $local ? "http://127.0.0.1:$port" : "not running on port $port — php cast start", !str_starts_with($url, 'http://127.0.0.1'));
 
+  // access: from outside, an owner password turns OAuth on
+  $public = !str_starts_with($url, 'http://127.0.0.1') && !str_starts_with($url, 'http://localhost');
+  $auth = \Orphic\Auth::summary();
+  $line($auth['enabled'] || !$public, 'Access', $auth['enabled']
+    ? "OAuth on · {$auth['clients']} client(s)" . ($auth['names'] ? ' (' . implode(', ', $auth['names']) . ')' : '') . " · {$auth['tokens']} token(s)"
+    : ($public ? 'OPEN — anyone with the address can use it: php cast auth --password' : 'open (local only)'), !$public);
+
   // the endpoint
   Whisper::echo("{{nl}} {{color-info}}MCP endpoint{{color-end}}{{nl}}");
+  if ($public && $auth['enabled']) {
+    // from outside the API answers only with a token: check the OAuth discovery an MCP client follows
+    $mcp = orphic_http('POST', "$url/api/mcp", '{"jsonrpc":"2.0","id":1,"method":"ping"}');
+    $line($mcp['code'] === 401, 'Protected', $mcp['code'] === 401 ? "/api/mcp answers 401 without a token · {$mcp['ms']} ms" : orphic_http_hint($mcp));
+    $prm = json_decode(orphic_http('GET', "$url/.well-known/oauth-protected-resource")['body'], true);
+    $line(($prm['resource'] ?? '') === "$url/api/mcp", 'Resource', $prm ? 'oauth-protected-resource → ' . ($prm['authorization_servers'][0] ?? '?') : 'no answer');
+    $as = json_decode(orphic_http('GET', "$url/.well-known/oauth-authorization-server")['body'], true);
+    $line(!empty($as['registration_endpoint']), 'OAuth server', $as ? 'authorize · token · register (PKCE S256)' : 'no answer');
+    Whisper::echo("{{nl}}");
+    if ($failed === 0) {
+      Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/api/mcp{{color-end}}{{nl}}");
+      Whisper::echo(" {{color-secondary}}Claude.ai → Settings → Connectors → Add custom connector → paste the URL → Connect → owner password → Allow.{{color-end}}{{nl}}");
+    } else {
+      Whisper::echo(" {{color-danger}}{{icon-warning}} $failed problem(s) — fix the ✕ lines above, then run php cast check again.{{color-end}}{{nl}}");
+    }
+    return;
+  }
   $status = orphic_http('GET', "$url/api/status");
   $data = json_decode($status['body'], true)['data'] ?? null;
   $isOrphic = $status['code'] === 200 && ($data['name'] ?? '') === 'orphic';
@@ -599,7 +642,7 @@ Chanter::cast('check --url --port', function () {
   }
 }, 'Check the tools and the MCP endpoint (--url=https://your.domain, default: remembered domain or local)');
 
-Chanter::cast('setup --hostname --name --port --yes', function () {
+Chanter::cast('setup --hostname --name --port --password --yes', function () {
   $yes = (bool) Chanter::spell('yes');
   $ask = function (string $question, string $default = '') use ($yes) {
     if ($yes) {
@@ -609,7 +652,7 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
     return $answer === '' ? $default : $answer;
   };
   $spell = fn($key) => (($v = Chanter::spell($key)) && $v !== '1') ? $v : null;
-  $saved = (array) (Specter::soul('orphic-start') ?: []);
+  $saved = orphic_saved();
 
   Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} SETUP{{nl}}{{nl}}");
 
@@ -674,13 +717,102 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
   }
   Whisper::echo(" {{color-success}}✓{{color-end}} Cloudflare authorized{{nl}}");
 
-  Specter::soul('orphic-start', ['port' => $port, 'hostname' => $hostname, 'name' => $name]);
-  Whisper::echo(" {{color-success}}✓{{color-end}} Remembered: tunnel \"$name\" → https://$hostname (port $port){{nl}}{{nl}}");
+  orphic_remember($port, $hostname, $name);
+  Whisper::echo(" {{color-success}}✓{{color-end}} Remembered: tunnel \"$name\" → https://$hostname (port $port){{nl}}");
+
+  // 5. a public address must not be open: the owner password turns OAuth on
+  if (!\Orphic\Auth::enabled()) {
+    $password = $spell('password') ?? ($yes ? '' : $ask(' Owner password for the public address (Studio login + connecting AI clients; empty = leave it OPEN)', ''));
+    if ($password !== '') {
+      \Orphic\Auth::setPassword($password);
+    }
+  }
+  Whisper::echo(\Orphic\Auth::enabled()
+    ? " {{color-success}}✓{{color-end}} Protected: OAuth for MCP clients, login for the Studio{{nl}}{{nl}}"
+    : " {{color-warning}}!{{color-end}} OPEN: anyone with the address can use it — php cast auth --password{{nl}}{{nl}}");
   Whisper::echo(" {{color-info}}Next{{color-end}}{{nl}}");
   Whisper::echo("  1. php cast start{{nl}}");
   Whisper::echo("  2. php cast check{{nl}}");
-  Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/api/mcp{{nl}}");
-}, 'Guided first-time setup: FFmpeg, examples, your domain + Cloudflare Tunnel (--hostname= --yes)');
+  Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/api/mcp → Connect → owner password → Allow{{nl}}");
+}, 'Guided first-time setup: FFmpeg, examples, your domain + Cloudflare Tunnel + owner password (--hostname= --password= --yes)');
+
+/**
+ * A U T H  —  who may use Orphic from outside (OAuth 2.1 for MCP clients, a login for the Studio)
+ *   php cast auth                       status: on/off, connected clients, live tokens
+ *   php cast auth --password=…          set the owner password (turns protection on); --password alone asks for it
+ *   php cast auth --revoke              sign every client and browser out (they connect again with the password)
+ *   php cast auth --off                 remove the password: the public address is OPEN again
+ * Requests from this machine itself (http://127.0.0.1) never need it.
+ */
+Chanter::cast('auth --password --revoke --off', function () {
+  $password = Chanter::spell('password');
+  if ($password === true) {
+    $password = (string) Whisper::call(' New owner password: ');
+  }
+  if (is_string($password) && $password !== '') {
+    if (strlen($password) < 8) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} Use at least 8 characters{{nl}}");
+      return;
+    }
+    \Orphic\Auth::setPassword($password);
+    \Orphic\Auth::revoke(); // a new password signs everything out
+    Whisper::echo("{{color-success}}{{icon-success}} Owner password set — protection is on, every client and browser signs in again{{nl}}");
+  }
+  if (Chanter::spell('revoke')) {
+    \Orphic\Auth::revoke();
+    Whisper::echo("{{color-success}}{{icon-success}} Every client, token and session was revoked{{nl}}");
+  }
+  if (Chanter::spell('off')) {
+    \Orphic\Auth::setPassword(null);
+    \Orphic\Auth::revoke();
+    Whisper::echo("{{color-warning}}! Protection is off — the public address is OPEN{{nl}}");
+  }
+  $a = \Orphic\Auth::summary();
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} AUTH{{nl}}{{nl}}");
+  Whisper::echo(' ' . ($a['enabled'] ? '{{color-success}}on{{color-end}}' : '{{color-warning}}off — the public address is open{{color-end}}') . "{{nl}}");
+  Whisper::echo(" {{color-secondary}}clients  {{color-end}}{$a['clients']}" . ($a['names'] ? ' — ' . implode(', ', $a['names']) : '') . "{{nl}}");
+  Whisper::echo(" {{color-secondary}}tokens   {{color-end}}{$a['tokens']} live · {{color-secondary}}sessions {{color-end}}{$a['sessions']}{{nl}}");
+  Whisper::echo(" {{color-secondary}}issuer   {{color-end}}" . \Orphic\Auth::base() . "{{nl}}");
+}, 'Who may use Orphic from outside: --password=… (OAuth on), --revoke, --off');
+
+/**
+ * E C H O E S  —  this machine's settings in .echoes/data.json (instead of a .env; git-ignored)
+ *   php cast echoes                                 show them (secrets hidden)
+ *   php cast echoes --set=server.mode=production    set one value (numbers / true / false / null are typed)
+ *   php cast echoes --forget=server.hostname        remove one value
+ * Keys: server.hostname · server.port · server.tunnel · server.url · server.mode · tools.ffmpeg · tools.python.
+ * An ORPHIC_* environment variable still wins over the file.
+ */
+Chanter::cast('echoes --set --forget', function () {
+  $set = Chanter::spell('set');
+  $forget = Chanter::spell('forget');
+  if (is_string($set) && str_contains($set, '=')) {
+    [$path, $raw] = explode('=', $set, 2);
+    $value = match (strtolower($raw)) {
+      'true' => true, 'false' => false, 'null', '' => null,
+      default => is_numeric($raw) ? $raw + 0 : $raw,
+    };
+    Echoes::set(trim($path), $value);
+    Whisper::echo("{{color-success}}{{icon-success}} " . trim($path) . ' = ' . json_encode($value, JSON_UNESCAPED_SLASHES) . "{{nl}}");
+  } elseif (is_string($forget)) {
+    Echoes::forget(trim($forget));
+    Whisper::echo("{{color-success}}{{icon-success}} forgot " . trim($forget) . "{{nl}}");
+  }
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} ECHOES {{color-secondary}}" . Echoes::file() . "{{color-end}}{{nl}}{{nl}}");
+  $show = function (array $data, string $prefix = '') use (&$show) {
+    foreach ($data as $key => $value) {
+      $path = $prefix . $key;
+      if (is_array($value) && $value && array_keys($value) !== range(0, count($value) - 1)) {
+        $show($value, "$path.");
+        continue;
+      }
+      $secret = preg_match('/(secret|token|password|owner|key)$/i', (string) $key);
+      Whisper::echo(" {{color-info}}" . str_pad($path, 22) . "{{color-end}}" . ($secret ? '••••••' : json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . "{{nl}}");
+    }
+  };
+  $data = Echoes::all();
+  $data ? $show($data) : Whisper::echo(" {{color-secondary}}empty — php cast setup fills it, or --set=key=value{{color-end}}{{nl}}");
+}, 'This machine\'s settings in .echoes/data.json (--set=server.mode=production --forget=server.hostname)');
 
 /**
  * L I N T  —  syntax check of every PHP and JS file of the project (php -l, node --check)
@@ -761,7 +893,7 @@ Chanter::cast('voice --install --test', function () {
   if (Chanter::spell('install')) {
     // Windows: always keep Python in @liberation (never pip into whatever python is first on PATH);
     // ORPHIC_PYTHON still wins when set
-    if (!getenv('ORPHIC_PYTHON') && !Liberation::find('python', 'python') && ($url = orphic_python_url())) {
+    if (!Echoes::setting('tools.python', 'ORPHIC_PYTHON') && !Liberation::find('python', 'python') && ($url = orphic_python_url())) {
       Whisper::echo(" {{color-secondary}}fetching a portable Python through Rune Liberation{{color-end}}{{nl}}");
       orphic_liberate('python', $url);
     }

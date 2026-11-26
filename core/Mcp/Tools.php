@@ -330,7 +330,7 @@ class Tools
 
   private static function studio(string $id): string
   {
-    return Orphic::url() . '/?composition=' . rawurlencode($id);
+    return Orphic::url() . '/studio?composition=' . rawurlencode($id);
   }
 
   private static function composition(array $args): array

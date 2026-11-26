@@ -1,6 +1,6 @@
 /*
  * O R P H I C — engine
- * Programmatic video framework: composition → scenes → elements → animation → frame.
+ * An Agentic System for Video Creation — the engine: composition → scenes → elements → animation → frame.
  *
  * Deterministic by design: frame N of a composition is always the same picture,
  * whatever the speed of the machine. The Player plays it in real time, the
@@ -728,6 +728,13 @@
   /** Replace "$token" strings with theme values, everywhere except text content. */
   function applyTokens(value, theme, key) {
     if (typeof value === 'string') {
+      // "#02040A/30", "rgb(…)/50", "white/40": any color with a /NN alpha, like the "$token/NN" form (AI clients write it,
+      // and a canvas ignores a color it cannot read — it would paint with the previous, opaque one)
+      const a = value.match(/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)|[a-zA-Z]+)\s*\/\s*(\d{1,3})$/);
+      if (a && !a[1].startsWith('$')) {
+        const c = parseColor(a[1]);
+        if (c) return rgba([c[0], c[1], c[2], c[3] * Math.min(+a[2], 100) / 100]);
+      }
       const m = value.match(/^\$([a-zA-Z]+)(?:\/(\d{1,3}))?$/);
       if (!m) return value;
       const hit = theme.colors[m[1]] ?? theme.fonts[m[1]];
@@ -1203,14 +1210,33 @@
         el.addEventListener(ok, () => { clearTimeout(t); done(true); }, { once: true });
         el.addEventListener(fail, () => { clearTimeout(t); done(false); }, { once: true });
       });
+      const loaded = this.loaded = (this.loaded || 0) + 1; // a newer load() stops the retries of this one
+      const image = (src) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.src = mediaSrc(src, 'image');
+        return wait(img, 'load', 'error', 45000).then((ok) => ok && img);
+      };
+      // an image that did not come (php -S serves one request at a time: a long video proxy makes the others wait)
+      // is asked again in the background, and the frame on screen is drawn again when it arrives
+      const retry = async (src, tries = 6) => {
+        for (let i = 1; i <= tries && loaded === this.loaded && !this.images.has(src); i++) {
+          await sleep(2000 * i);
+          const img = await image(src);
+          if (img && loaded === this.loaded) {
+            this.images.set(src, img);
+            this.renderFrame(this.shown ?? 0);
+            return;
+          }
+        }
+        if (!this.images.has(src)) console.warn(`Orphic: image "${src}" could not load`);
+      };
       await Promise.all([
         ...[...images].map(async (src) => {
           if (this.images.has(src)) return;
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.src = mediaSrc(src, 'image');
-          if (await wait(img, 'load', 'error', 20000)) this.images.set(src, img);
-          else console.warn(`Orphic: image "${src}" could not load`);
+          const img = await image(src);
+          if (img) this.images.set(src, img);
+          else retry(src); // not awaited: the Studio opens now, the image follows
         }),
         ...videos.map(async (e) => {
           const v = document.createElement('video');
@@ -1306,6 +1332,7 @@
     }
 
     renderFrame(frame) {
+      this.shown = frame; // the frame on screen, redrawn when a late image arrives
       return this.renderTime(frame / this.fps);
     }
 

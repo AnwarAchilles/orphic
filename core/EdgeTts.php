@@ -27,10 +27,10 @@ class EdgeTts
     'en-GB' => ['en-GB-SoniaNeural', 'en-GB-RyanNeural'],
   ];
 
-  /** The Python to use: ORPHIC_PYTHON, the one kept by Liberation, then the system one. */
+  /** The Python to use: ORPHIC_PYTHON / .echoes/data.json tools.python, the one kept by Liberation, then the system one. */
   public static function python(): ?string
   {
-    $env = getenv('ORPHIC_PYTHON');
+    $env = Echoes::setting('tools.python', 'ORPHIC_PYTHON');
     if ($env && is_file($env)) {
       return $env;
     }
