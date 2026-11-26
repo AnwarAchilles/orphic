@@ -1,6 +1,6 @@
 /*
  * O R P H I C — engine
- * Programmatic video framework: composition → scenes → elements → animation → frame.
+ * An Agentic System for Video Creation — the engine: composition → scenes → elements → animation → frame.
  *
  * Deterministic by design: frame N of a composition is always the same picture,
  * whatever the speed of the machine. The Player plays it in real time, the

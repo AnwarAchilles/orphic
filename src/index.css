@@ -120,7 +120,7 @@ body { margin: 0; display: flex; flex-direction: column; overflow: hidden; -webk
 exura-editor, exura-inspector, exura-narrator, exura-exporter, exura-timeline,
 exura-picker, exura-voice, exura-summary { display: block; flex: none; }
 exura-picker { flex: 1; min-width: 0; }
-exura-studio-page, exura-narrator-page, exura-sound-page, exura-music-page, exura-assets-page,
+exura-home-page, exura-studio-page, exura-narrator-page, exura-sound-page, exura-music-page, exura-assets-page,
 exura-story-page, exura-movies-page { display: contents; }
 
 /* inside panels the theme's field margin is replaced by gaps */
@@ -524,4 +524,103 @@ main { animation: rise .25s var(--ease); }
 @container (max-width: 360px) {
   .editor .panel-head .segmented .lbl { display: none; }
   .editor .panel-head .segmented button { padding: 0 10px; }
+}
+
+/* ── home (landing page at /): no header bar. Centre: the grey-gradient ORPHIC, its words and buttons.
+      Around it: two small movie windows (one fading out of a soft circle) and the feature cards, arriving one by one ── */
+body[data-page="home"] #app-bar { display: none; }
+.home { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; background: #000; isolation: isolate; }
+
+/* backdrop: still (a moving background-position showed the seam of the gradient tiles as a line at the edges),
+   the glows never repeat, the grid barely there */
+.home-reel { position: absolute; inset: 0; z-index: -5; background-color: #000; background-repeat: no-repeat, no-repeat, repeat, repeat;
+  background-image:
+    radial-gradient(55% 55% at 28% 30%, rgba(93, 166, 224, .2), transparent 70%),
+    radial-gradient(50% 55% at 78% 72%, rgba(150, 120, 255, .14), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, .012) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .012) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px; }
+.home-veil { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(42% 38% at 50% 50%, rgba(0, 0, 0, .6), transparent 80%), radial-gradient(120% 95% at 50% 50%, transparent 50%, rgba(0, 0, 0, .85) 100%); }
+
+/* movie windows: every movie is a layer, the one on screen crossfades in and pushes in slowly */
+.home-clip { position: absolute; z-index: -2; margin: 0; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #050608;
+  border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .95); }
+.home-clip .slide { position: absolute; inset: 0; opacity: 0; transform: scale(1.1); transition: opacity 1.4s var(--ease), transform 12s linear; }
+.home-clip .slide.on { opacity: 1; transform: scale(1); }
+.home-clip .slide :is(video, img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A: bottom left, the same window as B */
+.clip-a { left: 4%; bottom: 7%; width: clamp(220px, 25vw, 420px); rotate: 6deg; }
+/* B: top right, tilted */
+.clip-b { right: 4%; top: 7%; width: clamp(220px, 25vw, 420px); rotate: 6deg; }
+/* the windows arrive without the blur the words use: the movie stays sharp */
+.home-clip.rise { filter: none; animation-name: clip-in; }
+@keyframes clip-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* feature cards: information only (not links), behind everything else, in different sizes for depth —
+   the smaller a card, the further back and the dimmer it looks */
+.home-feat { position: absolute; z-index: -4; pointer-events: none; user-select: none; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto;
+  column-gap: 10px; align-items: center; padding: 12px 16px; border-radius: 14px; color: var(--text); min-width: 170px; scale: var(--s, 1);
+  background: rgba(14, 16, 20, .62); border: 1px solid rgba(255, 255, 255, .12); backdrop-filter: blur(12px); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .9); }
+.home-feat > .bx { grid-row: 1 / 3; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); font-size: 1.2rem; }
+.home-feat b { font-size: .92rem; }
+.home-feat span { font-size: .74rem; color: var(--muted); }
+.home-feat.rise { animation: feat-in .9s cubic-bezier(.2, .8, .2, 1) forwards, float 7s ease-in-out infinite alternate; animation-delay: var(--d), var(--f, 0s); }
+@keyframes feat-in { from { opacity: 0; transform: translateY(18px); filter: blur(8px); } to { opacity: var(--o, 1); transform: none; filter: blur(0); } }
+@keyframes float { from { translate: 0 -7px; } to { translate: 0 7px; } }
+.f-story { left: 5%; top: 10%; rotate: -4deg; --s: 1.2; }
+.f-json { left: 30%; top: 5%; rotate: 2deg; --s: .8; --o: .7; }
+.f-voice { left: 12%; top: 36%; rotate: 3deg; --s: .9; --o: .85; }
+.f-sound { right: 7%; bottom: 11%; rotate: -3deg; --s: 1.3; }
+.f-mcp { right: 10%; top: 48%; rotate: 4deg; --s: 1; }
+.f-gsap { left: 44%; bottom: 5%; rotate: -2deg; --s: .72; --o: .6; }
+
+/* centre: the title block */
+.home-hero { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 24px; max-width: 720px; }
+.home-mark { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(180deg, #ffffff, #b3b7bd);
+  color: #0b0d10; font-size: 1.6rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .9); }
+
+/* ORPHIC: a grey gradient running down each letter (white at the top, darker grey at the foot), letters arriving
+   one by one out of a blur, a faint light sweep across now and then */
+.home-title { position: relative; display: flex; gap: .02em; margin: 8px 0 0; font-size: clamp(3.4rem, 10vw, 8.5rem); font-weight: 800; letter-spacing: .14em; line-height: 1;
+  padding-left: .14em; filter: drop-shadow(0 6px 24px rgba(0, 0, 0, .85)); }
+.home-title span { display: inline-block; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .55) 50%, transparent 62%),
+    linear-gradient(180deg, #ffffff 0%, #e4e6e9 32%, #b3b7bd 64%, #7c8189 100%);
+  background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0; background-repeat: no-repeat;
+  opacity: 0; transform: translateY(40px) scale(1.15); filter: blur(18px);
+  animation: forge 1.1s cubic-bezier(.2, .8, .2, 1) forwards, sheen 6s ease-in-out infinite;
+  animation-delay: calc(.45s + var(--i) * .14s), calc(2.4s + var(--i) * .08s); }
+@keyframes forge { 60% { filter: blur(2px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes sheen { 0%, 70% { background-position: 150% 0, 0 0; } 100% { background-position: -50% 0, 0 0; } }
+
+.home-tag { margin: 0; color: #b9bec6; font-size: .82rem; font-weight: 700; letter-spacing: .42em; text-transform: uppercase; }
+.home-lead { margin: 4px 0 12px; max-width: 52ch; color: rgba(232, 234, 238, .8); font-size: 1.04rem; line-height: 1.7; text-shadow: 0 2px 16px rgba(0, 0, 0, .9); }
+.home-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.home-go { height: 48px; padding: 0 26px; font-size: 1rem; font-weight: 700; gap: 8px; box-shadow: 0 0 40px var(--primary-8); }
+.home-more { height: 48px; padding: 0 20px; gap: 8px; background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .16); backdrop-filter: blur(8px); }
+[dark] .home-more { background-color: rgba(255, 255, 255, .06); }
+
+/* everything after the title arrives one by one */
+.rise { opacity: 0; transform: translateY(18px); filter: blur(8px); animation: rise-in .9s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: var(--d, 0s); }
+@keyframes rise-in { to { opacity: 1; transform: none; filter: blur(0); } }
+
+/* small screens: the same layers, all behind the title — one movie and the cards, piled up and softly blurred */
+@media (max-width: 1100px) {
+  .clip-b { display: none; }
+  .clip-a { left: 50%; top: 50%; bottom: auto; width: min(560px, 120vw); translate: -50% -50%; rotate: -6deg; }
+  .home-clip.rise { animation-name: clip-in-soft; }
+  .home-feat.rise { animation-name: feat-in-soft, float; }
+  .f-story { left: 2%; top: 6%; }
+  .f-json { left: auto; right: 4%; top: 14%; }
+  .f-voice { left: -4%; top: 30%; }
+  .f-mcp { right: -6%; top: 62%; }
+  .f-sound { right: 6%; bottom: 6%; }
+  .f-gsap { left: 4%; bottom: 14%; }
+  .home-hero { padding: 24px 18px; }
+}
+@keyframes clip-in-soft { from { opacity: 0; filter: blur(14px); } to { opacity: .55; filter: blur(4px); } }
+@keyframes feat-in-soft { from { opacity: 0; filter: blur(14px); } to { opacity: calc(var(--o, 1) * .5); filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-title span, .rise, .home-feat.rise { opacity: 1; transform: none; filter: none; animation: none; }
 }

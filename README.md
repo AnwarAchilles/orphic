@@ -1,6 +1,6 @@
 # Orphic
 
-**Programmatic Video Framework** — create videos through code.
+**An Agentic System for Video Creation** — create videos through code, or let an AI agent create them.
 
 Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Orphic is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
@@ -111,10 +111,11 @@ Opens two windows — **Orphic - Serve** (Studio + API + MCP) and **Orphic - Tun
 
 ### 4. The Studio
 
-Open <http://127.0.0.1:8000> (or your public address).
+Open <http://127.0.0.1:8000> (or your public address) — the landing page; the Studio is at `/studio`.
 
 | Area | What it does |
 |---|---|
+| **Landing page** (`/`) | Orphic in one screen: what it is, **Go to Studio**, and your rendered movies as an auto-playing carousel (click a movie for sound) |
 | **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Story / Studio / Voice / Sound / Music / Assets / Movies** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **Full / Half / Quarter** preview quality (export is always full size) · **▭** safe area guides · **⛶** / `F` / double-click = full screen |

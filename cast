@@ -97,7 +97,7 @@ Chanter::cast('build', function () {
 
 /**
  * O R P H I C
- * Programmatic video framework — the casts of this runite:
+ * An Agentic System for Video Creation — the casts of this runite:
  *   php cast setup                     guided first-time setup (FFmpeg, examples, your domain)
  *   php cast check                     check the tools and the MCP endpoint
  *   php cast start                     serve + tunnel in their own windows (Specter)
@@ -236,7 +236,7 @@ Chanter::cast('new --id --title --format --width --height --fps', function () {
     return;
   }
   Whisper::echo("{{color-success}}{{icon-success}} Created storage/compositions/{$c['id']}.json{{nl}}");
-  Whisper::echo("{{color-secondary}}Preview: " . Orphic::url() . "/?composition={$c['id']}{{nl}}");
+  Whisper::echo("{{color-secondary}}Preview: " . Orphic::url() . "/studio?composition={$c['id']}{{nl}}");
 }, 'Create a composition from the starter example (--id= --title= --format=landscape|portrait|instagram|square|… --fps=)');
 
 Chanter::cast('seed --force', function () {
