@@ -52,6 +52,90 @@ const Keep = {
   },
 };
 
+/* U I — what every page shares (same API calls as before, only gathered in one place)
+ *   api / strip / wanted / options / size / note   helpers the pages used to repeat
+ *   press(button, fn)    spinner + disabled on the button while fn runs
+ *   online / offline     the API dot in the shared header
+ *   loadbar              a thin bar under the header while any api/ request runs (fetch is wrapped, not changed)
+ */
+const UI = {
+  $: (selector, root = document) => root.querySelector(selector),
+  esc: (s) => Exura.escape(s),
+  api: (route, body, method) => Orphic.api('', route, body, method),
+
+  /** A composition as the pages keep it: schema and duration are filled by normalize. */
+  strip(c) {
+    if (c) { delete c.schema; delete c.duration; }
+    return c;
+  },
+  /** The id to open: the remembered one when it exists, else the first. */
+  wanted(list, remembered = Keep.current()) {
+    return list.some((c) => c.id === remembered) ? remembered : (list[0] && list[0].id);
+  },
+  options(list, current) {
+    return list.map(([v, label]) => `<option value="${UI.esc(v)}"${String(v) === String(current ?? '') ? ' selected' : ''}>${UI.esc(label)}</option>`).join('');
+  },
+  compositionOptions(list, current) {
+    return list.length ? UI.options(list.map((c) => [c.id, c.title || c.id]), current) : '<option value="">No compositions</option>';
+  },
+  size(b) {
+    if (b == null) return '';
+    return b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+  },
+  /** Write a message into a note element (kind: ok | warn). */
+  note(selector, html, kind = '') {
+    const el = UI.$(selector);
+    if (el) el.innerHTML = kind ? `<span class="${kind}">${html}</span>` : html;
+  },
+  empty(html, icon = 'bx-folder-open') {
+    return `<div class="empty"><i class='bx ${icon}'></i><div>${html}</div></div>`;
+  },
+
+  async press(button, fn, ...args) {
+    if (!button || button.dataset.loading) return undefined;
+    button.dataset.loading = '1';
+    button.disabled = true;
+    try {
+      return await fn(...args);
+    } finally {
+      delete button.dataset.loading;
+      button.disabled = false;
+    }
+  },
+
+  online(version) {
+    UI.$('#app-dot').classList.add('on');
+    UI.$('#app-status').classList.remove('off');
+    UI.$('#app-api').textContent = version ? `API · v${version}` : 'API';
+  },
+  offline(say) {
+    UI.$('#app-dot').classList.remove('on');
+    UI.$('#app-status').classList.add('off');
+    UI.$('#app-api').textContent = 'API offline';
+    document.querySelectorAll('.skeleton').forEach((s) => s.remove());
+    if (say) say('The API is offline — start <code>php cast start</code>.', 'warn');
+  },
+
+  loading: 0,
+  load(step) {
+    UI.loading = Math.max(0, UI.loading + step);
+    const bar = UI.$('#loadbar');
+    if (bar) bar.classList.toggle('on', UI.loading > 0);
+    document.documentElement.classList.toggle('is-busy', UI.loading > 0);
+  },
+};
+
+/* every api/ request lights the load bar — the request itself is untouched */
+(function () {
+  const fetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!/(^|\/)api\//.test(url)) return fetch(input, init);
+    UI.load(1);
+    return fetch(input, init).finally(() => UI.load(-1));
+  };
+})();
+
 /* bootStudio — the page as it boots (runs only on its route) */
 function bootStudio() {
 /*
@@ -103,7 +187,9 @@ function bootStudio() {
   async function load(composition, { keepFrame = false } = {}) {
     const frame = Studio.player.frame;
     Studio.player.pause();
-    const c = await Studio.engine.load(composition);
+    const stage = $('#stage');
+    stage.classList.add('is-loading');
+    const c = await Studio.engine.load(composition).finally(() => stage.classList.remove('is-loading'));
     Studio.composition = c;
     Studio.player.prepareAudio();
     Studio.player.seek(keepFrame ? frame : 0);
@@ -131,8 +217,10 @@ function bootStudio() {
         health.state.set('api', 'on');
         health.state.set('ffmpeg', data.ffmpeg ? 'on' : 'off');
         health.state.set('version', data.version);
+        UI.online(data.version);
       } catch (e) {
         Studio.online = false;
+        UI.offline();
       }
     };
   });
@@ -691,9 +779,7 @@ function bootNarrator() {
       picker.paint();
       return;
     }
-    const c = await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET');
-    delete c.schema;
-    delete c.duration;
+    const c = UI.strip(await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET'));
     c.scenes.forEach((s) => {
       if (typeof s.narration === 'string') s.narration = { text: s.narration };
     });
@@ -711,9 +797,7 @@ function bootNarrator() {
     N.raw.scenes.forEach((s) => {
       if (s.narration && !String(s.narration.text || '').trim()) delete s.narration;
     });
-    const saved = await api('composition', N.raw);
-    delete saved.schema;
-    delete saved.duration;
+    const saved = UI.strip(await api('composition', N.raw));
     saved.scenes.forEach((s) => {
       if (typeof s.narration === 'string') s.narration = { text: s.narration };
     });
@@ -725,7 +809,7 @@ function bootNarrator() {
 
   function setDirty(on) {
     N.dirty = on;
-    $('#dirty').textContent = on ? '· unsaved' : '';
+    $('#dirty').hidden = !on;
   }
 
   /** Recompute every scene status (hash of text + voice settings against the stored file). */
@@ -762,13 +846,13 @@ function bootNarrator() {
             <button button="sm" data-generate title="Make the voice of this scene">Generate</button>
           </div>
         </footer>
-      </article>`).join('') || '<p class="muted">This composition has no scenes.</p>';
+      </article>`).join('') || UI.empty('This composition has no scenes.');
 
     list.querySelectorAll('.scene-card').forEach((card) => {
       const i = Number(card.dataset.index);
       $('[data-text]', card).addEventListener('input', (e) => setText(i, e.target.value));
       $('[data-play]', card).addEventListener('click', () => play(i));
-      $('[data-generate]', card).addEventListener('click', () => generate([i]));
+      $('[data-generate]', card).addEventListener('click', (e) => UI.press(e.currentTarget, generate, [i]));
     });
   }
 
@@ -869,7 +953,7 @@ function bootNarrator() {
       await refresh();
     } finally {
       summary.state.set('busy', '0');
-    summary.state.set('action', 'Generate');
+      summary.state.set('action', narratorOf().engine === 'edge' ? 'Generate' : "<i class='bx bx-radio-circle-marked'></i> Record");
     }
   }
 
@@ -1007,16 +1091,16 @@ function bootNarrator() {
     try {
       const status = await Keep.fresh('status', () => api('status', null, 'GET'), 30000);
       N.voicesReady = !!status.voices;
-      $('#dot-api').classList.add('on');
+      UI.online(status.version);
       picker.list = await Keep.fresh('compositions', () => api('compositions', null, 'GET'));
     } catch (e) {
-      summary.say('The API is offline — start <code>php cast start</code>.', 'warn');
+      UI.offline(summary.say);
       return;
     }
-    const remembered = Keep.current();
-    const wanted = picker.list.some((c) => c.id === remembered) ? remembered : (picker.list[0] && picker.list[0].id);
+    const wanted = UI.wanted(picker.list);
     if (!wanted) {
-      summary.say('No compositions yet — create one in the Studio.');
+      $('#scene-list').innerHTML = UI.empty('No compositions yet — create one in the Studio.');
+      picker.paint();
       return;
     }
     await picker.open(wanted);
@@ -1064,9 +1148,7 @@ function bootMusic() {
 
   async function open(id) {
     if (M.dirty && !confirm('Discard the unsaved changes?')) { $('#picker').value = M.comp.id; return; }
-    const c = await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET');
-    delete c.schema;
-    delete c.duration;
+    const c = UI.strip(await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET'));
     M.comp = c;
     M.dirty = false;
     Keep.use(c.id);
@@ -1075,9 +1157,7 @@ function bootMusic() {
   }
 
   async function save() {
-    const saved = await api('composition', M.comp);
-    delete saved.schema;
-    delete saved.duration;
+    const saved = UI.strip(await api('composition', M.comp));
     M.comp = saved;
     M.dirty = false;
     paintCurrent();
@@ -1089,9 +1169,9 @@ function bootMusic() {
   function paintCurrent() {
     const box = $('#current');
     const t = musicTrack();
-    if (!M.comp) { box.innerHTML = '<div class="note small">No composition.</div>'; return; }
+    if (!M.comp) { box.innerHTML = UI.empty('No composition.', 'bx-music'); return; }
     if (!t) {
-      box.innerHTML = `<div class="note small">No music on <b>${esc(M.comp.title || M.comp.id)}</b> yet. Search on the right, preview with ▶ and press <b>Use</b>.</div>`;
+      box.innerHTML = UI.empty(`No music on <b>${esc(M.comp.title || M.comp.id)}</b> yet. Search on the right, preview with <i class='bx bx-play'></i> and press <b>Use</b>.`, 'bx-music');
       return;
     }
     const slider = (key, label, min, max, step, unit = '') => `
@@ -1100,9 +1180,12 @@ function bootMusic() {
         <input type="range" min="${min}" max="${max}" step="${step}" value="${Number(t[key] ?? 0)}" data-key="${key}" data-unit="${unit}">
       </label>`;
     box.innerHTML = `
-      <div>
-        <div text="bold">${esc(t.title || t.src.split('/').pop())}</div>
-        <div class="small muted">${esc(t.creator || '')} ${badge(t.license || 'your own file', t.credit)}</div>
+      <div class="now-playing">
+        <span class="now-icon"><i class='bx bx-music'></i></span>
+        <div style="min-width:0">
+          <div class="title">${esc(t.title || t.src.split('/').pop())}</div>
+          <div class="small muted">${esc(t.creator || '')} ${badge(t.license || 'your own file', t.credit)}</div>
+        </div>
       </div>
       ${slider('volume', 'Volume', 0, 1, 0.05)}
       ${slider('duck', 'Under the voice', 0.05, 1, 0.05, '×')}
@@ -1126,7 +1209,7 @@ function bootMusic() {
       input.addEventListener('change', () => change(input.dataset.key, Number(input.value)));
     });
     box.querySelector('input[type="checkbox"]').addEventListener('change', (e) => change('loop', e.target.checked));
-    $('#save').addEventListener('click', () => save().catch((e) => say(esc(e.message), 'warn')));
+    $('#save').addEventListener('click', (e) => UI.press(e.currentTarget, save).catch((err) => say(esc(err.message), 'warn')));
     $('#remove').addEventListener('click', () => {
       M.comp.audio = (M.comp.audio || []).filter((x) => !x.music);
       M.dirty = true;
@@ -1174,7 +1257,7 @@ function bootMusic() {
       out.push(...s.results.map((r) => (files.has(r.id)
         ? row({ ...r, ...M.library.find((e) => e.id === r.id) }, { key: `l:${r.id}`, src: M.library.find((e) => e.id === r.id).src, inLibrary: true })
         : row(r, { key: `o:${r.id}`, src: r.url, inLibrary: false }))));
-      if (!s.results.length) out.push('<div class="note small">Nothing found — try another word (in English works best).</div>');
+      if (!s.results.length) out.push(UI.empty('Nothing found — try another word (in English works best).', 'bx-search'));
       if (s.pages > 1) {
         out.push(`<div class="pager">
           <button button="sm" data-page="${s.page - 1}" ${s.page <= 1 ? 'disabled' : ''}><i class='bx bx-chevron-left'></i></button>
@@ -1185,7 +1268,7 @@ function bootMusic() {
     out.push(`<div class="list-title">Library · dist/assets/music · ${M.library.length}</div>`);
     out.push(M.library.length
       ? M.library.map((e) => row(e, { key: `l:${e.file}`, src: e.src, inLibrary: true })).join('')
-      : '<div class="note small">Empty. Tracks you use are kept here (or drop your own MP3 files in <code>dist/assets/music</code>).</div>');
+      : UI.empty('Empty. Tracks you use are kept here (or drop your own MP3 files in <code>dist/assets/music</code>).', 'bx-music'));
     $('#list').innerHTML = out.join('');
   }
 
@@ -1210,9 +1293,7 @@ function bootMusic() {
         file = (await api('music/download', { id: ref })).file;
       }
       const done = await api('music/use', { composition: M.comp.id, file });
-      M.comp = done.composition;
-      delete M.comp.schema;
-      delete M.comp.duration;
+      M.comp = UI.strip(done.composition);
       M.dirty = false;
       Keep.drop('cache.music');
       M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
@@ -1239,7 +1320,7 @@ function bootMusic() {
 
   /* ─────────────────────────── wiring ─────────────────────────── */
 
-  $('#search').addEventListener('submit', (e) => { e.preventDefault(); search(1); });
+  $('#search').addEventListener('submit', (e) => { e.preventDefault(); UI.press(e.target.querySelector('[type="submit"]'), search, 1); });
   $('#moods').innerHTML = MOODS.map((m) => `<button type="button" data-mood="${esc(m)}">${esc(m)}</button>`).join('');
   $('#moods').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mood]');
@@ -1249,12 +1330,14 @@ function bootMusic() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.play) return preview(b.dataset.play, b.dataset.src);
-    if (b.dataset.use) return use(b.dataset.use, b.dataset.library === '1');
-    if (b.dataset.page) return search(Number(b.dataset.page));
+    if (b.dataset.use) return UI.press(b, use, b.dataset.use, b.dataset.library === '1');
+    if (b.dataset.page) return UI.press(b, search, Number(b.dataset.page));
     if (b.dataset.delete && confirm(`Delete ${b.dataset.delete} from the library?`)) {
-      await api(`music?file=${encodeURIComponent(b.dataset.delete)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
-      Keep.drop('cache.music');
-      M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
+      await UI.press(b, async () => {
+        await api(`music?file=${encodeURIComponent(b.dataset.delete)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
+        Keep.drop('cache.music');
+        M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
+      });
       paintList();
     }
   });
@@ -1268,15 +1351,14 @@ function bootMusic() {
     let list = [];
     try {
       list = await Keep.fresh('compositions', () => api('compositions', null, 'GET'));
-      $('#dot-api').classList.add('on');
+      UI.online();
       M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
     } catch (e) {
-      say('The API is offline — start <code>php cast start</code>.', 'warn');
+      UI.offline(say);
       return;
     }
-    const remembered = Keep.current();
-    const wanted = list.some((c) => c.id === remembered) ? remembered : (list[0] && list[0].id);
-    $('#picker').innerHTML = list.map((c) => `<option value="${esc(c.id)}"${c.id === wanted ? ' selected' : ''}>${esc(c.title || c.id)}</option>`).join('');
+    const wanted = UI.wanted(list);
+    $('#picker').innerHTML = UI.compositionOptions(list, wanted);
     if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
     else paintCurrent();
     paintList();
@@ -1294,13 +1376,11 @@ function bootAssets() {
   const api = (route, body, method) => Orphic.api('', route, body, method);
   const A = { comp: null, list: [], kind: '' };
 
-  const say = (html, kind = '') => { $('#asset-note').innerHTML = kind ? `<span class="${kind}">${html}</span>` : html; };
-  const size = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  const say = (html, kind = '') => UI.note('#asset-note', html, kind);
+  const size = UI.size;
 
   async function open(id) {
-    const c = await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET');
-    delete c.schema;
-    delete c.duration;
+    const c = UI.strip(await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET'));
     A.comp = c;
     Keep.use(c.id);
     $('#asset-scene').innerHTML = (c.scenes || []).map((s, i) => `<option value="${i}">${i + 1}. ${esc(s.id || 'scene')}</option>`).join('');
@@ -1340,7 +1420,7 @@ function bootAssets() {
       const rows = list.filter((a) => (a.folder || (a.remote ? 'remote' : 'uploads')) === key);
       return `<div class="asset-group">
         <div class="list-title">${esc(label)} · ${rows.length} <span class="muted small">${esc(hint)}</span></div>
-        ${rows.length ? rows.map(row).join('') : `<div class="note small">${key === 'uploads' ? 'Nothing yet — drop files above, or press Upload.' : 'Empty.'}</div>`}
+        ${rows.length ? rows.map(row).join('') : `<div class="note small empty-line">${key === 'uploads' ? 'Nothing yet — drop files above, or press Upload.' : 'Empty.'}</div>`}
       </div>`;
     }).join('');
   }
@@ -1387,9 +1467,7 @@ function bootAssets() {
       if (mode === 'background') scene.elements.unshift(el); else scene.elements.push(el);
     }
     try {
-      const saved = await api('composition', c);
-      delete saved.schema;
-      delete saved.duration;
+      const saved = UI.strip(await api('composition', c));
       A.comp = saved;
       Keep.drop('cache.compositions');
       say(a.kind === 'audio'
@@ -1417,10 +1495,10 @@ function bootAssets() {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const src = b.closest('.asset-row').dataset.src;
-    if (b.dataset.act === 'use') return use(src);
+    if (b.dataset.act === 'use') return UI.press(b, use, src);
     if (b.dataset.act === 'copy') return navigator.clipboard.writeText(src).then(() => say(`Copied <code>${esc(src)}</code> — use it as "src" in the JSON.`));
     if (b.dataset.act === 'delete' && confirm(`Delete ${src}?`)) {
-      await api(`assets?src=${encodeURIComponent(src)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
+      await UI.press(b, () => api(`assets?src=${encodeURIComponent(src)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn')));
       refresh(true);
     }
   });
@@ -1430,14 +1508,13 @@ function bootAssets() {
     let list = [];
     try {
       list = await Keep.fresh('compositions', () => api('compositions', null, 'GET'));
-      $('#asset-dot').classList.add('on');
+      UI.online();
     } catch (e) {
-      say('The API is offline — start <code>php cast start</code>.', 'warn');
+      UI.offline(say);
       return;
     }
-    const remembered = Keep.current();
-    const wanted = list.some((c) => c.id === remembered) ? remembered : (list[0] && list[0].id);
-    $('#asset-picker').innerHTML = list.map((c) => `<option value="${esc(c.id)}"${c.id === wanted ? ' selected' : ''}>${esc(c.title || c.id)}</option>`).join('');
+    const wanted = UI.wanted(list);
+    $('#asset-picker').innerHTML = UI.compositionOptions(list, wanted);
     if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
     await refresh(false).catch((e) => say(esc(e.message), 'warn'));
   })();
@@ -1453,8 +1530,8 @@ function bootStory() {
   const S = { story: null, list: [], dirty: false };
   const TEMPLATES = ['', ...Object.keys(Orphic.TEMPLATES)];
 
-  const say = (html, kind = '') => { $('#story-note').innerHTML = kind ? `<span class="${kind}">${html}</span>` : html; };
-  const options = (list, current) => list.map(([v, label]) => `<option value="${esc(v)}"${String(v) === String(current ?? '') ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const say = (html, kind = '') => UI.note('#story-note', html, kind);
+  const options = UI.options;
   const words = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
   const guess = (t) => (words(t) ? Math.max(3, Math.round((words(t) / 2.5 + 1.2) * 10) / 10) : 4);
 
@@ -1476,7 +1553,7 @@ function bootStory() {
       <button class="story-item${S.story && S.story.id === x.id ? ' active' : ''}" data-id="${esc(x.id)}">
         <span class="story-item-title">${esc(x.title || x.id)}</span>
         <span class="small muted">${esc(x.format)} · ${x.scenes} scenes · ~${x.duration}s · <b class="status-${esc(x.status)}">${esc(x.status)}</b></span>
-      </button>`).join('') : '<div class="note small">No stories yet — press <b>New story</b>.</div>';
+      </button>`).join('') : UI.empty('No stories yet — press <b>New story</b>.', 'bx-book-open');
   }
 
   /* editor */
@@ -1535,7 +1612,7 @@ function bootStory() {
           <label class="field"><span class="muted">Visual — what is seen</span><textarea data-k="visual" rows="2">${esc(x.visual || '')}</textarea></label>
           <label class="field wide-field"><span class="muted">First image / video (URL or from Assets)</span><input data-k="media" list="story-media" value="${esc(x.media || '')}" placeholder="https://… or assets/media/…"></label>
         </div>
-      </div>`).join('') : '<div class="note small">No scenes yet — press <b>Script → scenes</b> or <b>+ Scene</b>, or let your AI write them.</div>';
+      </div>`).join('') : UI.empty('No scenes yet — press <b>Script → scenes</b> or <b>+ Scene</b>, or let your AI write them.', 'bx-layer');
   }
 
   /** Read the form back into S.story. */
@@ -1622,21 +1699,21 @@ function bootStory() {
   });
   $('#story-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-id]');
-    if (b) open(b.dataset.id).catch((err) => say(esc(err.message), 'warn'));
+    if (b) UI.press(b, open, b.dataset.id).catch((err) => say(esc(err.message), 'warn'));
   });
   $('#story-body').addEventListener('input', () => dirty());
   $('#story-title').addEventListener('input', () => dirty());
   $('#story-status').addEventListener('change', () => dirty());
-  $('#story-save').addEventListener('click', save);
-  $('#story-build').addEventListener('click', build);
+  $('#story-save').addEventListener('click', (e) => UI.press(e.currentTarget, save));
+  $('#story-build').addEventListener('click', (e) => UI.press(e.currentTarget, build));
   $('#story-open').addEventListener('click', () => {
     if (!S.story || !S.story.composition) return;
     Keep.use(S.story.composition);
     location.href = './';
   });
-  $('#story-delete').addEventListener('click', async () => {
+  $('#story-delete').addEventListener('click', async (e) => {
     if (!S.story || !S.story.id || !confirm(`Delete the story "${S.story.title || S.story.id}"? (its composition stays)`)) return;
-    await api(`story?id=${encodeURIComponent(S.story.id)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
+    await UI.press(e.currentTarget, () => api(`story?id=${encodeURIComponent(S.story.id)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn')));
     S.story = null;
     dirty(false);
     fill();
@@ -1682,9 +1759,9 @@ function bootStory() {
     fill();
     try {
       await refreshList(false);
-      $('#story-dot').classList.add('on');
+      UI.online();
     } catch (e) {
-      return say('The API is offline — start <code>php cast start</code>.', 'warn');
+      return UI.offline(say);
     }
     const remembered = Keep.read('story', localStorage);
     const wanted = S.list.some((x) => x.id === remembered) ? remembered : (S.list[0] && S.list[0].id);
@@ -1699,20 +1776,21 @@ function bootMovies() {
   const $ = (selector) => document.querySelector(selector);
   const esc = Exura.escape;
   const api = (route, body, method) => Orphic.api('', route, body, method);
-  const size = (b) => (b == null ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  const size = UI.size;
   const when = (iso) => { try { return new Date(iso).toLocaleString(); } catch (e) { return iso || ''; } };
 
   async function refresh() {
     let list = [];
     try {
       list = await api('renders?limit=500', null, 'GET');
-      $('#movies-dot').classList.add('on');
+      UI.online();
     } catch (e) {
-      $('#movies-note').innerHTML = '<span class="warn">The API is offline — start <code>php cast start</code>.</span>';
+      UI.offline((html, kind) => UI.note('#movies-note', html, kind));
       return;
     }
     $('#movies-count').textContent = list.length ? String(list.length) : '';
-    $('#movies-note').innerHTML = list.length ? 'Open plays the file in a new tab; Download saves it.' : 'No renders yet — press <b>Render video</b> in the Studio.';
+    $('#movies-note').innerHTML = list.length ? 'Open plays the file in a new tab; Download saves it.' : '';
+    if (!list.length) { $('#movie-list').innerHTML = UI.empty('No renders yet — press <b>Render video</b> in the Studio.', 'bx-film'); return; }
     // a plain list: nothing is loaded or played here
     $('#movie-list').innerHTML = list.map((j) => {
       const done = j.status === 'done' && j.url;
@@ -1725,19 +1803,19 @@ function bootMovies() {
         <span class="asset-actions">
           ${done ? `<a button="primary sm" href="${esc(j.url)}" target="_blank" rel="noopener">Open</a>
           <a button="sm" href="${esc(j.url)}&download=1">Download</a>` : `<span class="chip ${j.status === 'rendering' ? 'busy' : 'pending'}">${esc(j.status || '?')}</span>`}
-          <button button="sm" data-act="delete" title="Delete this render"><i class='bx bx-trash'></i></button>
+          <button button="sm" class="icon" data-act="delete" title="Delete this render"><i class='bx bx-trash'></i></button>
         </span>
       </div>`;
     }).join('');
   }
 
-  $('#movies-reload').addEventListener('click', refresh);
+  $('#movies-reload').addEventListener('click', (e) => UI.press(e.currentTarget, refresh));
   $('#movie-list').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act="delete"]');
     if (!b) return;
     const job = b.closest('.movie-row').dataset.job;
     if (!confirm(`Delete the render ${job}?`)) return;
-    await api(`render?job=${encodeURIComponent(job)}`, null, 'DELETE').catch((err) => { $('#movies-note').innerHTML = `<span class="warn">${esc(err.message)}</span>`; });
+    await UI.press(b, () => api(`render?job=${encodeURIComponent(job)}`, null, 'DELETE').catch((err) => UI.note('#movies-note', esc(err.message), 'warn')));
     refresh();
   });
   refresh();
@@ -1750,6 +1828,12 @@ function routed(page, paths, boot) {
   let hit = false;
   paths.forEach((path) => page.router(path, () => { hit = true; }));
   if (!hit) return page.dom.remove();
+  // the shared header: this page's tools go into its slot, its tab lights up
+  const key = page.name.replace(/-page$/, '');
+  const tools = document.querySelector(`exura-${page.name} > .bar-tools`);
+  if (tools) document.getElementById('bar-slot').appendChild(tools);
+  document.querySelectorAll('#app-tabs a').forEach((a) => a.classList.toggle('active', a.dataset.page === key));
+  document.body.dataset.page = key;
   boot();
 }
 

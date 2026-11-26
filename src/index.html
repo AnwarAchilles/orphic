@@ -1,49 +1,53 @@
-<!-- O R P H I C — one page per <exura-*-page>; each routes itself (src/index.js) -->
+<!-- O R P H I C — one shared header; one page per <exura-*-page>, each routes itself (src/index.js).
+     A page's .bar-tools moves into the header slot when it boots. -->
+
+<header class="bar" id="app-bar">
+  <a class="brand" href="./" title="Orphic Studio">
+    <span class="brand-mark"><i class='bx bx-play'></i></span>
+    <span class="brand-name">ORPHIC</span>
+  </a>
+  <nav class="tabs" id="app-tabs">
+    <a href="story" data-page="story">Story</a>
+    <a href="./" data-page="studio">Studio</a>
+    <a href="narrator" data-page="narrator">Narrator</a>
+    <a href="music" data-page="music">Music</a>
+    <a href="assets" data-page="assets">Assets</a>
+    <a href="movies" data-page="movies">Movies</a>
+  </nav>
+  <div class="bar-slot" id="bar-slot"></div>
+  <div class="status" id="app-status" title="Orphic API">
+    <span class="dot" id="app-dot"></span><span class="muted" id="app-api">Connecting…</span>
+  </div>
+  <div class="loadbar" id="loadbar" aria-hidden="true"></div>
+</header>
 
 <exura-studio-page>
-
-
-  <header class="bar">
-    <div class="brand">
-      <span class="brand-mark"><i class='bx bx-play'></i></span>
-      <span text="bold">ORPHIC</span>
-      <nav class="tabs">
-        <a href="story">Story</a>
-        <a href="./" class="active">Studio</a>
-        <a href="narrator">Narrator</a>
-        <a href="music">Music</a>
-        <a href="assets">Assets</a>
-        <a href="movies">Movies</a>
-      </nav>
-    </div>
-
+  <div class="bar-tools">
     <exura-library>
       <div class="library">
         {{{select}}}
-        <button button="sm" onclick="library.create()" title="New composition from the starter example">New</button>
-        <button button="sm" onclick="Keep.drop('cache.compositions'); library.refresh()" title="Reload the list"><i class='bx bx-refresh'></i></button>
+        <button button="sm" onclick="UI.press(this, library.create)" title="New composition from the starter example"><i class='bx bx-plus'></i> New</button>
+        <button button="sm" class="icon" onclick="Keep.drop('cache.compositions'); UI.press(this, library.refresh)" title="Reload the list"><i class='bx bx-refresh'></i></button>
       </div>
     </exura-library>
-
     <exura-health>
       <div class="status">
-        <span class="dot {{api}}"></span><span class="muted">API</span>
         <span class="dot {{ffmpeg}}"></span><span class="muted">FFmpeg</span>
-        <span class="muted">v{{version}}</span>
+        <span class="faint">v{{version}}</span>
       </div>
     </exura-health>
-  </header>
+  </div>
 
   <main class="studio">
 
     <!-- E D I T O R -->
     <section class="panel editor">
       <div class="panel-head">
-        <span text="bold">Composition</span>
+        <span class="panel-title"><i class='bx bx-code-curly'></i> Composition</span>
         <div class="actions">
-          <button button="sm" onclick="editor.format()" title="Format JSON">{ }</button>
-          <button button="sm" onclick="editor.apply()" title="Apply (Ctrl+Enter)">Apply</button>
-          <button button="primary sm" onclick="editor.save()" title="Save to storage (Ctrl+S)">Save</button>
+          <button button="sm" class="icon" onclick="editor.format()" title="Format JSON"><i class='bx bx-align-left'></i></button>
+          <button button="sm" onclick="UI.press(this, editor.apply)" title="Apply (Ctrl+Enter)">Apply</button>
+          <button button="primary sm" onclick="UI.press(this, editor.save)" title="Save to storage (Ctrl+S)">Save</button>
         </div>
       </div>
       <textarea id="source" spellcheck="false" aria-label="Composition JSON"></textarea>
@@ -54,26 +58,30 @@
 
     <!-- S T A G E -->
     <section class="stage-wrap" id="stage-wrap">
-      <div class="stage" id="stage">
+      <div class="stage is-loading" id="stage">
         <canvas id="canvas" width="1280" height="720"></canvas>
       </div>
 
       <div class="transport">
-        <button button="sm" id="btn-start" title="First frame (Home)"><i class='bx bx-skip-previous'></i></button>
-        <button button="sm" id="btn-prev" title="Previous frame (←)"><i class='bx bx-chevron-left'></i></button>
-        <button button="primary sm" id="btn-play" title="Play / pause (Space)"><i class='bx bx-play'></i></button>
-        <button button="sm" id="btn-next" title="Next frame (→)"><i class='bx bx-chevron-right'></i></button>
-        <button button="sm" id="btn-end" title="Last frame (End)"><i class='bx bx-skip-next'></i></button>
+        <div class="transport-group">
+          <button button="sm" class="icon" id="btn-start" title="First frame (Home)"><i class='bx bx-skip-previous'></i></button>
+          <button button="sm" class="icon" id="btn-prev" title="Previous frame (←)"><i class='bx bx-chevron-left'></i></button>
+          <button button="primary sm" class="icon" id="btn-play" title="Play / pause (Space)"><i class='bx bx-play'></i></button>
+          <button button="sm" class="icon" id="btn-next" title="Next frame (→)"><i class='bx bx-chevron-right'></i></button>
+          <button button="sm" class="icon" id="btn-end" title="Last frame (End)"><i class='bx bx-skip-next'></i></button>
+        </div>
         <input type="range" id="scrubber" min="0" max="0" value="0" step="1" aria-label="Timeline">
         <span class="time" id="time">00:00.00 / 00:00.00</span>
-        <span class="frame muted" id="frame">0 / 0</span>
-        <select id="quality" title="Preview quality — export is always full size" aria-label="Preview quality">
-          <option value="1">Full</option>
-          <option value="0.5">Half</option>
-          <option value="0.25">Quarter</option>
-        </select>
-        <button button="sm" id="btn-guides" title="Show the safe area (preview only, never exported)"><i class='bx bx-border-outer'></i></button>
-        <button button="sm" id="btn-full" title="Full screen (F)"><i class='bx bx-fullscreen'></i></button>
+        <span class="frame faint" id="frame">0 / 0</span>
+        <div class="transport-group">
+          <select id="quality" title="Preview quality — export is always full size" aria-label="Preview quality">
+            <option value="1">Full</option>
+            <option value="0.5">Half</option>
+            <option value="0.25">Quarter</option>
+          </select>
+          <button button="sm" class="icon" id="btn-guides" title="Show the safe area (preview only, never exported)"><i class='bx bx-border-outer'></i></button>
+          <button button="sm" class="icon" id="btn-full" title="Full screen (F)"><i class='bx bx-fullscreen'></i></button>
+        </div>
       </div>
 
       <exura-timeline>
@@ -81,16 +89,15 @@
       </exura-timeline>
     </section>
 
-    <!-- E X P O R T -->
+    <!-- S I D E -->
     <aside class="panel side">
       <exura-inspector>
-        <div class="panel-head"><span text="bold">{{name}}</span><span class="small muted">settings</span></div>
+        <div class="panel-head"><span class="panel-title"><i class='bx bx-slider-alt'></i> {{name}}</span><span class="faint small">settings</span></div>
         {{{facts}}}
       </exura-inspector>
 
-
       <exura-narrator>
-        <div class="panel-head"><span text="bold">Narration</span><span class="small">{{count}}</span></div>
+        <div class="panel-head"><span class="panel-title"><i class='bx bx-microphone'></i> Narration</span><span class="small faint">{{count}}</span></div>
         <div class="export">
           <div class="note small">{{{note}}}</div>
           <button button="sm" onclick="narrator.open()">Open Narrator <i class='bx bx-right-arrow-alt'></i></button>
@@ -98,19 +105,19 @@
       </exura-narrator>
 
       <exura-exporter>
-        <div class="panel-head"><span text="bold">Export</span></div>
+        <div class="panel-head"><span class="panel-title"><i class='bx bx-export'></i> Export</span><span class="small faint">{{percent}}%</span></div>
         <div class="export">
           <label class="field">
             <span class="muted">Format</span>
             {{{select}}}
           </label>
-          <button button="primary" class="wide" onclick="exporter.run('server')" data-busy="{{busy}}">Render video</button>
+          <button button="primary" class="wide" onclick="exporter.run('server')" data-busy="{{busy}}"><i class='bx bx-movie-play'></i> Render video</button>
           <div class="row">
             <button button="sm" onclick="exporter.run('browser')" title="Record WebM in this browser, no server needed" data-busy="{{busy}}">Record WebM</button>
-            <button button="sm" onclick="exporter.snapshot()" title="Save the current frame as PNG">Snapshot</button>
+            <button button="sm" onclick="exporter.snapshot()" title="Save the current frame as PNG"><i class='bx bx-camera'></i></button>
             <button button="sm" onclick="exporter.cancel()" data-busy="{{idle}}">Cancel</button>
           </div>
-          <div class="progress"><div class="progress-fill" style="width: {{percent}}%"></div></div>
+          <div class="progress" data-busy-bar="{{busy}}"><div class="progress-fill" style="width: {{percent}}%"></div></div>
           <div class="muted small">{{note}}</div>
           <div class="results">{{{results}}}</div>
         </div>
@@ -120,38 +127,19 @@
 </exura-studio-page>
 
 <exura-narrator-page>
-
-
-  <header class="bar">
-    <div class="brand">
-      <span class="brand-mark"><i class='bx bx-play'></i></span>
-      <span text="bold">ORPHIC</span>
-      <nav class="tabs">
-        <a href="story">Story</a>
-        <a href="./">Studio</a>
-        <a href="narrator" class="active">Narrator</a>
-        <a href="music">Music</a>
-        <a href="assets">Assets</a>
-        <a href="movies">Movies</a>
-      </nav>
-    </div>
-
+  <div class="bar-tools">
     <exura-picker>
       <div class="library">{{{select}}}</div>
     </exura-picker>
-
-    <div class="status">
-      <span class="dot" id="dot-api"></span><span class="muted">API</span>
-      <span class="muted" id="dirty"></span>
-    </div>
-  </header>
+    <span class="chip pending" id="dirty" hidden>unsaved</span>
+  </div>
 
   <main class="narrator-page">
 
     <!-- V O I C E -->
     <aside class="panel">
       <exura-voice>
-        <div class="panel-head"><span text="bold">Voice</span></div>
+        <div class="panel-head"><span class="panel-title"><i class='bx bx-user-voice'></i> Voice</span></div>
         <div class="export">
           <label class="field">
             <span class="muted">Engine</span>
@@ -183,7 +171,7 @@
             <input type="range" min="0" max="2" step="0.1" value="{{delay}}" oninput="voice.live(this)" onchange="voice.set('delay', this.value)">
           </label>
           <div class="row">
-            <button button="sm" onclick="voice.test()">Test voice</button>
+            <button button="sm" onclick="voice.test()"><i class='bx bx-volume-full'></i> Test voice</button>
             <button button="sm" onclick="voice.release()" title="Stop sharing this tab">Stop sharing</button>
           </div>
         </div>
@@ -194,49 +182,34 @@
     <section class="panel scenes-panel">
       <exura-summary>
         <div class="panel-head">
-          <span><span text="bold">Script</span> <span class="small">{{{stats}}}</span></span>
+          <span class="panel-title"><i class='bx bx-file'></i> Script <span class="small muted">{{{stats}}}</span></span>
           <div class="actions">
-            <button button="sm" onclick="summary.save()" title="Save (Ctrl+S)">Save</button>
+            <button button="sm" onclick="UI.press(this, summary.save)" title="Save (Ctrl+S)">Save</button>
             <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Make the voice of every scene that needs one">{{{action}}} missing</button>
-            <button button="sm" onclick="summary.studio()">Open in Studio <i class='bx bx-right-arrow-alt'></i></button>
+            <button button="sm" onclick="UI.press(this, summary.studio)">Studio <i class='bx bx-right-arrow-alt'></i></button>
           </div>
         </div>
         <div class="note small summary-note">{{{note}}}</div>
       </exura-summary>
-      <div class="scene-list" id="scene-list"></div>
+      <div class="scene-list" id="scene-list">
+        <div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div>
+      </div>
     </section>
   </main>
 </exura-narrator-page>
 
 <exura-music-page>
-
-
-  <header class="bar">
-    <div class="brand">
-      <span class="brand-mark"><i class='bx bx-play'></i></span>
-      <span text="bold">ORPHIC</span>
-      <nav class="tabs">
-        <a href="story">Story</a>
-        <a href="./">Studio</a>
-        <a href="narrator">Narrator</a>
-        <a href="music" class="active">Music</a>
-        <a href="assets">Assets</a>
-        <a href="movies">Movies</a>
-      </nav>
-    </div>
-    <div class="library"><select id="picker" aria-label="Composition"></select></div>
-    <div class="status">
-      <span class="dot" id="dot-api"></span><span class="muted">API</span>
-    </div>
-  </header>
+  <div class="bar-tools">
+    <div class="library"><select id="picker" aria-label="Composition"><option>Loading…</option></select></div>
+  </div>
 
   <main class="narrator-page music-page">
 
     <!-- C U R R E N T   M U S I C -->
     <aside class="panel">
-      <div class="panel-head"><span text="bold">Background music</span></div>
+      <div class="panel-head"><span class="panel-title"><i class='bx bx-music'></i> Background music</span></div>
       <div class="export" id="current">
-        <div class="note small">Loading…</div>
+        <div class="skeleton"></div><div class="skeleton short"></div><div class="skeleton short"></div>
       </div>
     </aside>
 
@@ -244,7 +217,7 @@
     <section class="panel scenes-panel">
       <div class="panel-head">
         <form class="music-search" id="search">
-          <input type="search" id="q" placeholder="Search free music: calm piano, upbeat, lofi, cinematic…" autocomplete="off">
+          <div class="search-box"><i class='bx bx-search'></i><input type="search" id="q" placeholder="Search free music: calm piano, upbeat, lofi, cinematic…" autocomplete="off"></div>
           <select id="length" aria-label="Length">
             <option value="">Any length</option>
             <option value="short">Short (&lt; 30 s)</option>
@@ -256,36 +229,23 @@
       </div>
       <div class="moods" id="moods"></div>
       <div class="note small summary-note" id="note">Free music from <a href="https://openverse.org" target="_blank" rel="noopener">Openverse</a> — only CC0, Public Domain and CC BY (credit the artist), so it can be used in your videos.</div>
-      <div class="scene-list" id="list"></div>
+      <div class="scene-list" id="list">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
     </section>
   </main>
 </exura-music-page>
 
 <exura-assets-page>
-  <header class="bar">
-    <div class="brand">
-      <span class="brand-mark"><i class='bx bx-play'></i></span>
-      <span text="bold">ORPHIC</span>
-      <nav class="tabs">
-        <a href="story">Story</a>
-        <a href="./">Studio</a>
-        <a href="narrator">Narrator</a>
-        <a href="music">Music</a>
-        <a href="assets" class="active">Assets</a>
-        <a href="movies">Movies</a>
-      </nav>
-    </div>
-    <div class="library"><select id="asset-picker" aria-label="Composition"></select></div>
-    <div class="status">
-      <span class="dot" id="asset-dot"></span><span class="muted">API</span>
-    </div>
-  </header>
+  <div class="bar-tools">
+    <div class="library"><select id="asset-picker" aria-label="Composition"><option>Loading…</option></select></div>
+  </div>
 
   <main class="narrator-page assets-page">
 
     <!-- U S E   I N -->
     <aside class="panel">
-      <div class="panel-head"><span text="bold">Use in</span></div>
+      <div class="panel-head"><span class="panel-title"><i class='bx bx-target-lock'></i> Use in</span></div>
       <div class="export">
         <label class="field">
           <span class="muted">Scene</span>
@@ -309,45 +269,34 @@
     <!-- L I B R A R Y -->
     <section class="panel scenes-panel">
       <div class="panel-head">
-        <div class="asset-filters" id="asset-filters">
+        <div class="segmented" id="asset-filters">
           <button class="on" data-kind="">All</button>
           <button data-kind="image">Images</button>
           <button data-kind="video">Videos</button>
           <button data-kind="audio">Audio</button>
         </div>
-        <label button="primary sm" class="upload-button">Upload<input type="file" id="asset-file" multiple accept="image/*,video/*,audio/*" hidden></label>
+        <label button="primary sm" class="upload-button"><i class='bx bx-upload'></i> Upload<input type="file" id="asset-file" multiple accept="image/*,video/*,audio/*" hidden></label>
       </div>
-      <div class="dropzone" id="asset-drop">Drop images, videos or audio here — they are kept in <code>dist/assets/media/</code></div>
+      <div class="dropzone" id="asset-drop"><i class='bx bx-cloud-upload'></i> Drop images, videos or audio here — they are kept in <code>dist/assets/media/</code></div>
       <div class="note small summary-note" id="asset-note">Your files, plus the copies Orphic cached from URLs.</div>
-      <div class="asset-grid" id="asset-grid"></div>
+      <div class="asset-grid" id="asset-grid">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
     </section>
   </main>
 </exura-assets-page>
 
 <exura-story-page>
-  <header class="bar">
-    <div class="brand">
-      <span class="brand-mark"><i class='bx bx-play'></i></span>
-      <span text="bold">ORPHIC</span>
-      <nav class="tabs">
-        <a href="story" class="active">Story</a>
-        <a href="./">Studio</a>
-        <a href="narrator">Narrator</a>
-        <a href="music">Music</a>
-        <a href="assets">Assets</a>
-        <a href="movies">Movies</a>
-      </nav>
-    </div>
-    <div class="library"><button button="primary sm" id="story-new">New story</button></div>
-    <div class="status">
-      <span class="dot" id="story-dot"></span><span class="muted">API</span>
-    </div>
-  </header>
+  <div class="bar-tools">
+    <div class="library"><button button="primary sm" id="story-new"><i class='bx bx-plus'></i> New story</button></div>
+  </div>
 
   <main class="narrator-page story-page">
     <aside class="panel">
-      <div class="panel-head"><span text="bold">Stories</span><span class="small muted" id="story-count"></span></div>
-      <div class="story-list" id="story-list"></div>
+      <div class="panel-head"><span class="panel-title"><i class='bx bx-book-open'></i> Stories</span><span class="small faint" id="story-count"></span></div>
+      <div class="story-list" id="story-list">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
       <div class="note small story-tip">Write the idea and the script here, then ask your AI: <i>“make my story into a video”</i> — it reads it, shapes the scenes and builds the composition. Or press <b>Build</b> for a first draft yourself.</div>
     </aside>
 
@@ -359,7 +308,7 @@
           <button button="sm" id="story-save" title="Save (Ctrl+S)">Save</button>
           <button button="primary sm" id="story-build" title="Make a first composition from this story">Build <i class='bx bx-right-arrow-alt'></i></button>
           <button button="sm" id="story-open" title="Open its composition in the Studio">Studio <i class='bx bx-right-arrow-alt'></i></button>
-          <button button="sm" id="story-delete" title="Delete this story"><i class='bx bx-trash'></i></button>
+          <button button="sm" class="icon" id="story-delete" title="Delete this story"><i class='bx bx-trash'></i></button>
         </div>
       </div>
       <div class="note small summary-note" id="story-note">Pick a story on the left, or press <b>New story</b>.</div>
@@ -377,7 +326,7 @@
           <label class="field wide-field"><span class="muted">Notes for the AI (tone, audience, must-haves)</span><textarea id="story-notes" rows="3"></textarea></label>
         </div>
         <div class="story-scenes-head">
-          <span text="bold">Scenes</span> <span class="small muted" id="story-total"></span>
+          <span class="panel-title">Scenes</span> <span class="small faint" id="story-total"></span>
           <div class="actions">
             <button button="sm" id="story-split" title="One scene per paragraph of the script">Script <i class='bx bx-right-arrow-alt'></i> scenes</button>
             <button button="sm" id="story-add"><i class='bx bx-plus'></i> Scene</button>
@@ -391,31 +340,18 @@
 </exura-story-page>
 
 <exura-movies-page>
-  <header class="bar">
-    <div class="brand">
-      <span class="brand-mark"><i class='bx bx-play'></i></span>
-      <span text="bold">ORPHIC</span>
-      <nav class="tabs">
-        <a href="story">Story</a>
-        <a href="./">Studio</a>
-        <a href="narrator">Narrator</a>
-        <a href="music">Music</a>
-        <a href="assets">Assets</a>
-        <a href="movies" class="active">Movies</a>
-      </nav>
-    </div>
-    <div class="library"><button button="sm" id="movies-reload" title="Reload the list"><i class='bx bx-refresh'></i></button></div>
-    <div class="status">
-      <span class="dot" id="movies-dot"></span><span class="muted">API</span>
-    </div>
-  </header>
+  <div class="bar-tools">
+    <div class="library"><button button="sm" id="movies-reload" title="Reload the list"><i class='bx bx-refresh'></i> Reload</button></div>
+  </div>
 
   <main class="movies-page">
     <section class="panel scenes-panel">
-      <div class="panel-head"><span><span text="bold">Movies</span> <span class="small muted" id="movies-count"></span></span>
-        <span class="small muted">storage/renders — every video rendered in the Studio</span></div>
+      <div class="panel-head"><span class="panel-title"><i class='bx bx-film'></i> Movies <span class="small faint" id="movies-count"></span></span>
+        <span class="small faint">storage/renders — every video rendered in the Studio</span></div>
       <div class="note small summary-note" id="movies-note"></div>
-      <div class="movie-list" id="movie-list"></div>
+      <div class="movie-list" id="movie-list">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
     </section>
   </main>
 </exura-movies-page>

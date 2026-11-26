@@ -17,9 +17,10 @@ core/ (PSR-4 Orphic\)     Orphic (paths, ffmpeg), Composition (schema v1 normali
                           Liberation (find kept binaries, shallowest), Story (storage/stories/*.json pre-production: normalize/validate/save/build → composition), Music (Openverse search/download, library dist/assets/music + library.json, use()), Mcp/{Server,Tools,Resources,Prompts,RpcException}
 src/                      THE WEB — edit here, then `php cast build` (Rune Crafter, relic-web-exura style):
   index.head.html         <head>
-  index.html              <body>: <exura-story-page> / <exura-studio-page> / <exura-narrator-page> / <exura-music-page> / <exura-assets-page> / <exura-movies-page>; tabs Story · Studio · Narrator · Music · Assets · Movies
+  index.html              <body>: one shared <header class="bar"> (tabs, #bar-slot, API dot, #loadbar) + <exura-story-page> / <exura-studio-page> / <exura-narrator-page> / <exura-music-page> / <exura-assets-page> / <exura-movies-page>; tabs Story · Studio · Narrator · Music · Assets · Movies
   index.css               color theme (pure black ladder + primary #5DA6E0) + app layout; base look = vessel/exura.theme.css
-  index.js                Keep (localStorage: current composition, no ?composition= in URLs; sessionStorage: cached status/compositions/music, Keep.drop after changes) +
+  index.js                UI (shared helpers: api, strip, wanted, options, note, empty, press(btn, fn) spinner, online/offline, fetch wrapper → load bar for api/ URLs; routed() moves a page's .bar-tools into #bar-slot + sets the active tab) +
+                          Keep (localStorage: current composition, no ?composition= in URLs; sessionStorage: cached status/compositions/music, Keep.drop after changes) +
                           bootStory/bootStudio/bootNarrator/bootMusic/bootAssets/bootMovies + classes Page*; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
                           (ExuraJS class modules, `static name`, `routed()` → this.router(path) else dom.remove())
   index.php               front door: /api/* → require dist/api.php; static files; else the page

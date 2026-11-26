@@ -87,6 +87,11 @@ Studio (ExuraJS modules + ExuraCSS), deterministic canvas engine, PNG frames →
 ### 2026-11-24 · Milestone: Orphic
 Story (pre-production) → Studio → Narrator → Music → Assets → Movies; themes, motion presets, templates, layout grid, color grading, lens effects; 15 MCP tools. Renamed Cineva → Orphic in one pass.
 
+### 2026-11-26 · One shell for six pages (agent)
+**Hard** — every page carried its own copy of the header, API helper, "API offline" message and composition picker logic; nothing showed that a request was running, and `cast build` listed vessel files by hand, so `exura.theme.css` never reached `dist/`.
+**Did** — one shared header (a page's `.bar-tools` moves into its slot when it boots, ExuraJS keeps the element reference), a `UI` object (api, strip, wanted, options, press, online/offline), a load bar from a thin `fetch` wrapper for `api/` URLs, skeletons in the static HTML; added `exura.theme.css` to the build list. No API change.
+**Wish** — Crafter picking up every file in `src/vessel/` by itself.
+
 ## Notes that made it easier (for the next builder)
 
 - One runite, many casts: keep every command in `cast`; use `Specter::cast()` to open long-running pieces (server, tunnel) in their own windows and `Specter::soul()` to remember settings.
