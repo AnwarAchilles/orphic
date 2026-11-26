@@ -316,10 +316,15 @@ class Tools
   private static function saved(array $c, string $verb): array
   {
     $url = self::studio($c['id']);
+    $notes = \Orphic\Store::$notes;
     return self::ok(
-      "$verb \"{$c['id']}\" — {$c['width']}x{$c['height']} @{$c['fps']}fps, {$c['duration']}s, " . count($c['scenes']) . " scenes.\n"
-        . "Preview and export: $url (press Render video in the Studio for MP4, WebM, MOV, GIF or PNG frames)",
-      ['id' => $c['id'], 'duration' => $c['duration'], 'frames' => Composition::frames($c), 'studio' => $url]
+      "$verb \"{$c['id']}\" — {$c['width']}x{$c['height']} @{$c['fps']}fps, {$c['duration']}s, " . count($c['scenes']) . " scenes, "
+        . count($c['audio'] ?? []) . ' music track(s), ' . count($c['sounds'] ?? []) . ' sound(s), ' . count($c['voices'] ?? []) . " timeline voice(s).\n"
+        . "Preview and export: $url (press Render video in the Studio for MP4, WebM, MOV, GIF or PNG frames)"
+        . ($notes ? "\nLinks not imported (kept as written):\n- " . implode("\n- ", $notes) : '')
+        . (empty($c['audio']) ? "\nNo music yet: orphic_search_music → orphic_add_music, or put a link in audio[].src." : '')
+        . (empty($c['sounds']) ? "\nNo sound effects yet: orphic_search_sounds → orphic_add_sound, or put links in sounds[].src at the moments that need them." : ''),
+      ['id' => $c['id'], 'duration' => $c['duration'], 'frames' => Composition::frames($c), 'studio' => $url, 'notes' => $notes]
     );
   }
 

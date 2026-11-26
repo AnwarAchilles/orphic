@@ -169,6 +169,86 @@ class Music
   }
 
   /**
+   * Bring an outside audio `src` into a library, so a composition can just name a link:
+   *   "openverse:<id>"   downloaded from Openverse (title, creator, license kept)
+   *   "https://…/x.mp3"  any direct file link (NCS, a CDN, your server…) — downloaded once, kept with its URL
+   * Returns the library entry (src = assets/music/… or assets/sounds/…), or null when `src` is already local.
+   * Whether the file may be used in a video is up to the video maker (see README, "Copyright").
+   */
+  public static function import(string $src, string $kind = 'music'): ?array
+  {
+    $src = trim($src);
+    if (preg_match('/^openverse:([0-9a-f-]{36})$/i', $src, $m)) {
+      return self::download($m[1], $kind);
+    }
+    if (stripos($src, 'openverse:') === 0) {
+      throw new \InvalidArgumentException("$src: an Openverse id looks like openverse:2b6c8a1e-1234-4abc-9def-0123456789ab");
+    }
+    if (!preg_match('#^https?://#i', $src)) {
+      return null;
+    }
+    foreach (self::library($kind) as $entry) {
+      if (($entry['url'] ?? null) === $src) {
+        return $entry; // imported before
+      }
+    }
+    $cached = Media::local($src); // downloads once into dist/assets/media/remote/
+    if (!$cached || Media::kind($cached) !== 'audio') {
+      throw new \RuntimeException("$src is not a downloadable audio file (use a direct link to an MP3 / OGG / WAV / M4A, not a web page)");
+    }
+    $ext = strtolower(pathinfo($cached, PATHINFO_EXTENSION));
+    $name = Composition::slug(pathinfo(rawurldecode(parse_url($src, PHP_URL_PATH) ?: ''), PATHINFO_FILENAME) ?: (parse_url($src, PHP_URL_HOST) ?: 'audio'));
+    $file = substr($name, 0, 48) . '-' . substr(sha1($src), 0, 8) . '.' . $ext;
+    $folder = self::kind($kind)['folder'];
+    copy($cached, self::dir($kind) . '/' . $file);
+    $entry = ['file' => $file, 'src' => "$folder/$file", 'bytes' => filesize(self::dir($kind) . '/' . $file), 'added' => date('c'),
+      'id' => null, 'title' => pathinfo(rawurldecode(parse_url($src, PHP_URL_PATH) ?: $file), PATHINFO_FILENAME),
+      'creator' => parse_url($src, PHP_URL_HOST) ?: '', 'license' => 'from a link', 'credit' => null, 'url' => $src];
+    $meta = self::meta($kind);
+    $meta[$file] = $entry;
+    self::saveMeta($meta, $kind);
+    return $entry;
+  }
+
+  /**
+   * Import every outside src of a composition: `audio` into the music library, `sounds` into the sound library.
+   * Returns [composition, notes]; a src that cannot be imported is kept as it is (with a note).
+   */
+  public static function importAll(array $c): array
+  {
+    $notes = [];
+    foreach (['audio' => 'music', 'sounds' => 'sound'] as $key => $kind) {
+      if (!is_array($c[$key] ?? null)) {
+        continue;
+      }
+      foreach ($c[$key] as $k => $track) {
+        $src = is_array($track) ? (string) ($track['src'] ?? '') : (string) $track;
+        if (!preg_match('#^(https?://|openverse:)#i', trim($src))) {
+          continue;
+        }
+        try {
+          $entry = self::import($src, $kind);
+        } catch (\Throwable $e) {
+          $notes[] = $key . "[$k]: " . $e->getMessage();
+          continue;
+        }
+        if (!$entry) {
+          continue;
+        }
+        $track = is_array($track) ? $track : [];
+        $track['src'] = $entry['src'];
+        $track += array_filter(['title' => $entry['title'] ?? null, 'creator' => $entry['creator'] ?? null,
+          'license' => $entry['license'] ?? null, 'credit' => $entry['credit'] ?? null, 'url' => $entry['url'] ?? ($entry['page'] ?? null)]);
+        if ($key === 'sounds' && !isset($track['length']) && !empty($entry['duration'])) {
+          $track['length'] = $entry['duration'];
+        }
+        $c[$key][$k] = $track;
+      }
+    }
+    return [$c, $notes];
+  }
+
+  /**
    * Put a sound-effect library file on a saved composition, at a time on its timeline.
    * $options: start (seconds), scene (anchor: start counts from that scene), volume, trim, duration, fadeIn, fadeOut.
    */

@@ -124,7 +124,13 @@ class Server
         . 'When the user has a story on the Story page, read it (orphic_list_stories, orphic_get_story), shape its scenes (orphic_save_story), '
         . 'then orphic_build_story and refine the composition. '
         . 'Call orphic_schema to learn the composition format, then orphic_create_composition to save one. Preview it in the Studio at the '
-        . 'returned URL; the user exports it there with the Render video button (MP4, WebM, MOV, GIF or PNG frames).',
+        . 'returned URL; the user exports it there with the Render video button (MP4, WebM, MOV, GIF or PNG frames). '
+        . 'Finish every video with sound, without being asked: background music in "audio" (orphic_search_music → orphic_add_music), '
+        . 'sound effects in "sounds" at the moments that need them — whooshes on transitions, pops and clicks on entrances, a hit on the key line '
+        . '(orphic_search_sounds → orphic_add_sound) — and a voice-over when it helps ("narration" per scene or "voices" at exact times, then '
+        . 'orphic_generate_narration). A src may simply be a link: a direct audio URL from anywhere (NCS, a CDN, the user\'s server…) or '
+        . '"openverse:<id>"; on save it is downloaded into the Music / Sound library. Images and videos also take URLs. '
+        . 'Which media may be used is the user\'s responsibility, not Orphic\'s.',
     ];
   }
 

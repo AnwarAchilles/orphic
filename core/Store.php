@@ -53,11 +53,16 @@ class Store
     return is_array($c) ? $c : null;
   }
 
+  /** Notes of the last save (links that could not be imported), for the API and MCP answers. */
+  public static array $notes = [];
+
   /**
-   * Normalize, validate and save. Returns [composition, errors]; nothing is written when errors exist.
+   * Import outside audio links (URL or "openverse:<id>") into the music / sound libraries, normalize,
+   * validate and save. Returns [composition, errors]; nothing is written when errors exist.
    */
   public static function save(array $composition): array
   {
+    [$composition, self::$notes] = Music::importAll($composition);
     $c = Composition::normalize($composition);
     $errors = Composition::validate($c);
     if ($errors) {

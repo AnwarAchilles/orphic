@@ -92,7 +92,7 @@ Exura::module(['POST', 'PUT'], 'api/composition', function () {
   if ($errors) {
     Exura::return(['error' => ['message' => 'Invalid composition', 'errors' => $errors]], 422);
   }
-  return ['data' => $c];
+  return ['data' => $c, 'notes' => Store::$notes]; // notes: audio links that could not be imported
 });
 
 Exura::module('POST', 'api/validate', function () {

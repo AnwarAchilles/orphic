@@ -405,6 +405,12 @@ function bootStudio() {
       if (!Studio.online) return editor.say('Applied locally — start <code>php cast serve</code> to save.', 'info');
       try {
         const saved = await Orphic.api(Studio.base, 'composition', c);
+        // audio links (URL / openverse:<id>) were imported into the libraries: show their local paths
+        const srcs = (x) => JSON.stringify([...(x.audio || []), ...(x.sounds || [])].map((t) => (typeof t === 'string' ? t : t && t.src)));
+        if (srcs(saved) !== srcs(c)) {
+          editor.setSource(UI.strip({ ...saved }));
+          await load(saved, { keepFrame: true });
+        }
         editor.say(`Saved <code>storage/compositions/${esc(saved.id)}.json</code>.`, 'ok');
         Keep.use(saved.id);
         Keep.drop('cache.compositions');

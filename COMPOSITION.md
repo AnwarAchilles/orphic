@@ -60,7 +60,7 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `grade` | — | color grade over every frame — see [Color grading](#color-grading) |
 | `lens` | — | lens effects — see [Lens](#lens) |
 | `scenes` | — | required |
-| `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `dist/`; mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
+| `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `dist/`, a direct audio URL or `"openverse:<id>"` (links are downloaded into the Music library on save); mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
 | `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every voice (scene narrations and timeline voices), see [Narration](#narration) |
 | `voices` | `[]` | voice-over on the timeline, at any time — see [Timeline voices](#timeline-voices) |
 | `sounds` | `[]` | sound effects on the timeline — see [Sounds](#sounds) |
@@ -394,7 +394,7 @@ Sound effects on the timeline — the **Sound** page (`/sound`: search free effe
 | Key | Default | Notes |
 |---|---|---|
 | `id` | `sound-N` | unique |
-| `src` | — | required: a file under `dist/` (`assets/sounds/…`, `assets/media/…`) or a URL |
+| `src` | — | required: a file under `dist/` (`assets/sounds/…`, `assets/media/…`), a direct audio URL or `"openverse:<id>"` — links are downloaded into the Sound library on save |
 | `start` | `0` | seconds — from the start of the video, or from the start of `scene` |
 | `scene` | — | anchor to a scene, like timeline voices |
 | `volume` | `1` | mix level (above 1 is louder) |

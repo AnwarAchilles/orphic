@@ -12,6 +12,11 @@ JSON composition ──► Studio preview ──► Render video ──► FFmpe
         └── written by you, or by Claude (MCP)
 ```
 
+> [!WARNING]
+> **Copyright is your responsibility — not Orphic's.**
+> Orphic is only a tool for making videos. It downloads and mixes whatever you (or your AI) point it at: music, sound effects, images, videos and fonts from Openverse, NCS, YouTube, Pinterest, any link, or your own uploads. Orphic does **not** check, track or guarantee licenses, Creative Commons terms (CC BY credits, NC, ND, SA), trademarks or any other rights of the media you use or the videos you render.
+> **You** — the person who makes and publishes the video — must make sure you have the right to use every file in it, and credit the authors where a license asks for it. The license labels Orphic shows (for example from Openverse) are copied from the source as a convenience and may be wrong or incomplete. The authors of Orphic accept no liability for how it is used.
+
 ---
 
 ## Contents
@@ -203,6 +208,15 @@ Open the **Sound** tab (`/sound`): search free sound effects on Openverse (whoos
 ```
 
 From an AI: `orphic_search_sounds`, `orphic_add_sound`. The full keys are in [COMPOSITION.md](COMPOSITION.md#sounds).
+
+### Audio from a link
+
+Music and sounds do not have to be picked on a page first: a `src` in `audio` or `sounds` can simply be a **direct link** to an audio file (any site — NCS, a CDN, your own server) or **`"openverse:<id>"`**. When the composition is saved (Studio, API or MCP), Orphic downloads it once into the Music library (`audio`) or the Sound library (`sounds`), replaces the `src` with the local path and lists it on the **Music** / **Sound** tabs (the download is also in **Assets → Remote**). A link that is a web page rather than a file (a YouTube or Pinterest page) cannot be downloaded this way — the save keeps the `src` as written and says so. Images and videos take links too (cached on first use). Rights: see the warning at the top.
+
+```json
+"audio":  [{ "src": "https://example.com/music/track.mp3", "loop": true, "volume": 0.35, "duck": 0.35 }],
+"sounds": [{ "src": "openverse:2b6c8a1e-…", "scene": "intro", "start": 0.2 }]
+```
 
 > edge-tts uses the online service behind Microsoft Edge's *Read Aloud*. It is not an official API and may change; `php cast voice --install` also upgrades edge-tts.
 

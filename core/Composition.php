@@ -757,6 +757,8 @@ class Composition
         'Use one moving background (blobs or a slow gradient spin) and a gentle camera zoom, e.g. {"zoom": [1, 1.06]}.',
         'Add depth with particles (bokeh / sparkle) and an overlay {"grain": 0.06, "vignette": 0.45}.',
         'Big type (90–160 px at 1080p), fontWeight 700+ uses the theme display font, at most ~8 words per scene.',
+        'Sound makes the video: background music ("audio", ducked under voices), sound effects ("sounds") on transitions and entrances, '
+          . 'and a voice-over when it helps. Add them without being asked; a link (direct audio URL or "openverse:<id>") is enough.',
         'Prefer scene templates (title, quote, list, stat, split, cta, lower-third, credits, caption) — they are laid out for every format — '
           . 'and "cell"/"place" over raw x/y for your own elements.',
         'Keep text inside the safe area (default margins: 6 % left/right and 8 % top/bottom, 7 % / 10 % in portrait): x between ~10 % and ~90 %. '
@@ -785,13 +787,16 @@ class Composition
           . 'sepia, grayscale, temperature -1..1, tint -1..1, fade 0-0.5}; a scene may override ("none" to switch it off)',
         'lens' => 'lens effects: {bloom: 0-1, aberration: px, flare: 0-1 or {x, y, amount, color}, leak: 0-1}; a scene may override',
         'scenes' => 'list of scenes (required)',
-        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to dist/. For background music use orphic_search_music + orphic_add_music (looped, ducked under the narration)',
+        'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}; src = a path under dist/, a direct audio URL (any site) or '
+          . '"openverse:<id>" — links are downloaded into the music library on save. Background music: orphic_search_music + orphic_add_music, '
+          . 'or {src: <link>, loop: true, volume: 0.35, duck: 0.35, fadeIn: 1.5, fadeOut: 2.5}',
         'narrator' => 'defaults for every voice (scene narrations and timeline voices): {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
           . 'or "browser" (a browser voice, recorded by the user), lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3 (scene narrations only)}',
         'voices' => 'voice-over on the timeline, free of scene borders: [{id, text, start (seconds), scene (optional: start counts from that scene, '
           . 'so the voice moves with it), engine, voice, lang, rate, pitch, volume}]. Same voices as scene "narration" (made with orphic_generate_narration); '
           . 'use either, or both. src/hash/length are written when the voice is made',
-        'sounds' => 'sound effects on the timeline: [{id, src (assets/sounds/… from orphic_search_sounds / orphic_add_sound, or a URL), start (seconds), '
+        'sounds' => 'sound effects on the timeline: [{id, src (assets/sounds/…, a direct audio URL or "openverse:<id>" — links are downloaded into '
+          . 'the sound library on save; or use orphic_search_sounds / orphic_add_sound), start (seconds), '
           . 'scene (optional anchor, like voices), volume (default 1), trim (seconds into the file), duration (cut after), fadeIn, fadeOut, loop, duck}]',
       ],
       'scene' => [
