@@ -425,6 +425,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 | Audio | `{ "src", "start", "volume", "fadeIn", "fadeOut", "trim" }` — mixed by FFmpeg on export |
 | Narration | scene `"narration": "text"` or `{ text, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — written and recorded on the **Voice** page; timeline voices: composition `"voices": [{ text, start, scene }]` |
 | Sounds | composition `"sounds": [{ src, start, scene, volume, trim, duration, fadeIn, fadeOut }]` — the **Sound** page |
+| GSAP | element or scene `"gsap": [{ to / from / fromTo / set, duration, ease: "back.out(1.7)", at: "+=0.3", target }]` — multi-step motion with GSAP timelines, frame-exact (see [COMPOSITION.md](COMPOSITION.md#gsap), example `storage/examples/gsap-showcase.json`) |
 
 Everything is deterministic (seeded particles, closed-form motion), so frame N is always the same picture in preview and export.
 

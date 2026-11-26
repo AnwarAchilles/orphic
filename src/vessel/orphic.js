@@ -1018,6 +1018,15 @@
 
   const ANIMATION_KEYS = new Set(['duration', 'delay', 'easing', 'spring', 'loop', 'yoyo']);
 
+  /**
+   * Plugins hook into the engine without changing it (Orphic.use(plugin)):
+   *   load(engine, c)                async, once per load (after prepare)
+   *   scene(engine, scene, local)    before the elements of a scene are drawn
+   *   element(engine, el, props, local)  after `animation`, may overwrite props
+   * Everything must be a pure function of time: frame N is always the same picture.
+   */
+  const PLUGINS = [];
+
   class Engine {
     constructor(canvas) {
       this.canvas = canvas;
@@ -1052,7 +1061,8 @@
         return entry;
       });
 
-      await Promise.all([this.loadFonts(c), this.loadMedia(c)]);
+      // plugins (e.g. vessel/gsap.js) prepare their per-composition work: build timelines, load libraries
+      await Promise.all([this.loadFonts(c), this.loadMedia(c), ...PLUGINS.filter((p) => p.load).map((p) => p.load(this, c))]);
       this.renderFrame(0);
       return c;
     }
@@ -1548,6 +1558,7 @@
       ctx.save();
       this.applyCamera(scene.camera, local, scene.duration);
       this.paintBackground(scene.background, W, H, local);
+      for (const p of PLUGINS) if (p.scene) p.scene(this, scene, local);
       for (const el of scene.elements) {
         if (local < el.start) continue;
         if (el.duration != null && local >= el.start + el.duration) continue;
@@ -1767,6 +1778,8 @@
           driven.add(prop);
         }
       }
+      // plugins write the values they drive (vessel/gsap.js: the element's GSAP timeline at `local`)
+      for (const p of PLUGINS) if (p.element) p.element(this, el, props, local);
       return props;
     }
 
@@ -1869,6 +1882,7 @@
     keepSafe(el, p, t) {
       if (!this.safe || p.safe === false || p.anchor === 'top-left') return;
       if (el.animation.some((a) => a.x || a.y)) return;
+      if (el._motion && (el._motion.keys.has('x') || el._motion.keys.has('y'))) return; // moved by GSAP (vessel/gsap.js)
       const { width: W, height: H } = this.composition;
       const { box } = this.textLayout(p, t);
       const s = Number(p.scale ?? 1);
@@ -2705,6 +2719,15 @@
     sceneStarts,
     timeAt,
     api,
+    resolve,
+    parseColor,
+    rgba,
+    COLOR_PROPS,
+    /** Add an engine plugin (see PLUGINS); returns it. */
+    use(plugin) {
+      if (plugin && !PLUGINS.includes(plugin)) PLUGINS.push(plugin);
+      return plugin;
+    },
     /** Orphic.create(composition, canvas?) → a loaded Engine (the README's entry point). */
     async create(composition, canvas = document.createElement('canvas')) {
       const engine = new Engine(canvas);

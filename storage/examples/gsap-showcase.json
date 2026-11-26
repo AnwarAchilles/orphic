@@ -1,0 +1,303 @@
+{
+    "id": "gsap-showcase",
+    "title": "ORPHIC ― Gasp",
+    "format": "landscape",
+    "fps": 30,
+    "theme": "midnight",
+    "background": "$bg",
+    "overlay": {
+        "grain": 0.04,
+        "vignette": 0.4
+    },
+    "scenes": [
+        {
+            "id": "box",
+            "duration": 5,
+            "background": {
+                "base": "$bg",
+                "blobs": [
+                    "$primary/40",
+                    "$surface"
+                ]
+            },
+            "elements": [
+                {
+                    "id": "title",
+                    "type": "text",
+                    "content": "One box, four moves",
+                    "x": "50%",
+                    "y": "18%",
+                    "fontSize": 64,
+                    "fontWeight": 800,
+                    "in": {
+                        "preset": "fade-up",
+                        "split": "word"
+                    },
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "card",
+                    "type": "rect",
+                    "x": "50%",
+                    "y": "55%",
+                    "width": 180,
+                    "height": 180,
+                    "radius": 22,
+                    "fill": "$primary",
+                    "gsap": [
+                        {
+                            "from": {
+                                "scale": 0,
+                                "rotation": -120
+                            },
+                            "duration": 0.7,
+                            "ease": "back.out(1.7)",
+                            "at": 0.4
+                        },
+                        {
+                            "to": {
+                                "width": 520,
+                                "fill": "$accent"
+                            },
+                            "duration": 0.6,
+                            "ease": "power3.inOut",
+                            "at": "+=0.3"
+                        },
+                        {
+                            "to": {
+                                "x": "+=60"
+                            },
+                            "duration": 0.15,
+                            "ease": "power1.inOut",
+                            "repeat": 5,
+                            "yoyo": true
+                        },
+                        {
+                            "to": {
+                                "opacity": 0,
+                                "scale": 0.4,
+                                "rotation": 45
+                            },
+                            "duration": 0.5,
+                            "ease": "power2.in",
+                            "at": 4.2
+                        }
+                    ],
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "gift",
+            "duration": 5,
+            "transition": {
+                "type": "fade",
+                "duration": 0.5
+            },
+            "background": {
+                "radial": [
+                    "#16224a",
+                    "$bg"
+                ],
+                "dots": {
+                    "size": 48
+                }
+            },
+            "elements": [
+                {
+                    "id": "box-1",
+                    "type": "rect",
+                    "x": "30%",
+                    "y": "62%",
+                    "width": 220,
+                    "height": 160,
+                    "radius": 14,
+                    "fill": "$surface",
+                    "stroke": "$primary",
+                    "strokeWidth": 3,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "lid-1",
+                    "type": "rect",
+                    "x": "30%",
+                    "y": "45%",
+                    "width": 250,
+                    "height": 40,
+                    "radius": 10,
+                    "fill": "$primary",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "box-2",
+                    "type": "rect",
+                    "x": "70%",
+                    "y": "62%",
+                    "width": 220,
+                    "height": 160,
+                    "radius": 14,
+                    "fill": "$surface",
+                    "stroke": "$accent",
+                    "strokeWidth": 3,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "lid-2",
+                    "type": "rect",
+                    "x": "70%",
+                    "y": "45%",
+                    "width": 250,
+                    "height": 40,
+                    "radius": 10,
+                    "fill": "$accent",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "star-1",
+                    "type": "star",
+                    "x": "30%",
+                    "y": "40%",
+                    "radius": 50,
+                    "points": 5,
+                    "innerRadius": 22,
+                    "fill": "#FFD166",
+                    "glow": 24,
+                    "opacity": 0,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "star-2",
+                    "type": "star",
+                    "x": "70%",
+                    "y": "40%",
+                    "radius": 50,
+                    "points": 5,
+                    "innerRadius": 22,
+                    "fill": "#FFD166",
+                    "glow": 24,
+                    "opacity": 0,
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "gsap": [
+                {
+                    "label": "first",
+                    "at": 0.6
+                },
+                {
+                    "target": "lid-1",
+                    "to": {
+                        "y": "-=150",
+                        "rotation": -18
+                    },
+                    "duration": 0.5,
+                    "ease": "power3.out",
+                    "at": "first"
+                },
+                {
+                    "target": "star-1",
+                    "fromTo": [
+                        {
+                            "opacity": 0,
+                            "scale": 0
+                        },
+                        {
+                            "opacity": 1,
+                            "scale": 1,
+                            "y": "-=60"
+                        }
+                    ],
+                    "duration": 0.7,
+                    "ease": "elastic.out(1, 0.5)",
+                    "at": "<0.15"
+                },
+                {
+                    "target": "star-1",
+                    "to": {
+                        "rotation": 72
+                    },
+                    "duration": 0.6,
+                    "ease": "power1.inOut"
+                },
+                {
+                    "target": [
+                        "lid-1",
+                        "star-1"
+                    ],
+                    "to": {
+                        "opacity": 0
+                    },
+                    "duration": 0.3,
+                    "at": "+=0.3"
+                },
+                {
+                    "label": "second",
+                    "at": "+=0.2"
+                },
+                {
+                    "target": "lid-2",
+                    "to": {
+                        "y": "-=150",
+                        "rotation": 18
+                    },
+                    "duration": 0.5,
+                    "ease": "power3.out",
+                    "at": "second"
+                },
+                {
+                    "target": "star-2",
+                    "fromTo": [
+                        {
+                            "opacity": 0,
+                            "scale": 0
+                        },
+                        {
+                            "opacity": 1,
+                            "scale": 1.2,
+                            "y": "-=60"
+                        }
+                    ],
+                    "duration": 0.7,
+                    "ease": "back.out(2)",
+                    "at": "<0.15"
+                },
+                {
+                    "target": [
+                        "box-1",
+                        "box-2"
+                    ],
+                    "to": {
+                        "scaleY": 0.9
+                    },
+                    "duration": 0.12,
+                    "repeat": 3,
+                    "yoyo": true,
+                    "stagger": 0.1
+                }
+            ]
+        }
+    ],
+    "width": 1920,
+    "height": 1080,
+    "fonts": [],
+    "audio": [],
+    "narrator": {
+        "engine": "edge",
+        "lang": "id-ID",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "delay": 0.3
+    },
+    "voices": [],
+    "sounds": []
+}

@@ -1,90 +1,1043 @@
 {
-  "id": "orphic-intro",
-  "title": "Orphic Intro",
-  "width": 1920,
-  "height": 1080,
-  "fps": 30,
-  "theme": "midnight",
-  "background": "$bg",
-  "overlay": { "grain": 0.06, "vignette": 0.5 },
-  "narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "rate": 1, "pitch": 1, "delay": 0.4 },
-  "styles": {
-    "kicker": { "type": "text", "fontSize": 30, "fontWeight": 600, "color": "$primary", "letterSpacing": 10, "transform": "uppercase" },
-    "headline": { "type": "text", "fontSize": 132, "fontWeight": 800, "letterSpacing": -3, "lineHeight": 1.05 },
-    "chip": { "type": "text", "fontSize": 44, "fontWeight": 700, "color": "$text", "box": { "fill": "$surface", "stroke": "$primary/40", "strokeWidth": 2, "padding": [40, 22] } }
-  },
-  "scenes": [
-    {
-      "id": "title",
-      "duration": 4,
-      "background": { "base": "$bg", "blobs": ["$primary/55", "$accent/45", "#1b2a55"], "speed": 1.2 },
-      "camera": { "zoom": [1.08, 1] , "easing": "easeOutCubic" },
-      "narration": "Orphic. Bikin video lewat kode.",
-      "elements": [
-        { "type": "particles", "mode": "bokeh", "colors": ["$primary", "$accent"], "count": 16 },
-        { "type": "circle", "x": "50%", "y": "50%", "radius": 0, "fill": "none", "stroke": "$primary", "strokeWidth": 4,
-          "animation": { "radius": [60, 520], "opacity": [0.9, 0], "duration": 2.4, "easing": "easeOutExpo" } },
-        { "type": "polygon", "sides": 6, "x": "50%", "y": "34%", "radius": 70, "fill": { "gradient": ["$primary", "$accent"], "angle": 135 }, "glow": 40,
-          "in": { "preset": "spin-in", "delay": 0.1 }, "loop": "float" },
-        { "style": "headline", "content": "ORPHIC", "x": "50%", "y": "54%", "fontSize": 190, "letterSpacing": 24,
-          "color": { "gradient": ["#ffffff", "$primary"], "angle": 90 },
-          "in": { "preset": "fade-up", "split": "letter", "stagger": 0.06, "delay": 0.4 } },
-        { "type": "text", "content": "Create videos through code.", "x": "50%", "y": "68%", "fontSize": 46, "color": "$muted",
-          "in": { "preset": "typewriter", "delay": 1.3, "duration": 1.3 } }
-      ]
+    "id": "orphic-intro",
+    "title": "ORPHIC ― Intro",
+    "format": "landscape",
+    "fps": 30,
+    "theme": {
+        "base": "midnight",
+        "colors": {
+            "bg": "#070812",
+            "surface": "#111426",
+            "primary": "#8B5CF6",
+            "accent": "#22D3EE",
+            "text": "#F4F4FF",
+            "muted": "#9BA3BD"
+        },
+        "fonts": {
+            "display": "Space Grotesk",
+            "body": "Inter"
+        }
     },
-    {
-      "id": "stack",
-      "duration": 5,
-      "transition": { "type": "wipe-right", "duration": 0.7, "easing": "easeInOutQuart" },
-      "background": { "gradient": ["#07070b", "#101a33", "#07070b"], "angle": 120, "spin": 6, "grid": { "size": 90, "color": "$primary/8", "move": [0, -20] } },
-      "camera": { "zoom": [1, 1.05] },
-      "narration": "Dibangun di atas HTML, CSS, dan JavaScript, bersama Rune dan Exura.",
-      "elements": [
-        { "style": "kicker", "content": "Built on the web", "x": "50%", "y": "24%", "in": { "preset": "fade-down", "delay": 0.2 } },
-        { "style": "headline", "content": "HTML · CSS · JavaScript", "x": "50%", "y": "38%", "fontSize": 104,
-          "in": { "preset": "mask-up", "split": "word", "delay": 0.4 } },
-        { "type": "line", "x": "30%", "y": "50%", "x2": "70%", "y2": "50%", "stroke": { "gradient": ["$primary/0", "$primary", "$accent/0"] }, "strokeWidth": 3,
-          "animation": { "progress": [0, 1], "delay": 1, "duration": 1, "easing": "easeInOutCubic" } },
-        { "style": "chip", "content": "Rune", "x": "32%", "y": "66%", "in": { "preset": "pop", "delay": 1.5 }, "loop": { "preset": "float", "delay": 0 } },
-        { "style": "chip", "content": "ExuraJS", "x": "50%", "y": "66%", "in": { "preset": "pop", "delay": 1.7 }, "loop": { "preset": "float", "delay": 0.4 } },
-        { "style": "chip", "content": "ExuraPHP", "x": "68%", "y": "66%", "in": { "preset": "pop", "delay": 1.9 }, "loop": { "preset": "float", "delay": 0.8 } },
-        { "type": "particles", "mode": "sparkle", "colors": ["$primary", "#ffffff"], "count": 26, "size": [2, 5] }
-      ]
+    "background": "$bg",
+    "overlay": {
+        "grain": 0.045,
+        "vignette": 0.5,
+        "letterbox": 0.07
     },
-    {
-      "id": "numbers",
-      "duration": 4.5,
-      "transition": { "type": "circle", "duration": 0.8 },
-      "background": { "radial": ["#16224a", "$bg"], "at": ["50%", "45%"], "dots": { "size": 48, "radius": 2, "color": "$text/6" } },
-      "narration": "Satu file JSON, ratusan frame, tanpa klik manual.",
-      "elements": [
-        { "type": "circle", "x": "50%", "y": "46%", "radius": 230, "fill": "none", "stroke": "$surface", "strokeWidth": 18 },
-        { "type": "circle", "x": "50%", "y": "46%", "radius": 230, "fill": "none", "stroke": { "gradient": ["$primary", "$accent"], "angle": 45 }, "strokeWidth": 18, "glow": 30,
-          "rotation": 0, "animation": { "progress": [0, 1], "delay": 0.4, "duration": 2, "easing": "easeInOutCubic" } },
-        { "type": "text", "x": "50%", "y": "44%", "fontSize": 150, "fontWeight": 800,
-          "counter": { "from": 0, "to": 900, "duration": 2, "delay": 0.4, "suffix": "+" }, "in": "zoom-in" },
-        { "style": "kicker", "content": "frames, one JSON file", "x": "50%", "y": "79%", "color": "$muted", "letterSpacing": 6, "in": { "preset": "fade", "delay": 0.8 } },
-        { "type": "star", "x": "73%", "y": "26%", "radius": 34, "points": 4, "innerRadius": 8, "fill": "$accent", "glow": 30,
-          "in": { "preset": "pop", "delay": 2.2 }, "loop": "spin" },
-        { "type": "star", "x": "27%", "y": "68%", "radius": 22, "points": 4, "innerRadius": 5, "fill": "$primary", "glow": 24,
-          "in": { "preset": "pop", "delay": 2.4 }, "loop": "pulse" }
-      ]
+    "grade": {
+        "preset": "cinema",
+        "amount": 0.3
     },
-    {
-      "id": "outro",
-      "duration": 4.5,
-      "transition": { "type": "zoom", "duration": 0.8 },
-      "background": { "base": "$bg", "blobs": ["$accent/45", "$primary/50"], "speed": 0.8, "size": 0.6 },
-      "camera": { "zoom": [1.04, 1], "shake": 0 },
-      "narration": "Mudah disusun, bisa diulang, dan siap diotomatisasi.",
-      "elements": [
-        { "type": "particles", "mode": "float", "colors": ["$text"], "count": 60, "size": [1.5, 3.5] },
-        { "style": "headline", "content": "Composable.\nReproducible.\nAutomation friendly.", "x": "50%", "y": "46%", "fontSize": 104,
-          "in": { "preset": "mask-up", "split": "line", "stagger": 0.25, "delay": 0.3 }, "out": { "preset": "fade", "duration": 0.6 } },
-        { "type": "text", "content": "orphic", "x": "50%", "y": "84%", "fontSize": 36, "fontWeight": 700, "letterSpacing": 14, "color": "$primary", "transform": "uppercase",
-          "in": { "preset": "blur-in", "delay": 1.6 }, "loop": { "preset": "breathe", "delay": 0.5 } }
-      ]
-    }
-  ]
+    "lens": {
+        "bloom": 0.25,
+        "aberration": 0.4
+    },
+    "narrator": {
+        "engine": "edge",
+        "lang": "en-US",
+        "voice": "en-US-ChristopherNeural",
+        "rate": 0.96,
+        "pitch": 0.96,
+        "volume": 1,
+        "delay": 0.2
+    },
+    "scenes": [
+        {
+            "id": "scene-01",
+            "duration": 5,
+            "background": {
+                "base": "#05060D",
+                "blobs": [
+                    "#35215F/45",
+                    "#0C5565/25"
+                ],
+                "speed": 0.12,
+                "size": 0.75
+            },
+            "camera": {
+                "zoom": [
+                    1.08,
+                    1
+                ]
+            },
+            "narration": {
+                "text": "An idea takes form. Hello, Orphic."
+            },
+            "elements": [
+                {
+                    "type": "particles",
+                    "mode": "stars",
+                    "count": 90,
+                    "colors": [
+                        "#8B5CF6",
+                        "#22D3EE",
+                        "#FFFFFF"
+                    ],
+                    "size": [
+                        0.5,
+                        2
+                    ],
+                    "speed": 0.18,
+                    "seed": 10,
+                    "id": "scene-01-particles-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "circle",
+                    "x": "50%",
+                    "y": "50%",
+                    "radius": 95,
+                    "fill": "none",
+                    "stroke": "#8B5CF6/70",
+                    "strokeWidth": 1,
+                    "progress": 1,
+                    "in": {
+                        "preset": "spin-in",
+                        "duration": 1.3,
+                        "delay": 0.25
+                    },
+                    "glow": 12,
+                    "id": "scene-01-circle-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "circle",
+                    "x": "50%",
+                    "y": "50%",
+                    "radius": 130,
+                    "fill": "none",
+                    "stroke": "#22D3EE/40",
+                    "strokeWidth": 1,
+                    "progress": 1,
+                    "in": {
+                        "preset": "fade",
+                        "duration": 1.2,
+                        "delay": 0.5
+                    },
+                    "id": "scene-01-circle-3",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "AN IDEA TAKES FORM",
+                    "x": "50%",
+                    "y": "38%",
+                    "fontSize": 24,
+                    "fontWeight": 500,
+                    "color": "#A9B2D0",
+                    "letterSpacing": 7,
+                    "in": {
+                        "preset": "fade-up",
+                        "duration": 0.7,
+                        "delay": 0.45
+                    },
+                    "id": "scene-01-text-4",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "ORPHIC",
+                    "x": "50%",
+                    "y": "52%",
+                    "fontSize": 100,
+                    "fontWeight": 800,
+                    "color": "#FFFFFF",
+                    "letterSpacing": 7,
+                    "glow": {
+                        "blur": 24,
+                        "color": "#8B5CF6"
+                    },
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "letter",
+                        "stagger": 0.06,
+                        "duration": 1.1,
+                        "delay": 0.7
+                    },
+                    "id": "scene-01-text-5",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "line",
+                    "x": "35%",
+                    "y": "65%",
+                    "x2": "65%",
+                    "y2": "65%",
+                    "stroke": "#22D3EE",
+                    "strokeWidth": 2,
+                    "progress": 1,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 1.25
+                    },
+                    "id": "scene-01-line-6",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "scene-02",
+            "duration": 6,
+            "background": {
+                "base": "#080A14",
+                "blobs": [
+                    "#3B1D75/40",
+                    "#0E6470/25"
+                ],
+                "speed": 0.18,
+                "size": 0.85
+            },
+            "camera": {
+                "zoom": [
+                    1,
+                    1.045
+                ]
+            },
+            "transition": {
+                "type": "zoom",
+                "duration": 0.65
+            },
+            "narration": {
+                "text": "A programmatic video creation framework."
+            },
+            "elements": [
+                {
+                    "type": "particles",
+                    "mode": "bokeh",
+                    "count": 24,
+                    "colors": [
+                        "#8B5CF6",
+                        "#22D3EE"
+                    ],
+                    "size": [
+                        3,
+                        10
+                    ],
+                    "speed": 0.3,
+                    "seed": 22,
+                    "id": "scene-02-particles-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "PROGRAMMATIC",
+                    "x": "50%",
+                    "y": "42%",
+                    "fontSize": 28,
+                    "fontWeight": 700,
+                    "color": "#22D3EE",
+                    "letterSpacing": 8,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 0.2
+                    },
+                    "id": "scene-02-text-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "VIDEO CREATION",
+                    "x": "50%",
+                    "y": "54%",
+                    "fontSize": 78,
+                    "fontWeight": 800,
+                    "color": "#F4F4FF",
+                    "letterSpacing": 1,
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.12,
+                        "duration": 0.8,
+                        "delay": 0.45
+                    },
+                    "id": "scene-02-text-3",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "rect",
+                    "x": "50%",
+                    "y": "67%",
+                    "width": 400,
+                    "height": 2,
+                    "fill": {
+                        "gradient": [
+                            "#8B5CF6",
+                            "#22D3EE"
+                        ]
+                    },
+                    "in": {
+                        "preset": "stretch",
+                        "delay": 0.9
+                    },
+                    "id": "scene-02-rect-4",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "scene-03",
+            "duration": 7,
+            "background": {
+                "base": "#080A14",
+                "blobs": [
+                    "#4B267F/35",
+                    "#114B5B/30"
+                ],
+                "speed": 0.13,
+                "size": 0.75
+            },
+            "camera": {
+                "zoom": [
+                    1.04,
+                    0.99
+                ]
+            },
+            "transition": {
+                "type": "slide-left",
+                "duration": 0.6
+            },
+            "narration": {
+                "text": "Built upon the DEVNEET ecosystem, with Rune: Liberation at its foundation."
+            },
+            "elements": [
+                {
+                    "type": "text",
+                    "content": "DEVNEET ECOSYSTEM",
+                    "x": "50%",
+                    "y": "25%",
+                    "fontSize": 25,
+                    "fontWeight": 700,
+                    "color": "#22D3EE",
+                    "letterSpacing": 6,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 0.15
+                    },
+                    "id": "scene-03-text-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "rect",
+                    "x": "50%",
+                    "y": "43%",
+                    "width": 620,
+                    "height": 118,
+                    "radius": 18,
+                    "fill": "#141629",
+                    "stroke": "#8B5CF6",
+                    "strokeWidth": 2,
+                    "glow": 14,
+                    "in": {
+                        "preset": "pop",
+                        "delay": 0.35
+                    },
+                    "id": "scene-03-rect-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "RUNE : LIBERATION",
+                    "x": "50%",
+                    "y": "43%",
+                    "fontSize": 56,
+                    "fontWeight": 800,
+                    "color": "#FFFFFF",
+                    "letterSpacing": 1,
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "word",
+                        "delay": 0.5
+                    },
+                    "id": "scene-03-text-3",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "FOUNDATION",
+                    "x": "50%",
+                    "y": "55%",
+                    "fontSize": 19,
+                    "fontWeight": 600,
+                    "color": "#A78BFA",
+                    "letterSpacing": 5,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.75
+                    },
+                    "id": "scene-03-text-4",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "line",
+                    "x": "50%",
+                    "y": "63%",
+                    "x2": "50%",
+                    "y2": "70%",
+                    "stroke": "#22D3EE",
+                    "strokeWidth": 2,
+                    "progress": 1,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.8
+                    },
+                    "id": "scene-03-line-5",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "HTML  ·  CSS  ·  JAVASCRIPT",
+                    "x": "50%",
+                    "y": "74%",
+                    "fontSize": 27,
+                    "fontWeight": 700,
+                    "color": "#E7E9F7",
+                    "letterSpacing": 1,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 1
+                    },
+                    "id": "scene-03-text-6",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "UI  /  JSON COMPOSITION  /  PYTHON  /  FFmpeg  /  EDGE TTS  /  CLOUDFLARE",
+                    "x": "50%",
+                    "y": "87%",
+                    "fontSize": 18,
+                    "fontWeight": 600,
+                    "color": "#9BA3BD",
+                    "letterSpacing": 0.6,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 1.25
+                    },
+                    "id": "scene-03-text-7",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "scene-04",
+            "duration": 7,
+            "background": {
+                "base": "#070912",
+                "blobs": [
+                    "#311A62/35",
+                    "#124E5C/25"
+                ],
+                "speed": 0.18,
+                "size": 0.7
+            },
+            "camera": {
+                "zoom": [
+                    1,
+                    1.05
+                ]
+            },
+            "transition": {
+                "type": "wipe-right",
+                "duration": 0.6
+            },
+            "narration": {
+                "text": "Scenes, motion, effects, and timing—defined through structured data."
+            },
+            "elements": [
+                {
+                    "type": "rect",
+                    "x": "50%",
+                    "y": "51%",
+                    "width": 690,
+                    "height": 360,
+                    "radius": 16,
+                    "fill": "#0D1020",
+                    "stroke": "#454B6C",
+                    "strokeWidth": 1,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 0.15
+                    },
+                    "id": "scene-04-rect-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "{",
+                    "x": "22%",
+                    "y": "34%",
+                    "fontSize": 65,
+                    "fontWeight": 700,
+                    "color": "#8B5CF6",
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.25
+                    },
+                    "id": "scene-04-text-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "\"scene\":  \"intro\",",
+                    "x": "40%",
+                    "y": "34%",
+                    "fontSize": 27,
+                    "fontWeight": 500,
+                    "color": "#E6E9FF",
+                    "align": "left",
+                    "in": {
+                        "preset": "fade-left",
+                        "delay": 0.35
+                    },
+                    "id": "scene-04-text-3",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "\"duration\":  5,",
+                    "x": "40%",
+                    "y": "43%",
+                    "fontSize": 27,
+                    "fontWeight": 500,
+                    "color": "#22D3EE",
+                    "align": "left",
+                    "in": {
+                        "preset": "fade-left",
+                        "delay": 0.55
+                    },
+                    "id": "scene-04-text-4",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "\"motion\":  \"cinematic\",",
+                    "x": "40%",
+                    "y": "52%",
+                    "fontSize": 27,
+                    "fontWeight": 500,
+                    "color": "#C4B5FD",
+                    "align": "left",
+                    "in": {
+                        "preset": "fade-left",
+                        "delay": 0.75
+                    },
+                    "id": "scene-04-text-5",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "\"effects\":  [\"glow\", \"particles\"]",
+                    "x": "40%",
+                    "y": "61%",
+                    "fontSize": 27,
+                    "fontWeight": 500,
+                    "color": "#F0ABFC",
+                    "align": "left",
+                    "in": {
+                        "preset": "fade-left",
+                        "delay": 0.95
+                    },
+                    "id": "scene-04-text-6",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "}",
+                    "x": "78%",
+                    "y": "70%",
+                    "fontSize": 65,
+                    "fontWeight": 700,
+                    "color": "#8B5CF6",
+                    "in": {
+                        "preset": "fade",
+                        "delay": 1.15
+                    },
+                    "id": "scene-04-text-7",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "STRUCTURED INPUT  →  VISUAL OUTPUT",
+                    "x": "50%",
+                    "y": "82%",
+                    "fontSize": 20,
+                    "fontWeight": 700,
+                    "color": "#9BA3BD",
+                    "letterSpacing": 3,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 1.35
+                    },
+                    "id": "scene-04-text-8",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "scene-05",
+            "duration": 8,
+            "background": {
+                "base": "#080A14",
+                "blobs": [
+                    "#421D7B/50",
+                    "#0B6C78/35"
+                ],
+                "speed": 0.3,
+                "size": 0.9
+            },
+            "camera": {
+                "zoom": [
+                    1.06,
+                    0.98
+                ]
+            },
+            "transition": {
+                "type": "zoom",
+                "duration": 0.55
+            },
+            "narration": {
+                "text": "Turn simple instructions into rich visual experiences."
+            },
+            "elements": [
+                {
+                    "type": "particles",
+                    "mode": "sparkle",
+                    "count": 55,
+                    "colors": [
+                        "#8B5CF6",
+                        "#22D3EE",
+                        "#F4F4FF"
+                    ],
+                    "size": [
+                        1,
+                        4
+                    ],
+                    "speed": 0.6,
+                    "seed": 33,
+                    "id": "scene-05-particles-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "MOTION",
+                    "x": "25%",
+                    "y": "38%",
+                    "fontSize": 58,
+                    "fontWeight": 800,
+                    "color": "#F4F4FF",
+                    "glow": 8,
+                    "in": {
+                        "preset": "pop",
+                        "delay": 0.2
+                    },
+                    "id": "scene-05-text-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "LIGHT",
+                    "x": "50%",
+                    "y": "54%",
+                    "fontSize": 70,
+                    "fontWeight": 800,
+                    "color": "#22D3EE",
+                    "glow": 12,
+                    "in": {
+                        "preset": "mask-up",
+                        "delay": 0.5
+                    },
+                    "id": "scene-05-text-3",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "DEPTH",
+                    "x": "75%",
+                    "y": "38%",
+                    "fontSize": 58,
+                    "fontWeight": 800,
+                    "color": "#C4B5FD",
+                    "glow": 8,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 0.8
+                    },
+                    "id": "scene-05-text-4",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "line",
+                    "x": "25%",
+                    "y": "46%",
+                    "x2": "75%",
+                    "y2": "46%",
+                    "stroke": "#8B5CF6/70",
+                    "strokeWidth": 1,
+                    "progress": 1,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 1
+                    },
+                    "id": "scene-05-line-5",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "CAMERA  ·  TYPOGRAPHY  ·  PARTICLES  ·  TRANSITIONS",
+                    "x": "50%",
+                    "y": "78%",
+                    "fontSize": 20,
+                    "fontWeight": 600,
+                    "color": "#B5BED8",
+                    "letterSpacing": 2,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 1.2
+                    },
+                    "id": "scene-05-text-6",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "scene-06",
+            "duration": 6,
+            "background": {
+                "base": "#070912",
+                "blobs": [
+                    "#38206B/40",
+                    "#0C5967/30"
+                ],
+                "speed": 0.15,
+                "size": 0.8
+            },
+            "camera": {
+                "zoom": [
+                    1,
+                    1.03
+                ]
+            },
+            "transition": {
+                "type": "circle",
+                "duration": 0.65
+            },
+            "narration": {
+                "text": "Create once. Reproduce. Automate."
+            },
+            "elements": [
+                {
+                    "type": "rect",
+                    "x": "25%",
+                    "y": "51%",
+                    "width": 205,
+                    "height": 130,
+                    "radius": 16,
+                    "fill": "#131629",
+                    "stroke": "#8B5CF6",
+                    "strokeWidth": 2,
+                    "in": {
+                        "preset": "pop",
+                        "delay": 0.2
+                    },
+                    "id": "scene-06-rect-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "SOURCE",
+                    "x": "25%",
+                    "y": "51%",
+                    "fontSize": 34,
+                    "fontWeight": 800,
+                    "color": "#F4F4FF",
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.4
+                    },
+                    "id": "scene-06-text-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "ONE",
+                    "x": "25%",
+                    "y": "65%",
+                    "fontSize": 18,
+                    "fontWeight": 600,
+                    "color": "#A78BFA",
+                    "letterSpacing": 4,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.5
+                    },
+                    "id": "scene-06-text-3",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "line",
+                    "x": "38%",
+                    "y": "51%",
+                    "x2": "61%",
+                    "y2": "51%",
+                    "stroke": "#22D3EE",
+                    "strokeWidth": 3,
+                    "progress": 1,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.55
+                    },
+                    "id": "scene-06-line-4",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "rect",
+                    "x": "74%",
+                    "y": "40%",
+                    "width": 180,
+                    "height": 95,
+                    "radius": 12,
+                    "fill": "#131629",
+                    "stroke": "#22D3EE",
+                    "strokeWidth": 2,
+                    "in": {
+                        "preset": "pop",
+                        "delay": 0.75
+                    },
+                    "id": "scene-06-rect-5",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "rect",
+                    "x": "74%",
+                    "y": "62%",
+                    "width": 180,
+                    "height": 95,
+                    "radius": 12,
+                    "fill": "#131629",
+                    "stroke": "#8B5CF6",
+                    "strokeWidth": 2,
+                    "in": {
+                        "preset": "pop",
+                        "delay": 0.95
+                    },
+                    "id": "scene-06-rect-6",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "OUTPUT A",
+                    "x": "74%",
+                    "y": "40%",
+                    "fontSize": 24,
+                    "fontWeight": 700,
+                    "color": "#F4F4FF",
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.9
+                    },
+                    "id": "scene-06-text-7",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "OUTPUT B",
+                    "x": "74%",
+                    "y": "62%",
+                    "fontSize": 24,
+                    "fontWeight": 700,
+                    "color": "#F4F4FF",
+                    "in": {
+                        "preset": "fade",
+                        "delay": 1.1
+                    },
+                    "id": "scene-06-text-8",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "CREATE  →  REPRODUCE  →  AUTOMATE",
+                    "x": "50%",
+                    "y": "85%",
+                    "fontSize": 21,
+                    "fontWeight": 700,
+                    "color": "#AEB8D4",
+                    "letterSpacing": 2,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 1.3
+                    },
+                    "id": "scene-06-text-9",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "scene-07",
+            "duration": 5,
+            "background": {
+                "base": "#05060D",
+                "blobs": [
+                    "#4B217D/45",
+                    "#0A6371/30"
+                ],
+                "speed": 0.1,
+                "size": 0.8
+            },
+            "camera": {
+                "zoom": [
+                    1.05,
+                    1
+                ]
+            },
+            "transition": {
+                "type": "fade",
+                "duration": 0.7
+            },
+            "narration": {
+                "text": "Orphic. Where code becomes motion."
+            },
+            "elements": [
+                {
+                    "type": "particles",
+                    "mode": "bokeh",
+                    "count": 30,
+                    "colors": [
+                        "#8B5CF6",
+                        "#22D3EE"
+                    ],
+                    "size": [
+                        2,
+                        8
+                    ],
+                    "speed": 0.2,
+                    "seed": 44,
+                    "id": "scene-07-particles-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "ORPHIC",
+                    "x": "50%",
+                    "y": "44%",
+                    "fontSize": 105,
+                    "fontWeight": 800,
+                    "color": "#FFFFFF",
+                    "letterSpacing": 8,
+                    "glow": {
+                        "blur": 26,
+                        "color": "#8B5CF6"
+                    },
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "letter",
+                        "stagger": 0.05,
+                        "duration": 0.8,
+                        "delay": 0.25
+                    },
+                    "id": "scene-07-text-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "line",
+                    "x": "37%",
+                    "y": "58%",
+                    "x2": "63%",
+                    "y2": "58%",
+                    "stroke": {
+                        "gradient": [
+                            "#8B5CF6",
+                            "#22D3EE"
+                        ]
+                    },
+                    "strokeWidth": 2,
+                    "progress": 1,
+                    "in": {
+                        "preset": "stretch",
+                        "delay": 0.7
+                    },
+                    "id": "scene-07-line-3",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "text",
+                    "content": "WHERE CODE BECOMES MOTION",
+                    "x": "50%",
+                    "y": "67%",
+                    "fontSize": 23,
+                    "fontWeight": 600,
+                    "color": "#C2C8E0",
+                    "letterSpacing": 5,
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 0.9
+                    },
+                    "id": "scene-07-text-4",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        }
+    ],
+    "width": 1920,
+    "height": 1080,
+    "fonts": [],
+    "audio": [
+        {
+            "src": "assets/music/jesse-keller-lucky-acoustic-ea4ef155.mp3",
+            "music": true,
+            "start": 0,
+            "volume": 0.35,
+            "fadeIn": 1.5,
+            "fadeOut": 2.5,
+            "loop": true,
+            "duck": 0.35,
+            "title": "Lucky Acoustic",
+            "creator": "Jesse Keller",
+            "license": "CC BY 3.0",
+            "credit": "\"Lucky Acoustic\" by Jesse Keller is licensed under CC BY 3.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/3.0/.",
+            "page": "https://www.jamendo.com/track/1540859"
+        }
+    ]
 }

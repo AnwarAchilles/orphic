@@ -7,6 +7,7 @@ Programmatic video framework: JSON composition → browser canvas engine → FFm
 - **ExuraPHP** (`lib/exura/exura.php`, vendored): HTTP API, `Exura::module(method, route, fn)`, JSON with `data`.
 - **ExuraJS / ExuraCSS** (`src/vessel/`, installed by `php exura setup`): Studio UI modules (`Exura.module(function name(){})` + `<exura-name>` templates, `{{x}}` escaped, `{{{x}}}` raw) and attribute styling.
 - No Node/Playwright (removed on purpose). No Motion / anime.js: they drive DOM in real time; the engine needs closed-form, seekable values per frame, so easings (incl. cubic-bezier/steps), stagger and presets are implemented natively in orphic.js.
+- **GSAP** is the exception because it can be seeked: `dist/assets/gsap/gsap.min.js` (3.12.5, tracked, NOT bundled; loaded by script tag on first use) + the layer `src/vessel/gsap.js` (bundled after orphic.js) = an engine plugin (`Orphic.use({load, scene, element})`, hooks in Engine.load / drawScene / evaluate). Element `gsap` (time from el.start) and scene `gsap` (steps with `target` ids) → paused timelines on one proxy object per element, `seek(t, true)` per frame, `lazy:false`, no callbacks; driven keys overwrite props after `animation`; keepSafe skips GSAP-moved x/y. PHP validates in `Composition::gsapErrors`.
 
 ## Layout
 ```
@@ -31,7 +32,7 @@ src/                      THE WEB — edit here, then `php cast build` (Rune Cra
 dist/                     web root, BUILT (git-ignored, run php cast build): index.php = UI (vessel css/js + src/index.*), api.php = vessel exura.php + src/api.php;
                           dist/assets/ = user media, narration (git-ignored), music (git-ignored)
 exura                     runite: installs Exura into src/vessel/ (EXURA_DIST)
-storage/examples/         hello-orphic, orphic-intro (narration), travel-reel (portrait, images+video), cinematic-trailer (video, grade, lens), templates-showcase — tracked in git; `cast seed` copies them into storage/compositions
+storage/examples/         hello-orphic, orphic-intro (narration), travel-reel (portrait, images+video), cinematic-trailer (video, grade, lens), templates-showcase, gsap-showcase — tracked in git; `cast seed` copies them into storage/compositions
 COMPOSITION.md            the composition format (root; there is no docs/)
 JOURNEY.md                the DEVNEET journey (devneet-id/lore covenant/journey.md): add an entry on every difficulty / milestone, oldest first, agent entries marked
 storage/ (compositions, stories, renders), dist/assets/narration|music|media/remote|proxy, @liberation/, .echoes/   git-ignored

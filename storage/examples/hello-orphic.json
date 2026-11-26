@@ -1,86 +1,269 @@
 {
     "id": "hello-orphic",
-    "title": "Hello Orphic",
+    "title": "ORPHIC ― Hello",
     "format": "landscape",
     "fps": 30,
-    "theme": "midnight",
     "background": "$bg",
     "overlay": {
-        "grain": 0.05,
-        "vignette": 0.45
+        "grain": 0.07,
+        "vignette": 0.42,
+        "scanlines": 0.12,
+        "letterbox": 0.035
+    },
+    "lens": {
+        "bloom": 0.5,
+        "aberration": 1.1,
+        "flare": {
+            "x": 0.5,
+            "y": 0.3,
+            "amount": 0.35,
+            "color": "$accent"
+        },
+        "leak": 0.2
     },
     "styles": {
         "title": {
             "type": "text",
             "fontSize": 150,
             "fontWeight": 800,
-            "letterSpacing": -2
+            "letterSpacing": -3
         },
         "label": {
             "type": "text",
-            "fontSize": 34,
+            "fontSize": 30,
             "fontWeight": 600,
             "color": "$primary",
             "letterSpacing": 8,
             "transform": "uppercase"
+        },
+        "micro": {
+            "type": "text",
+            "fontSize": 20,
+            "fontWeight": 500,
+            "color": "$muted",
+            "letterSpacing": 3
         }
     },
     "scenes": [
         {
-            "id": "intro",
+            "id": "intro-v2",
             "duration": 4,
             "background": {
                 "base": "$bg",
                 "blobs": [
-                    "$primary/60",
+                    "$primary/65",
                     "$accent/50",
                     "$surface"
-                ]
+                ],
+                "speed": 0.7,
+                "size": 1.1
             },
             "camera": {
                 "zoom": [
                     1,
-                    1.06
-                ]
+                    1.085
+                ],
+                "x": [
+                    0,
+                    -12
+                ],
+                "y": [
+                    0,
+                    8
+                ],
+                "rotation": [
+                    0,
+                    0.25
+                ],
+                "easing": "easeInOutSine"
+            },
+            "transition": {
+                "type": "zoom",
+                "duration": 0.45,
+                "easing": "easeOutCubic"
+            },
+            "overlay": {
+                "grain": 0.07,
+                "vignette": 0.4,
+                "scanlines": 0.08
+            },
+            "grade": {
+                "preset": "teal-orange",
+                "amount": 0.35
+            },
+            "lens": {
+                "bloom": 0.55,
+                "aberration": 1,
+                "flare": {
+                    "x": 0.72,
+                    "y": 0.26,
+                    "amount": 0.45,
+                    "color": "$primary"
+                },
+                "leak": 0.22
             },
             "elements": [
                 {
                     "type": "particles",
+                    "id": "bokeh",
                     "mode": "bokeh",
                     "colors": [
                         "$primary",
-                        "$accent"
+                        "$accent",
+                        "$text"
                     ],
-                    "count": 14
+                    "count": 22,
+                    "size": [
+                        2,
+                        9
+                    ],
+                    "speed": 0.45,
+                    "blend": "screen",
+                    "x": "50%",
+                    "y": "50%",
+                    "width": 1600,
+                    "height": 900,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "particles",
+                    "id": "sparkles",
+                    "mode": "sparkle",
+                    "colors": [
+                        "$text",
+                        "$primary"
+                    ],
+                    "count": 26,
+                    "size": [
+                        1,
+                        3
+                    ],
+                    "speed": 0.8,
+                    "blend": "screen",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "rect",
+                    "id": "frame",
+                    "x": "50%",
+                    "y": "50%",
+                    "width": 1660,
+                    "height": 850,
+                    "fill": "none",
+                    "stroke": "$primary/30",
+                    "strokeWidth": 1,
+                    "in": {
+                        "preset": "fade",
+                        "duration": 0.7
+                    },
+                    "animation": [
+                        {
+                            "opacity": [
+                                0.3,
+                                0.65
+                            ],
+                            "duration": 3.5,
+                            "loop": "breathe",
+                            "yoyo": true
+                        }
+                    ],
+                    "start": 0
+                },
+                {
+                    "type": "line",
+                    "id": "topline",
+                    "x": "15%",
+                    "y": "22%",
+                    "x2": "85%",
+                    "y2": "22%",
+                    "stroke": "$accent/55",
+                    "strokeWidth": 1,
+                    "progress": 0,
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.15
+                    },
+                    "animation": [
+                        {
+                            "progress": [
+                                0,
+                                1
+                            ],
+                            "duration": 1.1,
+                            "delay": 0.15
+                        }
+                    ],
+                    "start": 0
                 },
                 {
                     "style": "label",
-                    "content": "Programmatic video",
+                    "id": "kicker",
+                    "content": "PROGRAMMATIC VIDEO · ORPHIC",
                     "x": "50%",
-                    "y": "36%",
+                    "y": "35%",
                     "in": {
                         "preset": "fade-up",
-                        "delay": 0.2
-                    }
+                        "delay": 0.15,
+                        "duration": 0.5
+                    },
+                    "loop": {
+                        "preset": "float",
+                        "duration": 2.2
+                    },
+                    "start": 0,
+                    "animation": []
                 },
                 {
                     "style": "title",
+                    "id": "headline",
                     "content": "Hello, World!",
                     "x": "50%",
                     "y": "50%",
                     "in": {
                         "preset": "mask-up",
                         "split": "word",
-                        "delay": 0.4
+                        "delay": 0.35,
+                        "duration": 0.7,
+                        "stagger": 0.12
                     },
-                    "out": "fade"
+                    "out": {
+                        "preset": "fade",
+                        "duration": 0.25
+                    },
+                    "shadow": {
+                        "color": "$primary/60",
+                        "blur": 28,
+                        "x": 0,
+                        "y": 0
+                    },
+                    "glow": {
+                        "blur": 24,
+                        "color": "$accent"
+                    },
+                    "animation": [
+                        {
+                            "scale": [
+                                1,
+                                1.015,
+                                1
+                            ],
+                            "duration": 2.3,
+                            "delay": 1.1,
+                            "loop": true,
+                            "yoyo": true
+                        }
+                    ],
+                    "start": 0
                 },
                 {
                     "type": "rect",
+                    "id": "underline",
                     "x": "50%",
                     "y": "62%",
-                    "width": 220,
-                    "height": 8,
+                    "width": 260,
+                    "height": 7,
                     "radius": 4,
                     "fill": {
                         "gradient": [
@@ -90,10 +273,148 @@
                     },
                     "in": {
                         "preset": "stretch",
-                        "delay": 0.9
-                    }
+                        "delay": 0.75,
+                        "duration": 0.5
+                    },
+                    "glow": 14,
+                    "animation": [
+                        {
+                            "width": [
+                                260,
+                                330,
+                                260
+                            ],
+                            "duration": 2,
+                            "delay": 1.2,
+                            "loop": true,
+                            "yoyo": true
+                        }
+                    ],
+                    "start": 0
+                },
+                {
+                    "type": "circle",
+                    "id": "orbit-a",
+                    "x": "28%",
+                    "y": "50%",
+                    "radius": 5,
+                    "fill": "$primary",
+                    "glow": 16,
+                    "in": {
+                        "preset": "pop",
+                        "delay": 0.6
+                    },
+                    "animation": [
+                        {
+                            "x": [
+                                "28%",
+                                "31%",
+                                "28%"
+                            ],
+                            "y": [
+                                "50%",
+                                "44%",
+                                "50%"
+                            ],
+                            "duration": 2.4,
+                            "loop": true,
+                            "yoyo": true
+                        }
+                    ],
+                    "start": 0
+                },
+                {
+                    "type": "circle",
+                    "id": "orbit-b",
+                    "x": "72%",
+                    "y": "50%",
+                    "radius": 4,
+                    "fill": "$accent",
+                    "glow": 18,
+                    "in": {
+                        "preset": "pop",
+                        "delay": 0.8
+                    },
+                    "animation": [
+                        {
+                            "x": [
+                                "72%",
+                                "69%",
+                                "72%"
+                            ],
+                            "y": [
+                                "50%",
+                                "56%",
+                                "50%"
+                            ],
+                            "duration": 2.7,
+                            "loop": true,
+                            "yoyo": true
+                        }
+                    ],
+                    "start": 0
+                },
+                {
+                    "type": "star",
+                    "id": "starburst",
+                    "x": "50%",
+                    "y": "70%",
+                    "radius": 9,
+                    "points": 4,
+                    "innerRadius": 2,
+                    "fill": "$text",
+                    "glow": 12,
+                    "in": {
+                        "preset": "spin-in",
+                        "delay": 1.05
+                    },
+                    "animation": [
+                        {
+                            "rotation": [
+                                0,
+                                90,
+                                180,
+                                270,
+                                360
+                            ],
+                            "duration": 3,
+                            "loop": true
+                        }
+                    ],
+                    "start": 0
+                },
+                {
+                    "style": "micro",
+                    "id": "signature",
+                    "content": "AETHER · MOTION · STORY",
+                    "x": "50%",
+                    "y": "78%",
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 1.05,
+                        "duration": 0.45
+                    },
+                    "opacity": 0.8,
+                    "start": 0,
+                    "animation": []
                 }
-            ]
+            ],
+            "narration": {
+                "text": "Hello World"
+            }
         }
-    ]
+    ],
+    "width": 1920,
+    "height": 1080,
+    "fonts": [],
+    "audio": [],
+    "narrator": {
+        "engine": "edge",
+        "lang": "id-ID",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "delay": 0.3
+    }
 }

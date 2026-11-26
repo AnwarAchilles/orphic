@@ -251,6 +251,61 @@ class Composition
     return $tracks;
   }
 
+  /**
+   * Errors of a `gsap` list (element or scene, see src/vessel/gsap.js): steps with one of to / from / fromTo / set
+   * (or a label alone), `at` a number or a GSAP position string; scene steps name a `target` element id.
+   */
+  private static function gsapErrors($steps, string $path, ?array $ids = null): array
+  {
+    if (is_array($steps) && self::isAssoc($steps)) {
+      $steps = [$steps];
+    }
+    if (!is_array($steps)) {
+      return ["$path.gsap must be a list of steps, e.g. [{\"to\": {\"x\": 400}, \"duration\": 1, \"ease\": \"power2.out\"}]"];
+    }
+    $errors = [];
+    foreach ($steps as $k => $step) {
+      $q = "$path.gsap[$k]";
+      if (!is_array($step) || !self::isAssoc($step)) {
+        $errors[] = "$q must be an object";
+        continue;
+      }
+      $verbs = array_values(array_intersect(['to', 'from', 'fromTo', 'set'], array_keys($step)));
+      if (!$verbs && empty($step['label'])) {
+        $errors[] = "$q needs to, from, fromTo or set (or a label)";
+      }
+      foreach (['to', 'from', 'set'] as $verb) {
+        if (isset($step[$verb]) && (!is_array($step[$verb]) || ($step[$verb] !== [] && !self::isAssoc($step[$verb])))) {
+          $errors[] = "$q.$verb must be an object of properties, e.g. {\"x\": 400, \"opacity\": 1}";
+        }
+      }
+      if (isset($step['fromTo']) && !(is_array($step['fromTo']) && count($step['fromTo']) === 2 && !self::isAssoc($step['fromTo']))) {
+        $errors[] = "$q.fromTo must be [from, to], two objects of properties";
+      }
+      if (isset($step['at']) && !is_numeric($step['at']) && !is_string($step['at'])) {
+        $errors[] = "$q.at must be seconds or a GSAP position (\"<\", \"+=0.3\", a label)";
+      }
+      if (isset($step['duration']) && (!is_numeric($step['duration']) || $step['duration'] < 0)) {
+        $errors[] = "$q.duration must be a number of seconds ≥ 0";
+      }
+      if (isset($step['ease']) && !is_string($step['ease'])) {
+        $errors[] = "$q.ease must be a name, e.g. \"power2.out\", \"back.out(1.7)\" or \"easeOutCubic\"";
+      }
+      if ($ids !== null && $verbs) {
+        $targets = (array) ($step['target'] ?? []);
+        if (!$targets) {
+          $errors[] = "$q.target is required in a scene: the element id (or a list of ids) the step moves";
+        }
+        foreach ($targets as $t) {
+          if (!in_array((string) $t, $ids, true)) {
+            $errors[] = "$q.target \"$t\" is not an element id of this scene (give the element an \"id\")";
+          }
+        }
+      }
+    }
+    return $errors;
+  }
+
   /** Errors of the voice settings of a scene narration or a timeline voice. */
   private static function voiceErrors(array $n, string $path): array
   {
@@ -365,6 +420,9 @@ class Composition
         }
       }
 
+      if (isset($scene['gsap'])) {
+        $errors = array_merge($errors, self::gsapErrors($scene['gsap'], $p, array_map(fn($el) => (string) ($el['id'] ?? ''), $scene['elements'] ?? [])));
+      }
       foreach ($scene['elements'] ?? [] as $j => $el) {
         $q = "$p.elements[$j]";
         $el = self::styled($el, $c['styles'] ?? []);
@@ -420,6 +478,9 @@ class Composition
         }
         if (isset($el['duration']) && (!is_numeric($el['duration']) || $el['duration'] <= 0)) {
           $errors[] = "$q.duration must be a positive number (seconds)";
+        }
+        if (isset($el['gsap'])) {
+          $errors = array_merge($errors, self::gsapErrors($el['gsap'], $q));
         }
         foreach ($el['animation'] ?? [] as $k => $anim) {
           $r = "$q.animation[$k]";
@@ -784,6 +845,13 @@ class Composition
           . 'More than two values = evenly spaced keyframes; colors interpolate. Properties: ' . implode(', ', self::ANIMATABLE),
         'easing' => array_merge(self::EASINGS, ['cubic-bezier(a, b, c, d)', 'steps(n)']),
         'spring' => '{stiffness: 100, damping: 12, mass: 1} when easing is "spring"',
+        'gsap' => 'GSAP timelines (frame-exact: built paused, seeked per frame). On an element: "gsap": [steps], time 0 = element start. '
+          . 'On a scene: "gsap": [steps with "target": element id or [ids]], time 0 = scene start — for choreography in one scene '
+          . '(open a box, nudge it, close it, then the next). A step: {to | from | fromTo: [from, to] | set: {props}, duration, ease, at, repeat, '
+          . 'yoyo, repeatDelay, stagger, target, label}. Steps follow each other; "at": seconds, "<" (with the previous), "+=0.3", or a label. '
+          . 'Props: any element property (x, y, width, height, opacity, rotation, scale, radius, blur, progress, fontSize, fill, stroke, color, …), '
+          . '"60%", "+=100", "$accent". Ease: GSAP names ("power3.out", "back.out(1.7)", "elastic.out(1, 0.4)", "expo.inOut", "steps(6)", "none") '
+          . 'or Orphic easings. GSAP wins over "animation" for the same property',
       ],
       'example' => self::example(),
     ];

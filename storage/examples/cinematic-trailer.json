@@ -1,63 +1,272 @@
 {
-  "id": "cinematic-trailer",
-  "title": "Cinematic Trailer",
-  "format": "landscape",
-  "fps": 24,
-  "background": "#000000",
-  "fonts": ["Cinzel", "Inter"],
-  "grade": "cinema",
-  "lens": { "bloom": 0.3, "aberration": 1.5 },
-  "overlay": { "letterbox": 0.11, "grain": 0.07, "vignette": 0.55 },
-  "styles": {
-    "card": { "type": "text", "fontFamily": "Cinzel", "fontSize": 84, "fontWeight": 600, "letterSpacing": 18, "color": "#f3ece0", "transform": "uppercase" },
-    "small": { "type": "text", "fontFamily": "Inter", "fontSize": 26, "fontWeight": 500, "letterSpacing": 12, "color": "#c9bfae", "transform": "uppercase" }
-  },
-  "scenes": [
-    {
-      "id": "cold-open",
-      "duration": 3.5,
-      "transition": { "type": "fade", "duration": 1.2 },
-      "camera": { "zoom": [1.06, 1], "easing": "easeOutSine" },
-      "elements": [
-        { "type": "video", "src": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_1MB.mp4",
-          "x": "50%", "y": "50%", "width": 1920, "height": 1080, "fit": "cover", "speed": 0.5 },
-        { "style": "small", "content": "This summer", "x": "50%", "y": "50%", "in": { "preset": "fade", "delay": 0.8, "duration": 1.2 }, "out": { "preset": "fade", "duration": 0.8 } }
-      ]
+    "id": "cinematic-trailer",
+    "title": "ORPHIC ― Cinematic Trailer",
+    "format": "landscape",
+    "fps": 24,
+    "background": "#000000",
+    "fonts": [
+        "Cinzel",
+        "Inter"
+    ],
+    "grade": "cinema",
+    "lens": {
+        "bloom": 0.3,
+        "aberration": 1.5
     },
-    {
-      "id": "card-1",
-      "duration": 3,
-      "transition": { "type": "dip", "duration": 0.8 },
-      "lens": { "flare": { "x": "72%", "y": "40%", "amount": 0.9, "color": "#ffcf8a" } },
-      "elements": [
-        { "style": "card", "content": "One forest", "x": "50%", "y": "50%", "in": { "preset": "blur-in", "duration": 1.4 }, "out": { "preset": "fade", "duration": 0.6 } }
-      ]
+    "overlay": {
+        "letterbox": 0.11,
+        "grain": 0.07,
+        "vignette": 0.55
     },
-    {
-      "id": "valley",
-      "duration": 4,
-      "transition": { "type": "blur", "duration": 0.8 },
-      "camera": { "zoom": [1, 1.1], "x": [0, -40] },
-      "elements": [
-        { "type": "image", "src": "https://picsum.photos/id/1036/1920/1080", "x": "50%", "y": "50%", "width": 1920, "height": 1080, "fit": "cover" },
-        { "style": "small", "content": "where nothing is as it seems", "x": "50%", "y": "72%", "in": { "preset": "fade-up", "delay": 0.6, "duration": 1.2 } }
-      ]
+    "styles": {
+        "card": {
+            "type": "text",
+            "fontFamily": "Cinzel",
+            "fontSize": 84,
+            "fontWeight": 600,
+            "letterSpacing": 18,
+            "color": "#f3ece0",
+            "transform": "uppercase"
+        },
+        "small": {
+            "type": "text",
+            "fontFamily": "Inter",
+            "fontSize": 26,
+            "fontWeight": 500,
+            "letterSpacing": 12,
+            "color": "#c9bfae",
+            "transform": "uppercase"
+        }
     },
-    {
-      "id": "title",
-      "duration": 4.5,
-      "transition": { "type": "dip", "duration": 1 },
-      "grade": { "preset": "cinema", "amount": 1, "contrast": 1.2 },
-      "lens": { "leak": 0.35, "bloom": 0.4 },
-      "elements": [
-        { "type": "particles", "mode": "float", "colors": ["#ffd9a0"], "count": 50, "size": [1, 2.5], "speed": 18 },
-        { "style": "card", "content": "Bunny", "x": "50%", "y": "47%", "fontSize": 170, "letterSpacing": 40,
-          "in": { "preset": "fade", "split": "letter", "stagger": 0.12, "duration": 1.2 } },
-        { "type": "line", "x": "38%", "y": "58%", "x2": "62%", "y2": "58%", "stroke": "#c9bfae", "strokeWidth": 2,
-          "animation": { "progress": [0, 1], "delay": 1.2, "duration": 1.4, "easing": "easeInOutCubic" } },
-        { "style": "small", "content": "Only in theatres", "x": "50%", "y": "64%", "in": { "preset": "fade", "delay": 1.8, "duration": 1 } }
-      ]
+    "scenes": [
+        {
+            "id": "cold-open",
+            "duration": 3.5,
+            "transition": {
+                "type": "fade",
+                "duration": 1.2
+            },
+            "camera": {
+                "zoom": [
+                    1.06,
+                    1
+                ],
+                "easing": "easeOutSine"
+            },
+            "elements": [
+                {
+                    "type": "video",
+                    "src": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_1MB.mp4",
+                    "x": "50%",
+                    "y": "50%",
+                    "width": 1920,
+                    "height": 1080,
+                    "fit": "cover",
+                    "speed": 0.5,
+                    "id": "cold-open-video-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "style": "small",
+                    "content": "This summer",
+                    "x": "50%",
+                    "y": "50%",
+                    "in": {
+                        "preset": "fade",
+                        "delay": 0.8,
+                        "duration": 1.2
+                    },
+                    "out": {
+                        "preset": "fade",
+                        "duration": 0.8
+                    },
+                    "id": "cold-open-el-2",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "card-1",
+            "duration": 3,
+            "transition": {
+                "type": "dip",
+                "duration": 0.8
+            },
+            "lens": {
+                "flare": {
+                    "x": "72%",
+                    "y": "40%",
+                    "amount": 0.9,
+                    "color": "#ffcf8a"
+                }
+            },
+            "elements": [
+                {
+                    "style": "card",
+                    "content": "One forest",
+                    "x": "50%",
+                    "y": "50%",
+                    "in": {
+                        "preset": "blur-in",
+                        "duration": 1.4
+                    },
+                    "out": {
+                        "preset": "fade",
+                        "duration": 0.6
+                    },
+                    "id": "card-1-el-1",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "valley",
+            "duration": 4,
+            "transition": {
+                "type": "blur",
+                "duration": 0.8
+            },
+            "camera": {
+                "zoom": [
+                    1,
+                    1.1
+                ],
+                "x": [
+                    0,
+                    -40
+                ]
+            },
+            "elements": [
+                {
+                    "type": "image",
+                    "src": "https://picsum.photos/id/1036/1920/1080",
+                    "x": "50%",
+                    "y": "50%",
+                    "width": 1920,
+                    "height": 1080,
+                    "fit": "cover",
+                    "id": "valley-image-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "style": "small",
+                    "content": "where nothing is as it seems",
+                    "x": "50%",
+                    "y": "72%",
+                    "in": {
+                        "preset": "fade-up",
+                        "delay": 0.6,
+                        "duration": 1.2
+                    },
+                    "id": "valley-el-2",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        },
+        {
+            "id": "title",
+            "duration": 4.5,
+            "transition": {
+                "type": "dip",
+                "duration": 1
+            },
+            "grade": {
+                "preset": "cinema",
+                "amount": 1,
+                "contrast": 1.2
+            },
+            "lens": {
+                "leak": 0.35,
+                "bloom": 0.4
+            },
+            "elements": [
+                {
+                    "type": "particles",
+                    "mode": "float",
+                    "colors": [
+                        "#ffd9a0"
+                    ],
+                    "count": 50,
+                    "size": [
+                        1,
+                        2.5
+                    ],
+                    "speed": 18,
+                    "id": "title-particles-1",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "style": "card",
+                    "content": "Bunny",
+                    "x": "50%",
+                    "y": "47%",
+                    "fontSize": 170,
+                    "letterSpacing": 40,
+                    "in": {
+                        "preset": "fade",
+                        "split": "letter",
+                        "stagger": 0.12,
+                        "duration": 1.2
+                    },
+                    "id": "title-el-2",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "type": "line",
+                    "x": "38%",
+                    "y": "58%",
+                    "x2": "62%",
+                    "y2": "58%",
+                    "stroke": "#c9bfae",
+                    "strokeWidth": 2,
+                    "animation": [
+                        {
+                            "progress": [
+                                0,
+                                1
+                            ],
+                            "delay": 1.2,
+                            "duration": 1.4,
+                            "easing": "easeInOutCubic"
+                        }
+                    ],
+                    "id": "title-line-3",
+                    "start": 0
+                },
+                {
+                    "style": "small",
+                    "content": "Only in theatres",
+                    "x": "50%",
+                    "y": "64%",
+                    "in": {
+                        "preset": "fade",
+                        "delay": 1.8,
+                        "duration": 1
+                    },
+                    "id": "title-el-4",
+                    "start": 0,
+                    "animation": []
+                }
+            ]
+        }
+    ],
+    "audio": [],
+    "width": 1920,
+    "height": 1080,
+    "narrator": {
+        "engine": "edge",
+        "lang": "id-ID",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "delay": 0.3
     }
-  ],
-  "audio": []
 }

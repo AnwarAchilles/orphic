@@ -290,6 +290,47 @@ Fine control, an object or a list of objects:
 - `loop: true` repeats, `yoyo: true` reverses every other round.
 - Animatable: `x y width height opacity rotation scale scaleX scaleY radius blur fill stroke strokeWidth color fontSize x2 y2 progress letterSpacing innerRadius glow`.
 
+## GSAP
+
+[GSAP](https://gsap.com) timelines for motion with several steps — sequences, labels, overlaps, staggers and GSAP's eases. Every timeline is built **paused** and seeked to the frame time, so the export stays frame-exact. GSAP lives in `dist/assets/gsap/gsap.min.js` and loads only when a composition uses `gsap` (the layer is `src/vessel/gsap.js`).
+
+**On an element** — steps on that element, time 0 = the element `start`:
+
+```json
+{ "id": "box", "type": "rect", "x": "50%", "y": "50%", "width": 160, "height": 160, "radius": 18, "fill": "$primary",
+  "gsap": [
+    { "from": { "scale": 0, "rotation": -90 }, "duration": 0.6, "ease": "back.out(1.7)" },
+    { "to": { "width": 420, "fill": "$accent" }, "duration": 0.5, "ease": "power2.inOut", "at": "+=0.4" },
+    { "to": { "x": "+=120" }, "duration": 0.3, "ease": "power1.inOut", "repeat": 3, "yoyo": true },
+    { "to": { "opacity": 0, "scale": 0.6 }, "duration": 0.4, "ease": "power2.in", "at": 3 }
+  ] }
+```
+
+**On a scene** — steps with a `target` (an element id or a list), time 0 = the scene start: one script for several elements (open box 1, nudge it, close it, then box 2…):
+
+```json
+"gsap": [
+  { "label": "open", "at": 0.5 },
+  { "target": "lid", "to": { "y": "-=140", "rotation": -20 }, "duration": 0.5, "ease": "power3.out", "at": "open" },
+  { "target": "gift", "from": { "scale": 0, "opacity": 0 }, "duration": 0.6, "ease": "elastic.out(1, 0.5)", "at": "<0.2" },
+  { "target": ["star-1", "star-2", "star-3"], "from": { "opacity": 0, "y": "+=40" }, "duration": 0.4, "stagger": 0.1 },
+  { "target": "lid", "to": { "y": "+=140", "rotation": 0 }, "duration": 0.4, "ease": "power2.in", "at": "+=1" }
+]
+```
+
+| Key | Notes |
+|---|---|
+| `to` / `from` / `set` | an object of properties; `fromTo: [from, to]` (or `from` + `to` together) |
+| `duration` | seconds (GSAP default 0.5) |
+| `ease` | GSAP: `none`, `power1`–`power4`, `sine`, `expo`, `circ`, `back`, `elastic`, `bounce` + `.in` / `.out` / `.inOut`, `back.out(1.7)`, `elastic.out(1, 0.4)`, `steps(6)` — or an Orphic easing (`easeOutBack`, `cubic-bezier(…)`) |
+| `at` | when: seconds, `"<"` (with the previous step), `"<0.2"`, `"+=0.3"` (after a gap), `"-=0.2"` (overlap), a label, `"label+=0.5"`. Without `at`, a step starts when the previous one ends |
+| `label` | names a moment: `{ "label": "open", "at": 1 }` |
+| `repeat`, `yoyo`, `repeatDelay` | GSAP repeats (`-1` = until the element / scene ends) |
+| `stagger` | seconds between the targets of one step |
+| `target` | scene steps only: element id(s) of this scene (give elements an `id`) |
+
+Properties: any element property — numbers, `"60%"` (like the element), relative `"+=100"`, colors for `fill` / `stroke` / `color` (tokens like `"$accent"` work). Start values are the element's own; GSAP wins over `animation` for the same property. Elements made by a scene `template` have ids such as `<scene>-<template>-1`, but only your own elements can be checked by the server — target those.
+
 ## Tips for a good-looking video
 
 - One theme, tokens everywhere; repeated looks in `styles`.

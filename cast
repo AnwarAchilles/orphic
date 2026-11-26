@@ -77,7 +77,8 @@ Chanter::cast('build', function () {
     Crafter::seed('DIST', __DIR__ . '/dist/index.php');
     Crafter::seed('TYPE', 'plain');
     Crafter::seed('LANGUAGE', ['html', 'css', 'js', 'php']);
-    foreach (['vessel/exura.css', 'vessel/exura.theme.css', 'vessel/exura.js', 'vessel/orphic.js',
+    // vessel/gsap.js is the GSAP layer of the engine (GSAP itself stays in dist/assets/gsap/, loaded when a composition uses it)
+    foreach (['vessel/exura.css', 'vessel/exura.theme.css', 'vessel/exura.js', 'vessel/orphic.js', 'vessel/gsap.js',
       'index.head.html', 'index.html', 'index.css', 'index.js', 'index.php'] as $file) {
       Crafter::shard(__DIR__ . '/src/' . $file);
     }
@@ -688,7 +689,7 @@ Chanter::cast('lint', function () {
   $files = array_merge(
     [__FILE__, __DIR__ . '/src/index.php', __DIR__ . '/src/api.php', __DIR__ . '/dist/index.php', __DIR__ . '/dist/api.php'],
     glob(__DIR__ . '/core/*.php') ?: [], glob(__DIR__ . '/core/*/*.php') ?: [],
-    [__DIR__ . '/src/index.js', __DIR__ . '/src/vessel/orphic.js']
+    [__DIR__ . '/src/index.js', __DIR__ . '/src/vessel/orphic.js', __DIR__ . '/src/vessel/gsap.js']
   );
   $node = trim((string) shell_exec(PHP_OS_FAMILY === 'Windows' ? 'where node 2>NUL' : 'command -v node 2>/dev/null')) !== '';
   $failed = 0;
