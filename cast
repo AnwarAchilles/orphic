@@ -104,7 +104,7 @@ Chanter::cast('build', function () {
  *   php cast mcp                       MCP server over stdio (for Claude Desktop, Claude Code, ...)
  *   php cast mcp-config                print the MCP client configuration for this machine
  *   php cast new --id=my-video         create a composition from the starter example
- *   php cast seed                      copy examples/*.json into storage/compositions
+ *   php cast seed                      copy storage/examples/*.json into storage/compositions
  *   php cast list                      list saved compositions
  *   php cast validate --file=x.json    check a composition file
  *   php cast ffmpeg --install          fetch FFmpeg into @liberation/ (Rune Liberation)
@@ -220,7 +220,7 @@ Chanter::cast('new --id --title --format --width --height --fps', function () {
 }, 'Create a composition from the starter example (--id= --title= --format=landscape|portrait|instagram|square|… --fps=)');
 
 Chanter::cast('seed --force', function () {
-  foreach (glob(__DIR__ . '/examples/*.json') as $file) {
+  foreach (glob(__DIR__ . '/storage/examples/*.json') ?: [] as $file) {
     $c = json_decode(file_get_contents($file), true);
     $id = Composition::slug($c['id'] ?? basename($file, '.json'));
     if (Store::has($id) && !Chanter::spell('force')) {
@@ -232,7 +232,7 @@ Chanter::cast('seed --force', function () {
       ? "{{color-danger}}{{icon-warning}} $id: " . implode('; ', $errors) . "{{nl}}"
       : "{{color-success}}{{icon-success}} $id{{nl}}");
   }
-}, 'Copy examples/*.json into storage/compositions (--force to overwrite)');
+}, 'Copy storage/examples/*.json into storage/compositions (--force to overwrite)');
 
 Chanter::cast('list', function () {
   $list = Store::all();
@@ -758,7 +758,9 @@ Chanter::cast('voice --install --test', function () {
   Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} VOICE {{color-secondary}}neural voices with edge-tts{{color-end}}{{nl}}{{nl}}");
 
   if (Chanter::spell('install')) {
-    if (!EdgeTts::python() && ($url = orphic_python_url())) {
+    // Windows: always keep Python in @liberation (never pip into whatever python is first on PATH);
+    // ORPHIC_PYTHON still wins when set
+    if (!getenv('ORPHIC_PYTHON') && !Liberation::find('python', 'python') && ($url = orphic_python_url())) {
       Whisper::echo(" {{color-secondary}}fetching a portable Python through Rune Liberation{{color-end}}{{nl}}");
       orphic_liberate('python', $url);
     }

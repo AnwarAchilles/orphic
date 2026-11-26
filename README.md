@@ -350,7 +350,7 @@ Lists saved compositions with size, fps, duration and scene count.
 Checks a composition file and prints every problem, or its duration and frame count.
 
 #### `php cast seed`
-Copies `examples/*.json` into `storage/compositions/`: `hello-orphic`, `orphic-intro` (motion + narration), `travel-reel` (portrait, photos + video, teal-orange grade) `cinematic-trailer` (video, cinema grade, lens flare, letterbox) and `templates-showcase` (every scene template). `--force` overwrites existing ones.
+Copies `storage/examples/*.json` into `storage/compositions/`: `hello-orphic`, `orphic-intro` (motion + narration), `travel-reel` (portrait, photos + video, teal-orange grade) `cinematic-trailer` (video, cinema grade, lens flare, letterbox) and `templates-showcase` (every scene template). `--force` overwrites existing ones.
 
 #### `php cast music`
 Free background music. No option: lists the library (`dist/assets/music`). `--search="calm piano"` searches Openverse (CC0 / Public Domain / CC BY; `--page=`, `--length=short|medium|long`). `--get=<id>` downloads a track into the library. `--use=<file|id> --id=<composition>` sets it as the composition's music (`--volume=`, `--duck=`).
@@ -375,7 +375,7 @@ The MCP server over stdio — what Claude Code / Claude Desktop launch. You do n
 Prints the MCP client configuration (stdio and HTTP) for this machine.
 
 #### `php cast voice`
-Neural narration voices. `--install` fetches a portable Python through Rune Liberation (Windows; macOS / Linux use the system `python3`) and runs `pip install --upgrade edge-tts`; `--test` says a sample into `storage/voice-test.mp3`. Without options it shows the Python and edge-tts in use. `ORPHIC_PYTHON` points to another Python.
+Neural narration voices. `--install` fetches a portable Python through Rune Liberation into `@liberation/python@latest/` (Windows — always, even when another Python is on PATH, so edge-tts never lands in the system Python; macOS / Linux use the system `python3`) and runs `pip install --upgrade edge-tts`; `--test` says a sample into `storage/voice-test.mp3`. Without options it shows the Python and edge-tts in use. `ORPHIC_PYTHON` points to another Python.
 
 #### `php cast narrate --id=my-video`
 Makes the neural narration voices of a composition (scenes that need one; `--all` for every scene) and saves them — same as **Generate missing** on the Narrator page.
@@ -414,7 +414,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 
 Everything is deterministic (seeded particles, closed-form motion), so frame N is always the same picture in preview and export.
 
-Full reference: **[COMPOSITION.md](COMPOSITION.md)**. Examples: [`examples/`](examples).
+Full reference: **[COMPOSITION.md](COMPOSITION.md)**. Examples: [`storage/examples/`](storage/examples).
 
 ---
 
@@ -565,7 +565,11 @@ orphic/
 │   ├── api.php              the API in one file (php cast build)
 │   └── assets/              your media, narration voices, music library
 ├── exura                    Rune runite — installs Exura into src/vessel/
-├── examples/                sample compositions
+├── storage/
+│   ├── examples/            sample compositions (php cast seed)
+│   ├── compositions/        your compositions
+│   ├── stories/             your stories
+│   └── renders/             your videos
 └── COMPOSITION.md           the composition format
 ```
 

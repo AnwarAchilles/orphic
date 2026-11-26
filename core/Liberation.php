@@ -10,7 +10,8 @@ namespace Orphic;
  * Orphic only finds their executables here; Rune downloads and unpacks them.
  *
  *   ffmpeg       video encoding (php cast ffmpeg --install)
- *   cloudflared  Cloudflare Tunnel (php cast tunnel --install)
+ *   cloudflared  Cloudflare Tunnel (php cast tunnel --install) — optional, only for a public URL
+ *   python       portable Python + edge-tts for narration (php cast voice --install, Windows)
  */
 class Liberation
 {

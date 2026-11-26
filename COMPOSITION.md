@@ -129,7 +129,7 @@ The fastest way to a good-looking scene: pick a `template`, fill its fields on t
 | `credits` | `lines`*, `title` — rolls up over the scene |
 | `caption` | `text`* — a subtitle-like line at the bottom |
 
-The scene keeps everything else: `background`, `transition`, `camera`, `grade`, `lens`, `narration`. See `examples/templates-showcase.json`.
+The scene keeps everything else: `background`, `transition`, `camera`, `grade`, `lens`, `narration`. See `storage/examples/templates-showcase.json`.
 
 ## Layout grid
 
