@@ -17,6 +17,7 @@ use Orphic\Narration;
 use Orphic\Render;
 use Orphic\Store;
 use Orphic\Story;
+use Orphic\Echoes;
 
 // dist/api.php → the project root is one folder up
 require_once dirname(__DIR__) . '/vendor/autoload.php';
@@ -24,7 +25,8 @@ if (!class_exists('Exura')) {
   require_once __DIR__ . '/vessel/exura.php'; // src/api.php run unbundled
 }
 
-Exura::configure(['mode' => getenv('ORPHIC_MODE') ?: 'development']);
+// mode: ORPHIC_MODE, else .echoes/data.json server.mode ("production" hides the request trace in answers)
+Exura::configure(['mode' => Echoes::setting('server.mode', 'ORPHIC_MODE', 'development')]);
 
 // a frame upload carries megabytes of base64; answer it first and without echoing the request back
 Exura::module('POST', 'api/render/frame', function () {

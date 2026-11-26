@@ -23,20 +23,21 @@ class Orphic
     return self::root() . ($relative !== '' ? '/' . ltrim($relative, '/') : '');
   }
 
-  /** Base URL of the Studio, used in links handed to MCP clients. */
+  /** Base URL of the Studio, used in links handed to MCP clients: ORPHIC_URL, else .echoes/data.json server.url, else local. */
   public static function url(): string
   {
-    return rtrim(getenv('ORPHIC_URL') ?: 'http://127.0.0.1:8000', '/');
+    return rtrim((string) Echoes::setting('server.url', 'ORPHIC_URL', 'http://127.0.0.1:' . (Echoes::get('server.port') ?: 8000)), '/');
   }
 
   public static function ffmpeg(): ?string
   {
-    $bin = getenv('ORPHIC_FFMPEG') ?: 'ffmpeg';
+    $set = Echoes::setting('tools.ffmpeg', 'ORPHIC_FFMPEG');
+    $bin = $set ?: 'ffmpeg';
     if (is_file($bin)) {
       return $bin;
     }
     // a build kept by Rune Liberation (php cast ffmpeg --install) comes before the system PATH
-    if (!getenv('ORPHIC_FFMPEG') && ($kept = Liberation::find('ffmpeg', 'ffmpeg'))) {
+    if (!$set && ($kept = Liberation::find('ffmpeg', 'ffmpeg'))) {
       return $kept;
     }
     $lookup = PHP_OS_FAMILY === 'Windows' ? 'where ' : 'command -v ';

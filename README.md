@@ -510,13 +510,31 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 
 ## Configuration
 
-| Environment variable | Default | Meaning |
-|---|---|---|
-| `ORPHIC_URL` | set by `start` / `serve --url` | Public address used in preview links |
-| `ORPHIC_FFMPEG` | auto | Path to an FFmpeg binary |
-| `ORPHIC_PYTHON` | auto | Python with edge-tts (default: `@liberation/python@latest`, then the system one) |
-| `ORPHIC_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
-| `ORPHIC_MODE` | `development` | `production` hides the API trace block |
+No `.env`: this machine's settings live in **`.echoes/data.json`** (git-ignored, next to Rune's own `.echoes/cast/`). `php cast setup` and `php cast start --hostname=` fill it; read and change it with:
+
+```bash
+php cast echoes                                   # show (secrets hidden)
+php cast echoes --set=server.mode=production      # set one value
+php cast echoes --forget=server.hostname          # remove one value
+```
+
+```json
+{ "server": { "hostname": "orphic.example.com", "port": 8000, "tunnel": "orphic", "url": "https://orphic.example.com", "mode": "production" },
+  "tools":  { "ffmpeg": "C:/tools/ffmpeg.exe", "python": null } }
+```
+
+An environment variable still wins over the file:
+
+| Key in `.echoes/data.json` | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `server.url` | `ORPHIC_URL` | `https://<hostname>`, else local | Public address used in preview links |
+| `server.hostname` · `server.port` · `server.tunnel` | — | — · `8000` · — | Your domain, the local port and the Cloudflare tunnel name (`start`, `check`, `setup`) |
+| `server.mode` | `ORPHIC_MODE` | `development` | `production` hides the API trace block |
+| `tools.ffmpeg` | `ORPHIC_FFMPEG` | auto | Path to an FFmpeg binary |
+| `tools.python` | `ORPHIC_PYTHON` | auto | Python with edge-tts (default: `@liberation/python@latest`, then the system one) |
+| — | `ORPHIC_KEEP_FRAMES` | — | `1` keeps PNG frames after encoding |
+
+Older versions kept the domain in Rune's Specter soul (`.echoes/cast/soul.json`); it is moved into `data.json` automatically. The Cloudflare login itself stays where cloudflared keeps it (`~/.cloudflared/`).
 
 | Folder | Holds | In git |
 |---|---|---|
