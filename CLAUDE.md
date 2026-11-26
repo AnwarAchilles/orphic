@@ -69,6 +69,9 @@ Timeline items (`voices`, `sounds` at the composition root): `start` seconds, op
 ## Settings (.echoes, no .env)
 `core/Echoes.php` (plain PHP, no Rune — cast AND web read/write it): `.echoes/data.json` = settings (`server.hostname/port/tunnel/url/mode`, `tools.ffmpeg/python`, later `auth`), `.echoes/auth.json` = OAuth state. `Echoes::get/set/forget/all/read/write`, `Echoes::setting(path, ENV, default)` (ORPHIC_* env wins). `php cast echoes [--set=a.b=v --forget=a.b]`. Never use `Specter::soul` for data (a soul is not storage); `Echoes::migrate()` moved the old `orphic-start` soul once. `Orphic::url()` = ORPHIC_URL → server.url → local.
 
+## Auth (OAuth 2.1 for MCP, Studio login)
+`core/Auth.php`, called first by the front door (`src/index.php`: `Auth::route($path)` for `/.well-known/oauth-*` + `/oauth/*`, then `Auth::allowed()` else `deny()` = 401 + `WWW-Authenticate: Bearer resource_metadata=…` for /api, redirect to /oauth/login for pages). Off until `auth.owner` (password hash) exists: `php cast auth --password/--revoke/--off`, `setup` asks. Local = REMOTE_ADDR loopback AND no Cf-Connecting-IP / X-Forwarded-For (cloudflared connects from 127.0.0.1 but adds the header) → always allowed; CLI always local. DCR (`/oauth/register`, public clients, https or localhost redirects), authorize page = owner password → code (5 min, sha256-stored), token = PKCE S256 only, access 1 h, refresh 30 d rotated, session cookie 14 d. State in `.echoes/auth.json` via Echoes. Issuer = `Auth::base()` = server.url. `cast check` from outside checks 401 + discovery instead of /api/status.
+
 ## Key decisions / gotchas
 - **Determinism**: engine draws frame N on canvas; export = Studio sends PNG frames → `/api/render/frame` → FFmpeg (`/api/render/finish`). Formats mp4/webm/mov/gif/png(zip). Audio + narration tracks mixed by FFmpeg (`Composition::narrationTracks`).
 - **Windows**: never `escapeshellarg` a `%` (becomes space) — run tools with `Render::run([...args])` (proc_open array, no shell). In `cast`, `use Orphic\Orphic;` makes `Orphic\X` resolve wrong → import classes (`use Orphic\Render;`) or write `\Orphic\X`.
@@ -78,11 +81,11 @@ Timeline items (`voices`, `sounds` at the composition root): `start` seconds, op
 - **Narration engines**: `edge` (default) = Microsoft neural voices via **edge-tts in Python** on the server (direct browser/PHP WebSocket to Microsoft → HTTP 403, dead end); `browser` = speechSynthesis + `getDisplayMedia` tab-audio Record (OS/“Online (Natural)” voices are NOT captured; Google voices in Chrome are). Piper has no Indonesian.
 - Crafter strips `<script>`, `</script>` from JS, `<style>` from HTML/CSS and `<?php`, `<?=`, `?>` from PHP shards — never put those strings in src. Pages are removed from the DOM when their route does not match, so duplicate ids across pages are fine.
 - ExuraJS templates: no placeholders inside `<select>` or as bare attributes (parser mangles them) — render whole `<select>` via `{{{select}}}`, use `data-busy="{{busy}}"`. Don't name modules after window builtins (`status` broke → `health`). Re-render replaces innerHTML: keep textareas/sliders out of re-rendered templates or update labels only (`voice.live`).
-- MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 17 tools incl. stories (list/get/save/build), `orphic_generate_narration`, `orphic_search_music`, `orphic_add_music`, `orphic_search_sounds`, `orphic_add_sound`. No auth yet — public tunnel = open server (warn the owner).
+- MCP: JSON-RPC 2.0, protocol 2025-06-18/2025-03-26/2024-11-05; stdio stdout must stay pure JSON (`cast mcp` exits before the Rune footer). HTTP `/api/mcp` answers JSON (no SSE). 17 tools incl. stories (list/get/save/build), `orphic_generate_narration`, `orphic_search_music`, `orphic_add_music`, `orphic_search_sounds`, `orphic_add_sound`. Auth: OAuth 2.1 once an owner password is set (see Auth section).
 - Users fixed PHP SSL with `curl.cainfo`/`openssl.cafile` → existing `cacert.pem` in their PHP folder; Sentinel downloads need `-d memory_limit=-1` (big zips) — `orphic_liberate()` does it.
 
 ## Workflow
 Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (dist/index.php + dist/api.php are git-ignored), push to `main`. Keep README (tutorial + cast reference) and `COMPOSITION.md` (root) in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
 
 ## Open ideas
-Auth token for public tunnel · subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.
+subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.

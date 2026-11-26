@@ -549,9 +549,24 @@ Older versions kept the domain in Rune's Specter soul (`.echoes/cast/soul.json`)
 
 ## Security
 
-- The Claude.ai connector is **private to your account**, but the server behind it is **public**: anyone who knows the address can open the Studio and call the API — including creating, deleting and rendering compositions. Orphic has **no authentication yet**.
-- Hostnames are not secret (HTTPS certificates are published in public logs).
-- So: run `php cast start` only while you use it, and close the windows afterwards. Use `--local` when you do not need Claude.ai.
+A public address (Cloudflare Tunnel) is reachable by anyone — hostnames are not secret (HTTPS certificates are published in public logs). **Set an owner password** and Orphic protects it:
+
+```bash
+php cast auth --password            # asks for it (or --password=…); php cast setup asks too
+php cast auth                       # status: on/off, connected clients, live tokens
+php cast auth --revoke              # sign every client and browser out
+php cast auth --off                 # remove the password (OPEN again)
+```
+
+| Who | How they get in |
+|---|---|
+| This machine (`http://127.0.0.1:8000`, `php cast mcp`) | always — no password |
+| Claude.ai and other MCP clients | **OAuth 2.1**, the way MCP specifies it: the client registers itself (dynamic client registration), opens Orphic's authorize page, you type the owner password and press **Allow**; it gets a 1-hour token (PKCE S256, refreshed for 30 days, rotated). `/api/mcp` without a token answers `401` with the discovery header |
+| You in a browser on the public address | the Studio asks for the owner password once (a 14-day session cookie); `/oauth/logout` signs out |
+
+Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/login`, `/oauth/logout`. The password hash is in `.echoes/data.json` (`auth.owner`), clients and the sha256 of codes, tokens and sessions in `.echoes/auth.json` — both git-ignored, never pushed.
+
+Without a password the public address is **open**: anyone who knows it can open the Studio and call the API, including creating, deleting and rendering compositions — `php cast check` says so. Run `php cast start` only while you use it, or `--local` when you do not need Claude.ai. Set `php cast echoes --set=server.mode=production` to hide the request trace (file paths) in API answers.
 
 ---
 

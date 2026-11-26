@@ -575,8 +575,32 @@ Chanter::cast('check --url --port', function () {
   $local = (bool) @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
   $line($local, 'Local server', $local ? "http://127.0.0.1:$port" : "not running on port $port — php cast start", !str_starts_with($url, 'http://127.0.0.1'));
 
+  // access: from outside, an owner password turns OAuth on
+  $public = !str_starts_with($url, 'http://127.0.0.1') && !str_starts_with($url, 'http://localhost');
+  $auth = \Orphic\Auth::summary();
+  $line($auth['enabled'] || !$public, 'Access', $auth['enabled']
+    ? "OAuth on · {$auth['clients']} client(s)" . ($auth['names'] ? ' (' . implode(', ', $auth['names']) . ')' : '') . " · {$auth['tokens']} token(s)"
+    : ($public ? 'OPEN — anyone with the address can use it: php cast auth --password' : 'open (local only)'), !$public);
+
   // the endpoint
   Whisper::echo("{{nl}} {{color-info}}MCP endpoint{{color-end}}{{nl}}");
+  if ($public && $auth['enabled']) {
+    // from outside the API answers only with a token: check the OAuth discovery an MCP client follows
+    $mcp = orphic_http('POST', "$url/api/mcp", '{"jsonrpc":"2.0","id":1,"method":"ping"}');
+    $line($mcp['code'] === 401, 'Protected', $mcp['code'] === 401 ? "/api/mcp answers 401 without a token · {$mcp['ms']} ms" : orphic_http_hint($mcp));
+    $prm = json_decode(orphic_http('GET', "$url/.well-known/oauth-protected-resource")['body'], true);
+    $line(($prm['resource'] ?? '') === "$url/api/mcp", 'Resource', $prm ? 'oauth-protected-resource → ' . ($prm['authorization_servers'][0] ?? '?') : 'no answer');
+    $as = json_decode(orphic_http('GET', "$url/.well-known/oauth-authorization-server")['body'], true);
+    $line(!empty($as['registration_endpoint']), 'OAuth server', $as ? 'authorize · token · register (PKCE S256)' : 'no answer');
+    Whisper::echo("{{nl}}");
+    if ($failed === 0) {
+      Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/api/mcp{{color-end}}{{nl}}");
+      Whisper::echo(" {{color-secondary}}Claude.ai → Settings → Connectors → Add custom connector → paste the URL → Connect → owner password → Allow.{{color-end}}{{nl}}");
+    } else {
+      Whisper::echo(" {{color-danger}}{{icon-warning}} $failed problem(s) — fix the ✕ lines above, then run php cast check again.{{color-end}}{{nl}}");
+    }
+    return;
+  }
   $status = orphic_http('GET', "$url/api/status");
   $data = json_decode($status['body'], true)['data'] ?? null;
   $isOrphic = $status['code'] === 200 && ($data['name'] ?? '') === 'orphic';
@@ -618,7 +642,7 @@ Chanter::cast('check --url --port', function () {
   }
 }, 'Check the tools and the MCP endpoint (--url=https://your.domain, default: remembered domain or local)');
 
-Chanter::cast('setup --hostname --name --port --yes', function () {
+Chanter::cast('setup --hostname --name --port --password --yes', function () {
   $yes = (bool) Chanter::spell('yes');
   $ask = function (string $question, string $default = '') use ($yes) {
     if ($yes) {
@@ -694,12 +718,62 @@ Chanter::cast('setup --hostname --name --port --yes', function () {
   Whisper::echo(" {{color-success}}✓{{color-end}} Cloudflare authorized{{nl}}");
 
   orphic_remember($port, $hostname, $name);
-  Whisper::echo(" {{color-success}}✓{{color-end}} Remembered: tunnel \"$name\" → https://$hostname (port $port){{nl}}{{nl}}");
+  Whisper::echo(" {{color-success}}✓{{color-end}} Remembered: tunnel \"$name\" → https://$hostname (port $port){{nl}}");
+
+  // 5. a public address must not be open: the owner password turns OAuth on
+  if (!\Orphic\Auth::enabled()) {
+    $password = $spell('password') ?? ($yes ? '' : $ask(' Owner password for the public address (Studio login + connecting AI clients; empty = leave it OPEN)', ''));
+    if ($password !== '') {
+      \Orphic\Auth::setPassword($password);
+    }
+  }
+  Whisper::echo(\Orphic\Auth::enabled()
+    ? " {{color-success}}✓{{color-end}} Protected: OAuth for MCP clients, login for the Studio{{nl}}{{nl}}"
+    : " {{color-warning}}!{{color-end}} OPEN: anyone with the address can use it — php cast auth --password{{nl}}{{nl}}");
   Whisper::echo(" {{color-info}}Next{{color-end}}{{nl}}");
   Whisper::echo("  1. php cast start{{nl}}");
   Whisper::echo("  2. php cast check{{nl}}");
-  Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/api/mcp{{nl}}");
-}, 'Guided first-time setup: FFmpeg, examples, your domain + Cloudflare Tunnel (--hostname= --yes)');
+  Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/api/mcp → Connect → owner password → Allow{{nl}}");
+}, 'Guided first-time setup: FFmpeg, examples, your domain + Cloudflare Tunnel + owner password (--hostname= --password= --yes)');
+
+/**
+ * A U T H  —  who may use Orphic from outside (OAuth 2.1 for MCP clients, a login for the Studio)
+ *   php cast auth                       status: on/off, connected clients, live tokens
+ *   php cast auth --password=…          set the owner password (turns protection on); --password alone asks for it
+ *   php cast auth --revoke              sign every client and browser out (they connect again with the password)
+ *   php cast auth --off                 remove the password: the public address is OPEN again
+ * Requests from this machine itself (http://127.0.0.1) never need it.
+ */
+Chanter::cast('auth --password --revoke --off', function () {
+  $password = Chanter::spell('password');
+  if ($password === true) {
+    $password = (string) Whisper::call(' New owner password: ');
+  }
+  if (is_string($password) && $password !== '') {
+    if (strlen($password) < 8) {
+      Whisper::echo("{{color-danger}}{{icon-warning}} Use at least 8 characters{{nl}}");
+      return;
+    }
+    \Orphic\Auth::setPassword($password);
+    \Orphic\Auth::revoke(); // a new password signs everything out
+    Whisper::echo("{{color-success}}{{icon-success}} Owner password set — protection is on, every client and browser signs in again{{nl}}");
+  }
+  if (Chanter::spell('revoke')) {
+    \Orphic\Auth::revoke();
+    Whisper::echo("{{color-success}}{{icon-success}} Every client, token and session was revoked{{nl}}");
+  }
+  if (Chanter::spell('off')) {
+    \Orphic\Auth::setPassword(null);
+    \Orphic\Auth::revoke();
+    Whisper::echo("{{color-warning}}! Protection is off — the public address is OPEN{{nl}}");
+  }
+  $a = \Orphic\Auth::summary();
+  Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} AUTH{{nl}}{{nl}}");
+  Whisper::echo(' ' . ($a['enabled'] ? '{{color-success}}on{{color-end}}' : '{{color-warning}}off — the public address is open{{color-end}}') . "{{nl}}");
+  Whisper::echo(" {{color-secondary}}clients  {{color-end}}{$a['clients']}" . ($a['names'] ? ' — ' . implode(', ', $a['names']) : '') . "{{nl}}");
+  Whisper::echo(" {{color-secondary}}tokens   {{color-end}}{$a['tokens']} live · {{color-secondary}}sessions {{color-end}}{$a['sessions']}{{nl}}");
+  Whisper::echo(" {{color-secondary}}issuer   {{color-end}}" . \Orphic\Auth::base() . "{{nl}}");
+}, 'Who may use Orphic from outside: --password=… (OAuth on), --revoke, --off');
 
 /**
  * E C H O E S  —  this machine's settings in .echoes/data.json (instead of a .env; git-ignored)
