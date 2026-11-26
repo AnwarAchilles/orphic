@@ -1,5 +1,5 @@
-<!-- O R P H I C — one shared header; one page per <exura-*-page>, each routes itself (src/index.js).
-     A page's .bar-tools moves into the header slot when it boots. -->
+<!-- O R P H I C — one shared header (the same on every page); one page per <exura-*-page>,
+     each routes itself (src/index.js). Page tools live inside the page's own panels. -->
 
 <header class="bar" id="app-bar">
   <a class="brand" href="./" title="Orphic Studio">
@@ -14,30 +14,15 @@
     <a href="assets" data-page="assets">Assets</a>
     <a href="movies" data-page="movies">Movies</a>
   </nav>
-  <div class="bar-slot" id="bar-slot"></div>
-  <div class="status" id="app-status" title="Orphic API">
+  <div class="bar-spacer"></div>
+  <div class="status" id="app-status" title="Orphic server">
     <span class="dot" id="app-dot"></span><span class="muted" id="app-api">Connecting…</span>
+    <span class="dot" id="app-ffmpeg"></span><span class="muted">FFmpeg</span>
   </div>
   <div class="loadbar" id="loadbar" aria-hidden="true"></div>
 </header>
 
 <exura-studio-page>
-  <div class="bar-tools">
-    <exura-library>
-      <div class="library">
-        {{{select}}}
-        <button button="sm" onclick="UI.press(this, library.create)" title="New composition from the starter example"><i class='bx bx-plus'></i> New</button>
-        <button button="sm" class="icon" onclick="Keep.drop('cache.compositions'); UI.press(this, library.refresh)" title="Reload the list"><i class='bx bx-refresh'></i></button>
-      </div>
-    </exura-library>
-    <exura-health>
-      <div class="status">
-        <span class="dot {{ffmpeg}}"></span><span class="muted">FFmpeg</span>
-        <span class="faint">v{{version}}</span>
-      </div>
-    </exura-health>
-  </div>
-
   <main class="studio">
 
     <!-- E D I T O R -->
@@ -91,6 +76,16 @@
 
     <!-- S I D E -->
     <aside class="panel side">
+      <div class="side-pick">
+        <span class="muted small">Composition</span>
+        <exura-library>
+          <div class="library">
+            {{{select}}}
+            <button button="sm" class="icon" onclick="UI.press(this, library.create)" title="New composition from the starter example"><i class='bx bx-plus'></i></button>
+            <button button="sm" class="icon" onclick="Keep.drop('cache.compositions'); UI.press(this, library.refresh)" title="Reload the list"><i class='bx bx-refresh'></i></button>
+          </div>
+        </exura-library>
+      </div>
       <exura-inspector>
         <div class="panel-head"><span class="panel-title"><i class='bx bx-slider-alt'></i> {{name}}</span><span class="faint small">settings</span></div>
         {{{facts}}}
@@ -127,17 +122,16 @@
 </exura-studio-page>
 
 <exura-narrator-page>
-  <div class="bar-tools">
-    <exura-picker>
-      <div class="library">{{{select}}}</div>
-    </exura-picker>
-    <span class="chip pending" id="dirty" hidden>unsaved</span>
-  </div>
-
   <main class="narrator-page">
 
     <!-- V O I C E -->
     <aside class="panel">
+      <div class="side-pick">
+        <span class="muted small">Composition <span class="chip pending" id="dirty" hidden>unsaved</span></span>
+        <exura-picker>
+          <div class="library">{{{select}}}</div>
+        </exura-picker>
+      </div>
       <exura-voice>
         <div class="panel-head"><span class="panel-title"><i class='bx bx-user-voice'></i> Voice</span></div>
         <div class="export">
@@ -199,14 +193,14 @@
 </exura-narrator-page>
 
 <exura-music-page>
-  <div class="bar-tools">
-    <div class="library"><select id="picker" aria-label="Composition"><option>Loading…</option></select></div>
-  </div>
-
   <main class="narrator-page music-page">
 
     <!-- C U R R E N T   M U S I C -->
     <aside class="panel">
+      <div class="side-pick">
+        <span class="muted small">Composition</span>
+        <div class="library"><select id="picker" aria-label="Composition"><option>Loading…</option></select></div>
+      </div>
       <div class="panel-head"><span class="panel-title"><i class='bx bx-music'></i> Background music</span></div>
       <div class="export" id="current">
         <div class="skeleton"></div><div class="skeleton short"></div><div class="skeleton short"></div>
@@ -237,14 +231,14 @@
 </exura-music-page>
 
 <exura-assets-page>
-  <div class="bar-tools">
-    <div class="library"><select id="asset-picker" aria-label="Composition"><option>Loading…</option></select></div>
-  </div>
-
   <main class="narrator-page assets-page">
 
     <!-- U S E   I N -->
     <aside class="panel">
+      <div class="side-pick">
+        <span class="muted small">Composition</span>
+        <div class="library"><select id="asset-picker" aria-label="Composition"><option>Loading…</option></select></div>
+      </div>
       <div class="panel-head"><span class="panel-title"><i class='bx bx-target-lock'></i> Use in</span></div>
       <div class="export">
         <label class="field">
@@ -287,13 +281,12 @@
 </exura-assets-page>
 
 <exura-story-page>
-  <div class="bar-tools">
-    <div class="library"><button button="primary sm" id="story-new"><i class='bx bx-plus'></i> New story</button></div>
-  </div>
-
   <main class="narrator-page story-page">
     <aside class="panel">
-      <div class="panel-head"><span class="panel-title"><i class='bx bx-book-open'></i> Stories</span><span class="small faint" id="story-count"></span></div>
+      <div class="panel-head">
+        <span class="panel-title"><i class='bx bx-book-open'></i> Stories <span class="small faint" id="story-count"></span></span>
+        <button button="primary sm" id="story-new" title="New story"><i class='bx bx-plus'></i> New</button>
+      </div>
       <div class="story-list" id="story-list">
         <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
       </div>
@@ -311,7 +304,7 @@
           <button button="sm" class="icon" id="story-delete" title="Delete this story"><i class='bx bx-trash'></i></button>
         </div>
       </div>
-      <div class="note small summary-note" id="story-note">Pick a story on the left, or press <b>New story</b>.</div>
+      <div class="note small summary-note" id="story-note">Pick a story on the left, or press <b>New</b>.</div>
       <div class="story-body" id="story-body">
         <div class="story-brief">
           <label class="field"><span class="muted">Id</span><input id="story-id" placeholder="from the title"></label>
@@ -340,14 +333,10 @@
 </exura-story-page>
 
 <exura-movies-page>
-  <div class="bar-tools">
-    <div class="library"><button button="sm" id="movies-reload" title="Reload the list"><i class='bx bx-refresh'></i> Reload</button></div>
-  </div>
-
   <main class="movies-page">
     <section class="panel scenes-panel">
-      <div class="panel-head"><span class="panel-title"><i class='bx bx-film'></i> Movies <span class="small faint" id="movies-count"></span></span>
-        <span class="small faint">storage/renders — every video rendered in the Studio</span></div>
+      <div class="panel-head"><span class="panel-title"><i class='bx bx-film'></i> Movies <span class="small faint" id="movies-count"></span> <span class="small faint">storage/renders</span></span>
+        <button button="sm" id="movies-reload" title="Reload the list"><i class='bx bx-refresh'></i> Reload</button></div>
       <div class="note small summary-note" id="movies-note"></div>
       <div class="movie-list" id="movie-list">
         <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>

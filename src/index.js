@@ -106,7 +106,17 @@ const UI = {
   online(version) {
     UI.$('#app-dot').classList.add('on');
     UI.$('#app-status').classList.remove('off');
-    UI.$('#app-api').textContent = version ? `API · v${version}` : 'API';
+    if (version || UI.$('#app-api').textContent === 'Connecting…') UI.$('#app-api').textContent = version ? `API · v${version}` : 'API';
+  },
+  /** The shared header asks the status once (cached like before, so the pages reuse the answer). */
+  async status() {
+    try {
+      const s = await Keep.fresh('status', () => UI.api('status', null, 'GET'), 30000);
+      UI.online(s.version);
+      UI.$('#app-ffmpeg').classList.toggle('on', !!s.ffmpeg);
+    } catch (e) {
+      UI.offline();
+    }
   },
   offline(say) {
     UI.$('#app-dot').classList.remove('on');
@@ -114,6 +124,67 @@ const UI = {
     UI.$('#app-api').textContent = 'API offline';
     document.querySelectorAll('.skeleton').forEach((s) => s.remove());
     if (say) say('The API is offline — start <code>php cast start</code>.', 'warn');
+  },
+
+  /* M O D A L — the system dialog (replaces confirm / prompt; same answers, nicer and non-blocking)
+   *   await UI.confirm(text, { title, ok, danger })    → true | false
+   *   await UI.prompt(text, value, { title, ok })      → string | null
+   *   await UI.choose(title, [[value, label, hint]], current) → value | null
+   */
+  modal({ title = '', html = '', input = null, choices = null, current = null, ok = 'OK', cancel = 'Cancel', danger = false }) {
+    return new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'modal-back';
+      back.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true" aria-label="${UI.esc(title || 'Dialog')}">
+          ${title ? `<div class="modal-title">${UI.esc(title)}</div>` : ''}
+          ${html ? `<div class="modal-text">${html}</div>` : ''}
+          ${input !== null ? `<input class="modal-input" value="${UI.esc(input)}" spellcheck="false">` : ''}
+          ${choices ? `<div class="modal-choices">${choices.map(([v, label, hint]) => `
+            <button type="button" class="modal-choice${String(v) === String(current) ? ' on' : ''}" data-value="${UI.esc(v)}">
+              <b>${UI.esc(label)}</b>${hint ? `<span>${UI.esc(hint)}</span>` : ''}</button>`).join('')}</div>` : ''}
+          <div class="modal-actions">
+            ${cancel ? `<button button="sm" data-modal="cancel">${UI.esc(cancel)}</button>` : ''}
+            ${ok && !choices ? `<button button="primary sm" class="${danger ? 'danger' : ''}" data-modal="ok">${UI.esc(ok)}</button>` : ''}
+          </div>
+        </div>`;
+      const previous = document.activeElement;
+      const field = back.querySelector('.modal-input');
+      const close = (answer) => {
+        document.removeEventListener('keydown', keys, true);
+        back.classList.remove('open');
+        setTimeout(() => back.remove(), 150);
+        if (previous && previous.focus) previous.focus();
+        resolve(answer);
+      };
+      const yes = () => close(field ? field.value : true);
+      const no = () => close(field || choices ? null : false);
+      const keys = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); no(); }
+        if (e.key === 'Enter' && !choices && !e.target.closest('[data-modal="cancel"]')) { e.preventDefault(); e.stopPropagation(); yes(); }
+      };
+      back.addEventListener('mousedown', (e) => { if (e.target === back) no(); });
+      back.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-modal], [data-value]');
+        if (!b) return;
+        if (b.dataset.value !== undefined) return close(choices.find(([v]) => String(v) === b.dataset.value)[0]);
+        if (b.dataset.modal === 'ok') yes(); else no();
+      });
+      document.addEventListener('keydown', keys, true);
+      document.body.appendChild(back);
+      requestAnimationFrame(() => back.classList.add('open'));
+      const focus = field || back.querySelector('.modal-choice.on, .modal-choice, [data-modal="ok"], [data-modal="cancel"]');
+      if (focus) { focus.focus(); if (field) field.select(); }
+    });
+  },
+  confirm(text, { title = 'Are you sure?', ok = 'OK', danger = false } = {}) {
+    return UI.modal({ title, html: UI.esc(text).replace(/\n/g, '<br>'), ok, danger });
+  },
+  prompt(text, value = '', { title = '', ok = 'OK' } = {}) {
+    return UI.modal({ title, html: UI.esc(text), input: String(value ?? ''), ok });
+  },
+  choose(title, choices, current) {
+    return UI.modal({ title, choices, current });
   },
 
   loading: 0,
@@ -188,8 +259,8 @@ function bootStudio() {
     const frame = Studio.player.frame;
     Studio.player.pause();
     const stage = $('#stage');
-    stage.classList.add('is-loading');
-    const c = await Studio.engine.load(composition).finally(() => stage.classList.remove('is-loading'));
+    const slow = setTimeout(() => stage.classList.add('is-loading'), 250);
+    const c = await Studio.engine.load(composition).finally(() => { clearTimeout(slow); stage.classList.remove('is-loading'); });
     Studio.composition = c;
     Studio.player.prepareAudio();
     Studio.player.seek(keepFrame ? frame : 0);
@@ -206,7 +277,6 @@ function bootStudio() {
     health.state.set('api', 'off');
     health.state.set('ffmpeg', 'off');
     health.state.set('version', Orphic.version);
-    health.effect(() => health.render());
 
     health.check = async () => {
       try {
@@ -262,14 +332,13 @@ function bootStudio() {
     };
 
     library.create = async () => {
-      const id = prompt('Id of the new composition (letters, numbers, dashes):', `video-${Date.now().toString(36)}`);
+      const id = await UI.prompt('Letters, numbers and dashes.', `video-${Date.now().toString(36)}`, { title: 'New composition', ok: 'Next' });
       if (!id) return;
       // the size is chosen once, at the start: compositions are designed for one format
       const names = Object.keys(Orphic.FORMATS);
-      const menu = names.map((n, i) => `${i + 1}. ${n} — ${Orphic.FORMATS[n][0]}×${Orphic.FORMATS[n][1]} · ${Orphic.FORMATS[n][3]}`).join('\n');
-      const pick = prompt(`What is the video for? Type the number of the format:\n\n${menu}`, '1');
-      if (pick === null) return;
-      const format = names[Number(pick) - 1] || (names.includes(pick.trim()) ? pick.trim() : 'landscape');
+      const format = await UI.choose('What is the video for?',
+        names.map((n) => [n, n, `${Orphic.FORMATS[n][0]}×${Orphic.FORMATS[n][1]} · ${Orphic.FORMATS[n][3]}`]), 'landscape');
+      if (format === null) return;
       const c = { ...JSON.parse(JSON.stringify(STARTER)), id: Orphic.slug(id), title: id, format };
       delete c.width;
       delete c.height;
@@ -503,11 +572,13 @@ function bootStudio() {
       c.scenes.splice(i + 1, 0, copy);
     }, `Scene ${i + 1} duplicated`, i + 1);
 
-    timeline.remove = (i) => timeline.edit((c) => {
-      if (c.scenes.length <= 1) { editor.say('A composition needs at least one scene.', 'error'); return false; }
-      if (!confirm(`Delete scene "${c.scenes[i].id || i + 1}"?`)) return false;
-      c.scenes.splice(i, 1);
-    }, `Scene ${i + 1} deleted`, Math.max(0, i - 1));
+    timeline.remove = async (i) => {
+      const c = editor.read();
+      if (!c || !Array.isArray(c.scenes)) return;
+      if (c.scenes.length <= 1) return editor.say('A composition needs at least one scene.', 'error');
+      if (!(await UI.confirm(`Delete scene "${c.scenes[i].id || i + 1}"?`, { title: 'Delete scene', ok: 'Delete', danger: true }))) return;
+      await timeline.edit((x) => { x.scenes.splice(i, 1); }, `Scene ${i + 1} deleted`, Math.max(0, i - 1));
+    };
 
     // one listener for every block (the blocks are re-rendered after each change)
     const host = document.querySelector('exura-timeline');
@@ -522,8 +593,10 @@ function bootStudio() {
         case 'shorter': return c && timeline.setDuration(i, c.scenes[i].duration - 0.5);
         case 'longer': return c && timeline.setDuration(i, c.scenes[i].duration + 0.5);
         case 'type': {
-          const value = c ? prompt(`Duration of scene "${c.scenes[i].id}" (seconds):`, c.scenes[i].duration) : null;
-          if (value !== null && Number(value) > 0) timeline.setDuration(i, Number(value));
+          if (!c) return;
+          UI.prompt('Seconds.', c.scenes[i].duration, { title: `Duration of "${c.scenes[i].id}"` }).then((value) => {
+            if (value !== null && Number(value) > 0) timeline.setDuration(i, Number(value));
+          });
           return;
         }
         case 'add': return timeline.add();
@@ -625,7 +698,7 @@ function bootStudio() {
         return null;
       }
       if (mode === 'server' && narrator.pending > 0
-        && !confirm(`${narrator.pending} scene(s) have no voice yet and will be silent. Render anyway?\n\n(Cancel, then make them on the Narrator page.)`)) {
+        && !(await UI.confirm(`${narrator.pending} scene(s) have no voice yet and will be silent.\nCancel, then make them on the Narrator page — or render anyway.`, { title: 'Render without voices?', ok: 'Render anyway' }))) {
         return null;
       }
       Studio.player.pause();
@@ -696,7 +769,11 @@ function bootStudio() {
       scrubber.style.setProperty('--pct', `${(frame / Math.max(Studio.engine.totalFrames - 1, 1)) * 100}%`);
       $('#time').textContent = `${clock(frame / fps)} / ${clock(Studio.engine.duration)}`;
       $('#frame').textContent = `${frame} / ${Math.max(Studio.engine.totalFrames - 1, 0)}`;
-      $('#btn-play').innerHTML = player.playing ? "<i class='bx bx-pause'></i>" : "<i class='bx bx-play'></i>";
+      const play = $('#btn-play');
+      if (play.dataset.playing !== String(player.playing)) {
+        play.dataset.playing = String(player.playing);
+        play.innerHTML = player.playing ? "<i class='bx bx-pause'></i>" : "<i class='bx bx-play'></i>";
+      }
       timeline.mark(frame);
     });
 
@@ -775,7 +852,7 @@ function bootNarrator() {
   /* ─────────────────────────── load / save ─────────────────────────── */
 
   async function open(id) {
-    if (N.dirty && !confirm('Discard the unsaved changes?')) {
+    if (N.dirty && !(await UI.confirm('Your changes on this composition are not saved.', { title: 'Discard changes?', ok: 'Discard', danger: true }))) {
       picker.paint();
       return;
     }
@@ -1147,7 +1224,7 @@ function bootMusic() {
   /* ─────────────────────────── composition ─────────────────────────── */
 
   async function open(id) {
-    if (M.dirty && !confirm('Discard the unsaved changes?')) { $('#picker').value = M.comp.id; return; }
+    if (M.dirty && !(await UI.confirm('Your music changes are not saved.', { title: 'Discard changes?', ok: 'Discard', danger: true }))) { $('#picker').value = M.comp.id; return; }
     const c = UI.strip(await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET'));
     M.comp = c;
     M.dirty = false;
@@ -1285,7 +1362,7 @@ function bootMusic() {
   }
 
   async function use(ref, fromLibrary) {
-    if (M.dirty && !confirm('Save the current changes first? (they are dropped otherwise)')) return;
+    if (M.dirty && !(await UI.confirm('The unsaved music changes are dropped when you use another track.', { title: 'Drop changes?', ok: 'Continue' }))) return;
     try {
       let file = ref;
       if (!fromLibrary) {
@@ -1332,7 +1409,7 @@ function bootMusic() {
     if (b.dataset.play) return preview(b.dataset.play, b.dataset.src);
     if (b.dataset.use) return UI.press(b, use, b.dataset.use, b.dataset.library === '1');
     if (b.dataset.page) return UI.press(b, search, Number(b.dataset.page));
-    if (b.dataset.delete && confirm(`Delete ${b.dataset.delete} from the library?`)) {
+    if (b.dataset.delete && await UI.confirm(b.dataset.delete, { title: 'Delete from the library?', ok: 'Delete', danger: true })) {
       await UI.press(b, async () => {
         await api(`music?file=${encodeURIComponent(b.dataset.delete)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
         Keep.drop('cache.music');
@@ -1497,7 +1574,7 @@ function bootAssets() {
     const src = b.closest('.asset-row').dataset.src;
     if (b.dataset.act === 'use') return UI.press(b, use, src);
     if (b.dataset.act === 'copy') return navigator.clipboard.writeText(src).then(() => say(`Copied <code>${esc(src)}</code> — use it as "src" in the JSON.`));
-    if (b.dataset.act === 'delete' && confirm(`Delete ${src}?`)) {
+    if (b.dataset.act === 'delete' && await UI.confirm(src, { title: 'Delete this file?', ok: 'Delete', danger: true })) {
       await UI.press(b, () => api(`assets?src=${encodeURIComponent(src)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn')));
       refresh(true);
     }
@@ -1641,7 +1718,7 @@ function bootStory() {
   }
 
   async function open(id) {
-    if (S.dirty && !confirm('Discard the unsaved changes?')) return;
+    if (S.dirty && !(await UI.confirm('Your changes on this story are not saved.', { title: 'Discard changes?', ok: 'Discard', danger: true }))) return;
     S.story = await api(`story?id=${encodeURIComponent(id)}`, null, 'GET');
     Keep.write('story', id, localStorage);
     dirty(false);
@@ -1672,7 +1749,7 @@ function bootStory() {
     const s = await save();
     if (!s) return;
     if (!s.scenes.length) return say('Add at least one scene first (Script → scenes, or + Scene).', 'warn');
-    if (s.composition && !confirm(`Rebuild "${s.composition}"? Changes made to it in the Studio are replaced.`)) return;
+    if (s.composition && !(await UI.confirm(`Changes made to "${s.composition}" in the Studio are replaced.`, { title: 'Rebuild the composition?', ok: 'Rebuild', danger: true }))) return;
     try {
       say('Building the composition…');
       const done = await api('story/build', { id: s.id });
@@ -1688,8 +1765,8 @@ function bootStory() {
   }
 
   // wiring
-  $('#story-new').addEventListener('click', () => {
-    if (S.dirty && !confirm('Discard the unsaved changes?')) return;
+  $('#story-new').addEventListener('click', async () => {
+    if (S.dirty && !(await UI.confirm('Your changes on this story are not saved.', { title: 'Discard changes?', ok: 'Discard', danger: true }))) return;
     S.story = blank();
     dirty(false);
     fill();
@@ -1712,7 +1789,7 @@ function bootStory() {
     location.href = './';
   });
   $('#story-delete').addEventListener('click', async (e) => {
-    if (!S.story || !S.story.id || !confirm(`Delete the story "${S.story.title || S.story.id}"? (its composition stays)`)) return;
+    if (!S.story || !S.story.id || !(await UI.confirm(`"${S.story.title || S.story.id}" — its composition stays.`, { title: 'Delete this story?', ok: 'Delete', danger: true }))) return;
     await UI.press(e.currentTarget, () => api(`story?id=${encodeURIComponent(S.story.id)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn')));
     S.story = null;
     dirty(false);
@@ -1727,24 +1804,27 @@ function bootStory() {
     paintScenes();
     dirty();
   });
-  $('#story-split').addEventListener('click', () => {
+  $('#story-split').addEventListener('click', async () => {
     if (!S.story) return;
     read();
     const parts = S.story.script.split(/\n\s*\n|\n(?=\S)/).map((p) => p.trim()).filter(Boolean);
     if (!parts.length) return say('Write the script first — one paragraph per scene.', 'warn');
-    if (S.story.scenes.length && !confirm(`Replace the ${S.story.scenes.length} scene(s) with ${parts.length} from the script?`)) return;
+    if (S.story.scenes.length && !(await UI.confirm(`The ${S.story.scenes.length} scene(s) are replaced with ${parts.length} from the script.`, { title: 'Replace the scenes?', ok: 'Replace' }))) return;
     S.story.scenes = parts.map((p, i) => ({ id: `scene-${i + 1}`, title: '', narration: p, visual: '', media: '', template: i === 0 ? 'title' : '', duration: '' }));
     paintScenes();
     dirty();
     say(`${parts.length} scene(s) from the script — add titles, visuals and first images, then <b>Save</b>.`);
   });
-  $('#story-scenes').addEventListener('click', (e) => {
+  $('#story-scenes').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     read();
     const i = Number(b.closest('.story-scene').dataset.i);
     const list = S.story.scenes;
-    if (b.dataset.act === 'remove' && confirm('Delete this scene?')) list.splice(i, 1);
+    if (b.dataset.act === 'remove') {
+      if (!(await UI.confirm('Its narration, visual and media go with it.', { title: 'Delete this scene?', ok: 'Delete', danger: true }))) return;
+      list.splice(i, 1);
+    }
     if (b.dataset.act === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
     if (b.dataset.act === 'down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
     paintScenes();
@@ -1814,7 +1894,7 @@ function bootMovies() {
     const b = e.target.closest('[data-act="delete"]');
     if (!b) return;
     const job = b.closest('.movie-row').dataset.job;
-    if (!confirm(`Delete the render ${job}?`)) return;
+    if (!(await UI.confirm(job, { title: 'Delete this render?', ok: 'Delete', danger: true }))) return;
     await UI.press(b, () => api(`render?job=${encodeURIComponent(job)}`, null, 'DELETE').catch((err) => UI.note('#movies-note', esc(err.message), 'warn')));
     refresh();
   });
@@ -1828,10 +1908,8 @@ function routed(page, paths, boot) {
   let hit = false;
   paths.forEach((path) => page.router(path, () => { hit = true; }));
   if (!hit) return page.dom.remove();
-  // the shared header: this page's tools go into its slot, its tab lights up
+  // the shared header: this page's tab lights up
   const key = page.name.replace(/-page$/, '');
-  const tools = document.querySelector(`exura-${page.name} > .bar-tools`);
-  if (tools) document.getElementById('bar-slot').appendChild(tools);
   document.querySelectorAll('#app-tabs a').forEach((a) => a.classList.toggle('active', a.dataset.page === key));
   document.body.dataset.page = key;
   boot();
@@ -1877,6 +1955,7 @@ Exura.module(PageMusic);
 class Pages {
   static start() {
     Exura.dom('body').attr('dark', '');
+    UI.status();
     const known = ['/', '/index.php', '/story', '/story/', '/narrator', '/narrator/', '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/'];
     if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
     PageStudio.start();
