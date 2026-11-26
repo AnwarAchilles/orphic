@@ -343,15 +343,15 @@ function bootStudio() {
           title="${esc(s.id)} — click: go to this scene">
           <span>${esc(s.id)}</span><small>${tr}</small>
           <div class="block-tools">
-            <button data-act="play" data-i="${i}" data-start="${start}" title="Play from this scene">▶</button>
-            <button data-act="shorter" data-i="${i}" title="Shorter (−0.5 s)">−</button>
+            <button data-act="play" data-i="${i}" data-start="${start}" title="Play from this scene"><i class='bx bx-play'></i></button>
+            <button data-act="shorter" data-i="${i}" title="Shorter (−0.5 s)"><i class='bx bx-minus'></i></button>
             <b data-act="type" data-i="${i}" title="Click to type the duration">${s.duration}s</b>
-            <button data-act="longer" data-i="${i}" title="Longer (+0.5 s)">+</button>
-            <button data-act="duplicate" data-i="${i}" title="Duplicate this scene">⧉</button>
-            <button data-act="remove" data-i="${i}" title="Delete this scene">✕</button>
+            <button data-act="longer" data-i="${i}" title="Longer (+0.5 s)"><i class='bx bx-plus'></i></button>
+            <button data-act="duplicate" data-i="${i}" title="Duplicate this scene"><i class='bx bx-copy'></i></button>
+            <button data-act="remove" data-i="${i}" title="Delete this scene"><i class='bx bx-trash'></i></button>
           </div></div>`;
       });
-      blocks.push('<button class="block block-add" data-act="add" title="Add a scene at the end">＋ Scene</button>');
+      blocks.push('<button class="block block-add" data-act="add" title="Add a scene at the end"><i class="bx bx-plus"></i> Scene</button>');
       timeline.state.set('blocks', blocks.join('') + '<div class="playhead" id="playhead"></div>');
     };
 
@@ -608,7 +608,7 @@ function bootStudio() {
       scrubber.style.setProperty('--pct', `${(frame / Math.max(Studio.engine.totalFrames - 1, 1)) * 100}%`);
       $('#time').textContent = `${clock(frame / fps)} / ${clock(Studio.engine.duration)}`;
       $('#frame').textContent = `${frame} / ${Math.max(Studio.engine.totalFrames - 1, 0)}`;
-      $('#btn-play').textContent = player.playing ? '❚❚' : '▶';
+      $('#btn-play').innerHTML = player.playing ? "<i class='bx bx-pause'></i>" : "<i class='bx bx-play'></i>";
       timeline.mark(frame);
     });
 
@@ -758,7 +758,7 @@ function bootNarrator() {
           <div class="fit"><div class="fit-bar" data-bar></div></div>
           <span class="muted small" data-fit></span>
           <div class="actions">
-            <button button="sm" data-play title="Play the voice (live when not generated yet)">▶ Play</button>
+            <button button="sm" data-play title="Play the voice (live when not generated yet)"><i class='bx bx-play'></i> Play</button>
             <button button="sm" data-generate title="Make the voice of this scene">Generate</button>
           </div>
         </footer>
@@ -811,7 +811,7 @@ function bootNarrator() {
       ? `${words} words · ${status === 'ready' ? '' : '~'}${seconds.toFixed(1)}s of ${room.toFixed(1)}s${ratio > 1 ? ' — too long, shorten it or lengthen the scene' : ''}`
       : '';
     $('[data-generate]', card).disabled = !text;
-    $('[data-generate]', card).textContent = v.engine === 'edge' ? 'Generate' : '● Record';
+    $('[data-generate]', card).innerHTML = v.engine === 'edge' ? 'Generate' : "<i class='bx bx-radio-circle-marked'></i> Record";
     $('[data-play]', card).disabled = !text;
   }
 
@@ -908,7 +908,7 @@ function bootNarrator() {
           : '<span class="warn">edge-tts is not set up on the server — run <code>php cast voice --install</code>, or use "Browser voice".</span>')
         : 'The browser speaks each scene while this tab\'s audio is recorded. When the share dialog opens: choose <b>this tab</b> and tick <b>Share tab audio</b>.');
       voice.state.set('lang', select('lang', LANGS.some(([l]) => l === n.lang) ? LANGS : [[n.lang, n.lang], ...LANGS], n.lang));
-      summary.state.set('action', edge ? 'Generate' : '● Record');
+      summary.state.set('action', edge ? 'Generate' : "<i class='bx bx-radio-circle-marked'></i> Record");
 
       if (edge) {
         const list = Orphic.EDGE_VOICES[n.lang] || Orphic.EDGE_VOICES['id-ID'];
@@ -1117,7 +1117,7 @@ function bootMusic() {
         ${t.credit ? '<button button="sm" id="copy">Copy credit</button>' : ''}
         <button button="sm" id="remove" title="Remove the music from this composition">Remove</button>
       </div>
-      <a class="small" href="./">Preview in the Studio →</a>`;
+      <a class="small" href="./">Preview in the Studio <i class='bx bx-right-arrow-alt'></i></a>`;
 
     box.querySelectorAll('input[type="range"]').forEach((input) => {
       input.addEventListener('input', () => {
@@ -1153,14 +1153,14 @@ function bootMusic() {
     const meta = [item.creator, fmt(item.duration), item.source, ...(item.genres || [])].filter(Boolean).map(esc).join(' · ');
     return `
       <div class="track${isCurrent ? ' current' : ''}">
-        <button class="play${M.playing === key ? ' on' : ''}" data-play="${esc(key)}" data-src="${esc(src)}" title="Preview">${M.playing === key ? '❚❚' : '▶'}</button>
+        <button class="play${M.playing === key ? ' on' : ''}" data-play="${esc(key)}" data-src="${esc(src)}" title="Preview">${M.playing === key ? "<i class='bx bx-pause'></i>" : "<i class='bx bx-play'></i>"}</button>
         <div style="min-width:0">
           <div class="title">${esc(item.title)} ${badge(item.license, item.credit)}</div>
           <div class="meta">${meta}${item.page ? ` · <a href="${esc(item.page)}" target="_blank" rel="noopener">source</a>` : ''}</div>
         </div>
         <div class="actions">
           ${isCurrent ? '<span class="chip ready">In use</span>' : `<button button="primary sm" data-use="${esc(inLibrary ? item.file : item.id)}" data-library="${inLibrary ? 1 : 0}">Use</button>`}
-          ${inLibrary ? `<button button="sm" data-delete="${esc(item.file)}" title="Delete from the library">✕</button>` : ''}
+          ${inLibrary ? `<button button="sm" data-delete="${esc(item.file)}" title="Delete from the library"><i class='bx bx-trash'></i></button>` : ''}
         </div>
       </div>`;
   }
@@ -1177,9 +1177,9 @@ function bootMusic() {
       if (!s.results.length) out.push('<div class="note small">Nothing found — try another word (in English works best).</div>');
       if (s.pages > 1) {
         out.push(`<div class="pager">
-          <button button="sm" data-page="${s.page - 1}" ${s.page <= 1 ? 'disabled' : ''}>←</button>
+          <button button="sm" data-page="${s.page - 1}" ${s.page <= 1 ? 'disabled' : ''}><i class='bx bx-chevron-left'></i></button>
           <span class="small muted">${s.page} / ${s.pages}</span>
-          <button button="sm" data-page="${s.page + 1}" ${s.page >= s.pages ? 'disabled' : ''}>→</button></div>`);
+          <button button="sm" data-page="${s.page + 1}" ${s.page >= s.pages ? 'disabled' : ''}><i class='bx bx-chevron-right'></i></button></div>`);
       }
     }
     out.push(`<div class="list-title">Library · dist/assets/music · ${M.library.length}</div>`);
@@ -1329,7 +1329,7 @@ function bootAssets() {
       <span class="asset-size">${size(a.bytes)}</span>
       <span class="asset-actions">${use}
         <button button="sm" data-act="copy" title="Copy the path for the JSON">Copy</button>
-        <button button="sm" data-act="delete" title="Delete the file">✕</button>
+        <button button="sm" data-act="delete" title="Delete the file"><i class='bx bx-trash'></i></button>
       </span>
     </div>`;
   }
@@ -1394,7 +1394,7 @@ function bootAssets() {
       Keep.drop('cache.compositions');
       say(a.kind === 'audio'
         ? `<b>${esc(a.file)}</b> is the music of ${esc(c.title || c.id)} now. Fine-tune it on the Music page.`
-        : `Added to scene <b>${esc(c.scenes[Number($('#asset-scene').value) || 0].id)}</b>. <a href="./">See it in the Studio →</a>`);
+        : `Added to scene <b>${esc(c.scenes[Number($('#asset-scene').value) || 0].id)}</b>. <a href="./">See it in the Studio <i class='bx bx-right-arrow-alt'></i></a>`);
     } catch (e) {
       say(`Not saved: ${esc(e.message)}`, 'warn');
     }
@@ -1525,9 +1525,9 @@ function bootStory() {
           <select data-k="template" title="Scene template">${options(TEMPLATES.map((t) => [t, t || 'auto']), x.template)}</select>
           <input data-k="duration" type="number" min="1" step="0.5" value="${esc(x.duration || '')}" placeholder="${guess(x.narration)}" title="Seconds (empty = from the narration)">
           <span class="actions">
-            <button button="sm" data-act="up" title="Move up">↑</button>
-            <button button="sm" data-act="down" title="Move down">↓</button>
-            <button button="sm" data-act="remove" title="Delete">✕</button>
+            <button button="sm" data-act="up" title="Move up"><i class='bx bx-up-arrow-alt'></i></button>
+            <button button="sm" data-act="down" title="Move down"><i class='bx bx-down-arrow-alt'></i></button>
+            <button button="sm" data-act="remove" title="Delete"><i class='bx bx-trash'></i></button>
           </span>
         </header>
         <div class="story-scene-body">
@@ -1604,7 +1604,7 @@ function bootStory() {
       Keep.drop('cache.compositions');
       fill();
       await refreshList(true);
-      say(`Built <b>${esc(done.composition)}</b>. <a href="./">Open it in the Studio →</a> (then narrate, add music, render).`);
+      say(`Built <b>${esc(done.composition)}</b>. <a href="./">Open it in the Studio <i class='bx bx-right-arrow-alt'></i></a> (then narrate, add music, render).`);
     } catch (e) {
       say(`Not built: ${esc(e.message)}`, 'warn');
     }
@@ -1725,7 +1725,7 @@ function bootMovies() {
         <span class="asset-actions">
           ${done ? `<a button="primary sm" href="${esc(j.url)}" target="_blank" rel="noopener">Open</a>
           <a button="sm" href="${esc(j.url)}&download=1">Download</a>` : `<span class="chip ${j.status === 'rendering' ? 'busy' : 'pending'}">${esc(j.status || '?')}</span>`}
-          <button button="sm" data-act="delete" title="Delete this render">✕</button>
+          <button button="sm" data-act="delete" title="Delete this render"><i class='bx bx-trash'></i></button>
         </span>
       </div>`;
     }).join('');

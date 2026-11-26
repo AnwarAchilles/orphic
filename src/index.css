@@ -580,3 +580,7 @@ exura-story-page, exura-movies-page { display: contents; }
   .movie-row > .asset-format, .movie-row > .asset-size { display: none; }
 }
 #story-status { width: auto; }
+
+/* ── icons (Boxicons CDN) ─────────────────────────── */
+.bx { font-size: 1.15em; line-height: 1; vertical-align: -0.15em; }
+button .bx + *, button * + .bx { margin-left: 0.25em; }

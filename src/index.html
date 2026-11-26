@@ -5,7 +5,7 @@
 
   <header class="bar">
     <div class="brand">
-      <span class="brand-mark">▶</span>
+      <span class="brand-mark"><i class='bx bx-play'></i></span>
       <span text="bold">ORPHIC</span>
       <nav class="tabs">
         <a href="story">Story</a>
@@ -21,7 +21,7 @@
       <div class="library">
         {{{select}}}
         <button button="sm" onclick="library.create()" title="New composition from the starter example">New</button>
-        <button button="sm" onclick="Keep.drop('cache.compositions'); library.refresh()" title="Reload the list">↻</button>
+        <button button="sm" onclick="Keep.drop('cache.compositions'); library.refresh()" title="Reload the list"><i class='bx bx-refresh'></i></button>
       </div>
     </exura-library>
 
@@ -59,11 +59,11 @@
       </div>
 
       <div class="transport">
-        <button button="sm" id="btn-start" title="First frame (Home)">⏮</button>
-        <button button="sm" id="btn-prev" title="Previous frame (←)">◀︎</button>
-        <button button="primary sm" id="btn-play" title="Play / pause (Space)">▶</button>
-        <button button="sm" id="btn-next" title="Next frame (→)">▶︎</button>
-        <button button="sm" id="btn-end" title="Last frame (End)">⏭</button>
+        <button button="sm" id="btn-start" title="First frame (Home)"><i class='bx bx-skip-previous'></i></button>
+        <button button="sm" id="btn-prev" title="Previous frame (←)"><i class='bx bx-chevron-left'></i></button>
+        <button button="primary sm" id="btn-play" title="Play / pause (Space)"><i class='bx bx-play'></i></button>
+        <button button="sm" id="btn-next" title="Next frame (→)"><i class='bx bx-chevron-right'></i></button>
+        <button button="sm" id="btn-end" title="Last frame (End)"><i class='bx bx-skip-next'></i></button>
         <input type="range" id="scrubber" min="0" max="0" value="0" step="1" aria-label="Timeline">
         <span class="time" id="time">00:00.00 / 00:00.00</span>
         <span class="frame muted" id="frame">0 / 0</span>
@@ -72,8 +72,8 @@
           <option value="0.5">Half</option>
           <option value="0.25">Quarter</option>
         </select>
-        <button button="sm" id="btn-guides" title="Show the safe area (preview only, never exported)">▭</button>
-        <button button="sm" id="btn-full" title="Full screen (F)">⛶</button>
+        <button button="sm" id="btn-guides" title="Show the safe area (preview only, never exported)"><i class='bx bx-border-outer'></i></button>
+        <button button="sm" id="btn-full" title="Full screen (F)"><i class='bx bx-fullscreen'></i></button>
       </div>
 
       <exura-timeline>
@@ -93,7 +93,7 @@
         <div class="panel-head"><span text="bold">Narration</span><span class="small">{{count}}</span></div>
         <div class="export">
           <div class="note small">{{{note}}}</div>
-          <button button="sm" onclick="narrator.open()">Open Narrator →</button>
+          <button button="sm" onclick="narrator.open()">Open Narrator <i class='bx bx-right-arrow-alt'></i></button>
         </div>
       </exura-narrator>
 
@@ -124,7 +124,7 @@
 
   <header class="bar">
     <div class="brand">
-      <span class="brand-mark">▶</span>
+      <span class="brand-mark"><i class='bx bx-play'></i></span>
       <span text="bold">ORPHIC</span>
       <nav class="tabs">
         <a href="story">Story</a>
@@ -197,8 +197,8 @@
           <span><span text="bold">Script</span> <span class="small">{{{stats}}}</span></span>
           <div class="actions">
             <button button="sm" onclick="summary.save()" title="Save (Ctrl+S)">Save</button>
-            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Make the voice of every scene that needs one">{{action}} missing</button>
-            <button button="sm" onclick="summary.studio()">Open in Studio →</button>
+            <button button="primary sm" onclick="summary.generate()" data-busy="{{busy}}" title="Make the voice of every scene that needs one">{{{action}}} missing</button>
+            <button button="sm" onclick="summary.studio()">Open in Studio <i class='bx bx-right-arrow-alt'></i></button>
           </div>
         </div>
         <div class="note small summary-note">{{{note}}}</div>
@@ -213,7 +213,7 @@
 
   <header class="bar">
     <div class="brand">
-      <span class="brand-mark">▶</span>
+      <span class="brand-mark"><i class='bx bx-play'></i></span>
       <span text="bold">ORPHIC</span>
       <nav class="tabs">
         <a href="story">Story</a>
@@ -264,7 +264,7 @@
 <exura-assets-page>
   <header class="bar">
     <div class="brand">
-      <span class="brand-mark">▶</span>
+      <span class="brand-mark"><i class='bx bx-play'></i></span>
       <span text="bold">ORPHIC</span>
       <nav class="tabs">
         <a href="story">Story</a>
@@ -302,7 +302,7 @@
         </label>
         <div class="note small">Audio becomes the composition's background music (looped, faded, quieter under the narration).</div>
         <div class="note small" id="asset-target"></div>
-        <a class="small" href="./">Open in the Studio →</a>
+        <a class="small" href="./">Open in the Studio <i class='bx bx-right-arrow-alt'></i></a>
       </div>
     </aside>
 
@@ -327,7 +327,7 @@
 <exura-story-page>
   <header class="bar">
     <div class="brand">
-      <span class="brand-mark">▶</span>
+      <span class="brand-mark"><i class='bx bx-play'></i></span>
       <span text="bold">ORPHIC</span>
       <nav class="tabs">
         <a href="story" class="active">Story</a>
@@ -357,9 +357,9 @@
         <div class="actions">
           <select id="story-status" aria-label="Status"><option value="draft">draft</option><option value="ready">ready</option><option value="built">built</option></select>
           <button button="sm" id="story-save" title="Save (Ctrl+S)">Save</button>
-          <button button="primary sm" id="story-build" title="Make a first composition from this story">Build →</button>
-          <button button="sm" id="story-open" title="Open its composition in the Studio">Studio →</button>
-          <button button="sm" id="story-delete" title="Delete this story">✕</button>
+          <button button="primary sm" id="story-build" title="Make a first composition from this story">Build <i class='bx bx-right-arrow-alt'></i></button>
+          <button button="sm" id="story-open" title="Open its composition in the Studio">Studio <i class='bx bx-right-arrow-alt'></i></button>
+          <button button="sm" id="story-delete" title="Delete this story"><i class='bx bx-trash'></i></button>
         </div>
       </div>
       <div class="note small summary-note" id="story-note">Pick a story on the left, or press <b>New story</b>.</div>
@@ -379,8 +379,8 @@
         <div class="story-scenes-head">
           <span text="bold">Scenes</span> <span class="small muted" id="story-total"></span>
           <div class="actions">
-            <button button="sm" id="story-split" title="One scene per paragraph of the script">Script → scenes</button>
-            <button button="sm" id="story-add">+ Scene</button>
+            <button button="sm" id="story-split" title="One scene per paragraph of the script">Script <i class='bx bx-right-arrow-alt'></i> scenes</button>
+            <button button="sm" id="story-add"><i class='bx bx-plus'></i> Scene</button>
           </div>
         </div>
         <div class="story-scenes" id="story-scenes"></div>
@@ -393,7 +393,7 @@
 <exura-movies-page>
   <header class="bar">
     <div class="brand">
-      <span class="brand-mark">▶</span>
+      <span class="brand-mark"><i class='bx bx-play'></i></span>
       <span text="bold">ORPHIC</span>
       <nav class="tabs">
         <a href="story">Story</a>
@@ -404,7 +404,7 @@
         <a href="movies" class="active">Movies</a>
       </nav>
     </div>
-    <div class="library"><button button="sm" id="movies-reload" title="Reload the list">↻</button></div>
+    <div class="library"><button button="sm" id="movies-reload" title="Reload the list"><i class='bx bx-refresh'></i></button></div>
     <div class="status">
       <span class="dot" id="movies-dot"></span><span class="muted">API</span>
     </div>
