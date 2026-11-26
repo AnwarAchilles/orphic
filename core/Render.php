@@ -149,7 +149,7 @@ class Render
     $labels = [];
     $input = 1;
     if ($format !== 'gif') {
-      foreach (array_merge($c['audio'] ?? [], Composition::videoTracks($c), Composition::narrationTracks($c)) as $track) {
+      foreach (array_merge($c['audio'] ?? [], Composition::videoTracks($c), Composition::narrationTracks($c), Composition::soundTracks($c)) as $track) {
         $src = self::asset((string) ($track['src'] ?? ''));
         if (!$src) {
           continue;
@@ -180,7 +180,9 @@ class Render
           $chain[] = 'afade=t=in:st=' . (float) ($track['start'] ?? 0) . ':d=' . (float) $track['fadeIn'];
         }
         if (!empty($track['fadeOut'])) {
-          $chain[] = 'afade=t=out:st=' . max(0, $duration - (float) $track['fadeOut']) . ':d=' . (float) $track['fadeOut'];
+          // a track with an end (a sound cut after its duration) fades before that end, music before the video ends
+          $end = isset($track['end']) ? min((float) $track['end'], $duration) : $duration;
+          $chain[] = 'afade=t=out:st=' . max(0, $end - (float) $track['fadeOut']) . ':d=' . (float) $track['fadeOut'];
         }
         $filters[] = "[$input:a]" . implode(',', $chain) . "[a$input]";
         $labels[] = "[a$input]";
@@ -218,7 +220,7 @@ class Render
   }
 
   /**
-   * Music ducking as an FFmpeg expression: 1, or `duck` while a voice speaks (0.3 s ramps).
+   * Music ducking as an FFmpeg expression: 1, or `duck` while a voice (scene narration or timeline voice) speaks (0.3 s ramps).
    * Same curve as Orphic duckAt() in the browser.
    */
   public static function duckExpression(array $spans, float $duck, float $ramp = 0.3): ?string

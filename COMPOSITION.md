@@ -61,7 +61,9 @@ The single source of truth is `core/Composition.php` (normalize + validate); the
 | `lens` | — | lens effects — see [Lens](#lens) |
 | `scenes` | — | required |
 | `audio` | `[]` | `{ src, start, volume, fadeIn, fadeOut, trim, loop, duck }`, `src` relative to `dist/`; mixed by FFmpeg on export. `loop` repeats the track until the end; `duck` (0–1) lowers it while a narration voice speaks. Music from the **Music** page also carries `music: true`, `title`, `creator`, `license`, `credit` |
-| `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every scene narration, see [Narration](#narration) |
+| `narrator` | `{ engine: "edge", lang: "id-ID", … }` | defaults for every voice (scene narrations and timeline voices), see [Narration](#narration) |
+| `voices` | `[]` | voice-over on the timeline, at any time — see [Timeline voices](#timeline-voices) |
+| `sounds` | `[]` | sound effects on the timeline — see [Sounds](#sounds) |
 
 ## Formats
 
@@ -298,7 +300,7 @@ Fine control, an object or a list of objects:
 
 ## Narration
 
-Voice-over, one per scene — written on the **Narrator** page (`/narrator`):
+Voice-over, one per scene — written on the **Voice** page (`/voice`; `/narrator` still works). For a line at an exact time, or one that runs over a scene change, use [Timeline voices](#timeline-voices); both can be used in one video.
 
 ```json
 "narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "rate": 1, "pitch": 1, "delay": 0.4 },
@@ -315,3 +317,49 @@ Voice-over, one per scene — written on the **Narrator** page (`/narrator`):
 | `delay` | `0.3` | seconds after the scene starts |
 
 Keep the text short enough for the scene (≈ 2.5 words per second). The voice file is stored as `src`, `hash`, `length`, `lead` — do not write these yourself: when the text or the voice changes, the old file is dropped and the scene needs a voice again. AI clients make `edge` voices with the MCP tool `orphic_generate_narration`.
+
+## Timeline voices
+
+Voices placed on the timeline instead of inside a scene — the **Voice** lane of the Studio timeline (double-click it to add one, drag to move) and the *On the timeline* list of the Voice page:
+
+```json
+"voices": [
+  { "id": "hook", "text": "Tiga hal yang jarang orang tahu.", "start": 0.4 },
+  { "id": "turn", "text": "Dan yang terakhir paling penting.", "scene": "tips", "start": 1.2 }
+]
+```
+
+| Key | Default | Notes |
+|---|---|---|
+| `id` | `voice-N` | unique; names the voice file |
+| `text` | — | required |
+| `start` | `0` | seconds — from the start of the video, or from the start of `scene` |
+| `scene` | — | a scene id: the voice is anchored to it and moves when the scene moves or changes length |
+| `engine`, `voice`, `lang`, `rate`, `pitch`, `volume` | from `narrator` | like a scene narration (`delay` is not used: `start` is the exact time) |
+
+The voice may run over the next scene. Files land in `dist/assets/narration/<composition>/voices/`; `src`, `hash`, `length`, `lead` are written like for scene narrations. Music with `duck` is lowered under timeline voices too. Without a file, the Studio preview speaks the text live with a browser voice.
+
+## Sounds
+
+Sound effects on the timeline — the **Sound** page (`/sound`: search free effects on Openverse, kept in `dist/assets/sounds/`) and the **Sound** lane of the Studio timeline:
+
+```json
+"sounds": [
+  { "id": "whoosh", "src": "assets/sounds/whoosh-1a2b3c4d.mp3", "scene": "intro", "start": 0.2, "volume": 0.8 },
+  { "id": "ding", "src": "assets/sounds/ding-5e6f7a8b.mp3", "start": 6.5, "duration": 1, "fadeOut": 0.3 }
+]
+```
+
+| Key | Default | Notes |
+|---|---|---|
+| `id` | `sound-N` | unique |
+| `src` | — | required: a file under `dist/` (`assets/sounds/…`, `assets/media/…`) or a URL |
+| `start` | `0` | seconds — from the start of the video, or from the start of `scene` |
+| `scene` | — | anchor to a scene, like timeline voices |
+| `volume` | `1` | mix level (above 1 is louder) |
+| `trim` | `0` | seconds skipped at the start of the file |
+| `duration` | the whole file | cut the sound after this many seconds |
+| `fadeIn`, `fadeOut` | — | seconds; `fadeOut` ends at the cut (or the end of the video) |
+| `loop`, `duck` | — | like `audio` tracks |
+
+The Sound page also writes `title`, `length` (file length, for the timeline), `license`, `credit` (CC BY: credit the author) and `page`. AI clients use `orphic_search_sounds` and `orphic_add_sound`.

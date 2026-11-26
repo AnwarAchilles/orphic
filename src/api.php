@@ -110,14 +110,16 @@ Exura::module('DELETE', 'api/composition', function () {
 /*
  * N A R R A T I O N  —  voice-over recorded in the browser
  */
-// neural voices with edge-tts: the voices of a saved composition (scenes that need one, or `only`)
+// neural voices with edge-tts: the voices of a saved composition (every one that needs it, or `only` scene indexes / `voices` ids)
 Exura::module('POST', 'api/narration/generate', function () {
   $c = Store::get((string) Exura::method('id', ''));
   if (!$c) {
     Exura::return(['error' => ['message' => 'Composition not found — save it first']], 404);
   }
   $only = Exura::method('only', null);
-  [$c, $done] = Narration::generate($c, is_array($only) ? array_map('intval', $only) : null, (bool) Exura::method('all', false));
+  $voices = Exura::method('voices', null);
+  [$c, $done] = Narration::generate($c, is_array($only) ? array_map('intval', $only) : null, (bool) Exura::method('all', false),
+    null, is_array($voices) ? array_map('strval', $voices) : null);
   [$c, $errors] = Store::save($c);
   if ($errors) {
     Exura::return(['error' => ['message' => 'Invalid composition', 'errors' => $errors]], 422);
@@ -140,7 +142,8 @@ Exura::module('POST', 'api/narration', function () {
     (string) Exura::method('composition', ''),
     (string) Exura::method('scene', ''),
     (string) Exura::method('hash', ''),
-    (string) Exura::method('audio', '')
+    (string) Exura::method('audio', ''),
+    (string) Exura::method('voice', '') // a timeline voice id (composition.voices), else the scene narration
   )];
 });
 
@@ -210,14 +213,17 @@ Exura::module('POST', 'api/assets', function () {
 Exura::module('DELETE', 'api/assets', fn() => ['data' => ['removed' => Media::remove((string) ($_GET['src'] ?? Exura::method('src', '')))]]);
 
 /*
- * M U S I C  —  free background music (Openverse: CC0 / Public Domain / CC BY) and the local library
+ * M U S I C  &  S O U N D  —  free background music and sound effects (Openverse: CC0 / Public Domain / CC BY)
+ * and their local libraries; `kind` = music (default, dist/assets/music) | sound (dist/assets/sounds)
  */
+$kind = fn() => (string) (Exura::method('kind', 'music') ?: 'music');
+
 Exura::module('GET', 'api/music/search', fn() => ['data' => Music::search(
-  (string) Exura::method('q', ''), (int) Exura::method('page', 1), Exura::method('length', null) ?: null)]);
+  (string) Exura::method('q', ''), (int) Exura::method('page', 1), Exura::method('length', null) ?: null, $kind())]);
 
-Exura::module('GET', 'api/music', fn() => ['data' => Music::library()]);
+Exura::module('GET', 'api/music', fn() => ['data' => Music::library($kind())]);
 
-Exura::module('POST', 'api/music/download', fn() => ['data' => Music::download((string) Exura::method('id', ''))]);
+Exura::module('POST', 'api/music/download', fn() => ['data' => Music::download((string) Exura::method('id', ''), $kind())]);
 
 // put a library track on a composition as its background music: {composition, file, volume, duck, fadeIn, fadeOut, loop}
 Exura::module('POST', 'api/music/use', function () {
@@ -225,7 +231,7 @@ Exura::module('POST', 'api/music/use', function () {
   return ['data' => Music::use((string) ($args['composition'] ?? ''), (string) ($args['file'] ?? ''), $args)];
 });
 
-Exura::module('DELETE', 'api/music', fn() => ['data' => ['removed' => Music::remove((string) Exura::method('file', ''))]]);
+Exura::module('DELETE', 'api/music', fn() => ['data' => ['removed' => Music::remove((string) Exura::method('file', ''), $kind())]]);
 
 /*
  * R E N D E R  —  the browser draws, FFmpeg encodes

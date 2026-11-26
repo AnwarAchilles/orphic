@@ -105,7 +105,7 @@ class Composition
   /**
    * Narrator defaults. Engines:
    *   edge     Microsoft neural voices made by the server with edge-tts (portable Python, Rune Liberation)
-   *   browser  the browser text-to-speech, recorded from the shared tab on the Narrator page
+   *   browser  the browser text-to-speech, recorded from the shared tab on the Voice page
    */
   public const NARRATOR = ['engine' => 'edge', 'lang' => 'id-ID', 'voice' => '', 'rate' => 1.0, 'pitch' => 1.0, 'volume' => 1.0, 'delay' => 0.3];
 
@@ -177,8 +177,117 @@ class Composition
       $c['audio'][$k] = $track;
     }
 
+    // timeline voices: spoken at `start` (seconds; from the start of `scene` when anchored to one)
+    $voices = [];
+    foreach (array_values(is_array($c['voices'] ?? null) ? $c['voices'] : []) as $k => $v) {
+      $v = self::narration($v, $c['narrator']);
+      if ($v === null) {
+        continue;
+      }
+      $v['id']    = (string) ($v['id'] ?? 'voice-' . ($k + 1));
+      $v['start'] = (float) ($v['start'] ?? 0);
+      $voices[] = $v;
+    }
+    $c['voices'] = $voices;
+
+    // sound effects on the timeline: like voices, a file instead of a text
+    $sounds = [];
+    foreach (array_values(is_array($c['sounds'] ?? null) ? $c['sounds'] : []) as $k => $s) {
+      $s = is_array($s) ? $s : ['src' => (string) $s];
+      $s['id']     = (string) ($s['id'] ?? 'sound-' . ($k + 1));
+      $s['start']  = (float) ($s['start'] ?? 0);
+      $s['volume'] = (float) ($s['volume'] ?? 1);
+      $sounds[] = $s;
+    }
+    $c['sounds'] = $sounds;
+
     $c['duration'] = self::duration($c);
     return $c;
+  }
+
+  /** Where every scene starts on the timeline: [scene id => seconds]. */
+  public static function sceneStarts(array $c): array
+  {
+    $starts = [];
+    $at = 0.0;
+    foreach ($c['scenes'] ?? [] as $scene) {
+      $starts[(string) ($scene['id'] ?? '')] = $at;
+      $at += (float) ($scene['duration'] ?? 0);
+    }
+    return $starts;
+  }
+
+  /** The time a timeline item (voice or sound) starts: its scene start + start, or start alone (mirror of timeAt() in orphic.js). */
+  public static function timeAt(array $item, array $starts): float
+  {
+    $scene = (string) ($item['scene'] ?? '');
+    return ($scene !== '' ? (float) ($starts[$scene] ?? 0) : 0.0) + (float) ($item['start'] ?? 0);
+  }
+
+  /** Sound effects as audio tracks (mirror of soundTracks() in orphic.js). */
+  public static function soundTracks(array $c): array
+  {
+    $starts = self::sceneStarts($c);
+    $tracks = [];
+    foreach ($c['sounds'] ?? [] as $s) {
+      if (empty($s['src'])) {
+        continue;
+      }
+      $start = self::timeAt($s, $starts);
+      $track = ['src' => $s['src'], 'start' => $start, 'volume' => (float) ($s['volume'] ?? 1), 'trim' => (float) ($s['trim'] ?? 0)];
+      foreach (['fadeIn', 'fadeOut', 'duck'] as $key) {
+        if (isset($s[$key]) && is_numeric($s[$key])) {
+          $track[$key] = (float) $s[$key];
+        }
+      }
+      if (!empty($s['loop'])) {
+        $track['loop'] = true;
+      }
+      if (isset($s['duration']) && (float) $s['duration'] > 0) {
+        $track['end'] = $start + (float) $s['duration'];
+      }
+      $tracks[] = $track;
+    }
+    return $tracks;
+  }
+
+  /** Errors of the voice settings of a scene narration or a timeline voice. */
+  private static function voiceErrors(array $n, string $path): array
+  {
+    $errors = [];
+    if (!in_array($n['engine'], self::NARRATOR_ENGINES, true)) {
+      $errors[] = "$path.engine must be one of: " . implode(', ', self::NARRATOR_ENGINES);
+    }
+    if (trim($n['text']) === '') {
+      $errors[] = "$path.text is required";
+    }
+    if (($n['rate'] ?? 1) < 0.1 || ($n['rate'] ?? 1) > 10) {
+      $errors[] = "$path.rate must be between 0.1 and 10";
+    }
+    if (($n['pitch'] ?? 1) < 0 || ($n['pitch'] ?? 1) > 2) {
+      $errors[] = "$path.pitch must be between 0 and 2";
+    }
+    if (($n['volume'] ?? 1) < 0 || ($n['volume'] ?? 1) > 1) {
+      $errors[] = "$path.volume must be between 0 and 1";
+    }
+    return $errors;
+  }
+
+  /** Errors of the place of a timeline item: a known scene, a start that is a number ≥ 0, a unique id. */
+  private static function timelineErrors(array $item, string $path, array $starts, array &$ids): array
+  {
+    $errors = [];
+    if (!is_numeric($item['start'] ?? 0) || (float) ($item['start'] ?? 0) < 0) {
+      $errors[] = "$path.start must be a number of seconds ≥ 0";
+    }
+    if (isset($item['scene']) && $item['scene'] !== '' && !array_key_exists((string) $item['scene'], $starts)) {
+      $errors[] = "$path.scene \"{$item['scene']}\" is not a scene id (leave it out to place it on the whole timeline)";
+    }
+    if (isset($ids[$item['id']])) {
+      $errors[] = "$path.id \"{$item['id']}\" is used more than once";
+    }
+    $ids[$item['id']] = true;
+    return $errors;
   }
 
   /**
@@ -347,27 +456,33 @@ class Composition
         continue;
       }
       $n = self::voiceOf($scene['narration'], $c['narrator'] ?? self::NARRATOR) + $scene['narration'];
-      if (!in_array($n['engine'], self::NARRATOR_ENGINES, true)) {
-        $errors[] = "scenes[$i].narration.engine must be one of: " . implode(', ', self::NARRATOR_ENGINES);
-      }
-      if (trim($n['text']) === '') {
-        $errors[] = "scenes[$i].narration.text is required";
-      }
-      if (($n['rate'] ?? 1) < 0.1 || ($n['rate'] ?? 1) > 10) {
-        $errors[] = "scenes[$i].narration.rate must be between 0.1 and 10";
-      }
-      if (($n['pitch'] ?? 1) < 0 || ($n['pitch'] ?? 1) > 2) {
-        $errors[] = "scenes[$i].narration.pitch must be between 0 and 2";
-      }
-      if (($n['volume'] ?? 1) < 0 || ($n['volume'] ?? 1) > 1) {
-        $errors[] = "scenes[$i].narration.volume must be between 0 and 1";
-      }
+      $errors = array_merge($errors, self::voiceErrors($n, "scenes[$i].narration"));
     }
 
     foreach ($c['audio'] ?? [] as $k => $track) {
       if (empty($track['src'])) {
         $errors[] = "audio[$k].src is required";
       }
+    }
+
+    $starts = self::sceneStarts($c);
+    $ids = [];
+    foreach ($c['voices'] ?? [] as $k => $v) {
+      $n = self::voiceOf($v, $c['narrator'] ?? self::NARRATOR) + $v;
+      $errors = array_merge($errors, self::voiceErrors($n, "voices[$k]"), self::timelineErrors($v, "voices[$k]", $starts, $ids));
+    }
+    $ids = [];
+    foreach ($c['sounds'] ?? [] as $k => $s) {
+      if (empty($s['src'])) {
+        $errors[] = "sounds[$k].src is required (a library file such as assets/sounds/click.mp3, or a URL)";
+      }
+      if (!is_numeric($s['volume'] ?? 1) || (float) ($s['volume'] ?? 1) < 0) {
+        $errors[] = "sounds[$k].volume must be a number ≥ 0";
+      }
+      if (isset($s['duration']) && (!is_numeric($s['duration']) || $s['duration'] <= 0)) {
+        $errors[] = "sounds[$k].duration must be a positive number (seconds)";
+      }
+      $errors = array_merge($errors, self::timelineErrors($s, "sounds[$k]", $starts, $ids));
     }
 
     return $errors;
@@ -425,6 +540,14 @@ class Composition
         $tracks[] = ['src' => $n['src'], 'start' => max(0, $start), 'trim' => max(0, -$start), 'volume' => $v['volume']];
       }
       $at += (float) ($scene['duration'] ?? 0);
+    }
+    $starts = self::sceneStarts($c);
+    foreach ($c['voices'] ?? [] as $n) {
+      if (!empty($n['src'])) {
+        $v = self::voiceOf($n, $c['narrator'] ?? self::NARRATOR);
+        $start = self::timeAt($n, $starts) - (float) ($n['lead'] ?? 0);
+        $tracks[] = ['src' => $n['src'], 'start' => max(0, $start), 'trim' => max(0, -$start), 'volume' => $v['volume']];
+      }
     }
     return $tracks;
   }
@@ -484,6 +607,13 @@ class Composition
       }
       $at += (float) ($scene['duration'] ?? 0);
     }
+    $starts = self::sceneStarts($c);
+    foreach ($c['voices'] ?? [] as $n) {
+      if (!empty($n['src']) && !empty($n['length'])) {
+        $from = self::timeAt($n, $starts);
+        $spans[] = ['from' => $from, 'to' => $from + (float) $n['length']];
+      }
+    }
     return $spans;
   }
 
@@ -491,6 +621,19 @@ class Composition
   public static function warnings(array $c): array
   {
     $warnings = [];
+    $starts = self::sceneStarts($c);
+    $total = self::duration($c);
+    foreach ([['voices', 'Voice'], ['sounds', 'Sound']] as [$key, $label]) {
+      foreach ($c[$key] ?? [] as $item) {
+        $at = self::timeAt($item, $starts);
+        $end = $at + (float) ($item['length'] ?? 0);
+        if ($at >= $total) {
+          $warnings[] = sprintf('%s "%s" starts at %.1fs, after the video ends (%.1fs) — it is not heard', $label, $item['id'], $at, $total);
+        } elseif ($end > $total + 0.05) {
+          $warnings[] = sprintf('%s "%s" runs until %.1fs, past the end of the video (%.1fs) — it is cut', $label, $item['id'], $end, $total);
+        }
+      }
+    }
     foreach ($c['scenes'] ?? [] as $i => $scene) {
       $n = $scene['narration'] ?? null;
       if (!$n || !isset($n['length'])) {
@@ -582,8 +725,13 @@ class Composition
         'lens' => 'lens effects: {bloom: 0-1, aberration: px, flare: 0-1 or {x, y, amount, color}, leak: 0-1}; a scene may override',
         'scenes' => 'list of scenes (required)',
         'audio' => 'list of {src, start, volume, fadeIn, fadeOut, trim, loop, duck}, optional; src relative to dist/. For background music use orphic_search_music + orphic_add_music (looped, ducked under the narration)',
-        'narrator' => 'defaults for every scene narration: {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
-          . 'or "browser" (a browser voice, recorded by the user), lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3}',
+        'narrator' => 'defaults for every voice (scene narrations and timeline voices): {engine: "edge" (Microsoft neural voices: "id-ID-GadisNeural", "id-ID-ArdiNeural", …) '
+          . 'or "browser" (a browser voice, recorded by the user), lang: "id-ID", voice: "", rate: 1, pitch: 1, volume: 1, delay: 0.3 (scene narrations only)}',
+        'voices' => 'voice-over on the timeline, free of scene borders: [{id, text, start (seconds), scene (optional: start counts from that scene, '
+          . 'so the voice moves with it), engine, voice, lang, rate, pitch, volume}]. Same voices as scene "narration" (made with orphic_generate_narration); '
+          . 'use either, or both. src/hash/length are written when the voice is made',
+        'sounds' => 'sound effects on the timeline: [{id, src (assets/sounds/… from orphic_search_sounds / orphic_add_sound, or a URL), start (seconds), '
+          . 'scene (optional anchor, like voices), volume (default 1), trim (seconds into the file), duration (cut after), fadeIn, fadeOut, loop, duck}]',
       ],
       'scene' => [
         'id' => 'string',
@@ -599,8 +747,9 @@ class Composition
         'transition' => '{type: ' . implode('|', self::TRANSITIONS) . ', duration: seconds, easing} — how this scene enters',
         'overlay' => 'like composition.overlay, for this scene only',
         'elements' => 'list of elements, drawn in order (later = on top)',
-        'narration' => 'voice-over text: "text" or {text, engine, voice, lang, rate, pitch, volume, delay}. Keep it short enough for the scene '
-          . '(about 2.5 words per second). Engine "edge" voices are made with orphic_generate_narration; "browser" voices are recorded on the Narrator page',
+        'narration' => 'voice-over text of this scene: "text" or {text, engine, voice, lang, rate, pitch, volume, delay}. Keep it short enough for the scene '
+          . '(about 2.5 words per second). Engine "edge" voices are made with orphic_generate_narration; "browser" voices are recorded on the Voice page. '
+          . 'For a voice that crosses scenes or starts at an exact time, use composition "voices" instead',
       ],
       'element' => [
         'type' => implode('|', self::ELEMENT_TYPES),

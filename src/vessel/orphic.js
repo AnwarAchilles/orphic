@@ -219,8 +219,34 @@
       });
       return s;
     });
+    // timeline voices and sound effects (mirror Composition::normalize): `start` counts from `scene` when anchored to one
+    c.voices = (Array.isArray(c.voices) ? c.voices : [])
+      .map((v) => (typeof v === 'string' ? { text: v } : v))
+      .filter((v) => v && typeof v === 'object')
+      .map((v, k) => ({ ...v, text: newlines(String(v.text ?? '')), id: String(v.id ?? `voice-${k + 1}`), start: +(v.start ?? 0) }));
+    c.sounds = (Array.isArray(c.sounds) ? c.sounds : [])
+      .map((s) => (typeof s === 'string' ? { src: s } : s))
+      .filter((s) => s && typeof s === 'object')
+      .map((s, k) => ({ ...s, id: String(s.id ?? `sound-${k + 1}`), start: +(s.start ?? 0), volume: +(s.volume ?? 1) }));
     c.duration = +c.scenes.reduce((sum, s) => sum + s.duration, 0).toFixed(4);
     return c;
+  }
+
+  /** Where every scene starts: { [scene id]: seconds } (mirror Composition::sceneStarts). */
+  function sceneStarts(c) {
+    const starts = {};
+    let at = 0;
+    for (const s of c.scenes || []) {
+      starts[String(s.id)] = at;
+      at += Number(s.duration ?? 3) || 0;
+    }
+    return starts;
+  }
+
+  /** When a timeline item (voice or sound) starts: its scene start + start, or start alone (mirror Composition::timeAt). */
+  function timeAt(item, starts) {
+    const scene = item.scene != null && item.scene !== '' ? String(item.scene) : '';
+    return (scene ? starts[scene] || 0 : 0) + Number(item.start || 0);
   }
 
   function slug(value) {
@@ -279,7 +305,26 @@
       }
       at += scene.duration;
     }
+    const starts = sceneStarts(c);
+    for (const n of c.voices || []) {
+      if (!n.src) continue;
+      const start = timeAt(n, starts) - (n.lead ?? 0);
+      tracks.push({ src: n.src, start: Math.max(0, start), trim: Math.max(0, -start), volume: voiceOf(n, c.narrator).volume });
+    }
     return tracks;
+  }
+
+  /** Sound effects as audio tracks (mirror Composition::soundTracks). */
+  function soundTracks(c) {
+    const starts = sceneStarts(c);
+    return (c.sounds || []).filter((s) => s.src).map((s) => {
+      const start = timeAt(s, starts);
+      const t = { src: s.src, start, volume: Number(s.volume ?? 1), trim: Number(s.trim || 0) };
+      for (const key of ['fadeIn', 'fadeOut', 'duck']) if (s[key] != null && !Number.isNaN(Number(s[key]))) t[key] = Number(s[key]);
+      if (s.loop) t.loop = true;
+      if (Number(s.duration) > 0) t.end = start + Number(s.duration);
+      return t;
+    });
   }
 
   /** When each generated voice is heard: [{ from, to }] in seconds (mirror Composition::narrationSpans). */
@@ -293,6 +338,13 @@
         spans.push({ from: at + v.delay, to: at + v.delay + Number(n.length) });
       }
       at += scene.duration;
+    }
+    const starts = sceneStarts(c);
+    for (const n of c.voices || []) {
+      if (n.src && n.length) {
+        const from = timeAt(n, starts);
+        spans.push({ from, to: from + Number(n.length) });
+      }
     }
     return spans;
   }
@@ -322,9 +374,9 @@
     return tracks;
   }
 
-  /** Every audio track of a composition: music/sounds + video sound + generated narrations. */
+  /** Every audio track of a composition: music + video sound + generated voices + sound effects. */
   function audioTracks(c) {
-    return [...(c.audio || []), ...videoTracks(c), ...narrationTracks(c)].filter((t) => t.src);
+    return [...(c.audio || []), ...videoTracks(c), ...narrationTracks(c), ...soundTracks(c)].filter((t) => t.src);
   }
 
   /**
@@ -472,44 +524,62 @@
       return { blob, length, lead: LEAD };
     },
 
-    /** Scenes whose voice file is missing or out of date. */
-    async pending(c) {
+    /**
+     * Every voice of a composition with its target object: scene narrations ({ kind: 'scene', index, scene })
+     * and timeline voices ({ kind: 'voice', index, id }). `target` is where src / hash / length / lead are written.
+     */
+    async items(c) {
       const list = [];
-      for (const [index, scene] of c.scenes.entries()) {
-        if (!scene.narration || !String(scene.narration.text || '').trim()) continue;
-        const v = voiceOf(scene.narration, c.narrator);
-        const hash = await narrationHash(v);
-        if (!scene.narration.src || scene.narration.hash !== hash) list.push({ index, scene, v, hash });
+      for (const [index, scene] of (c.scenes || []).entries()) {
+        const n = scene.narration;
+        if (!n || typeof n !== 'object' || !String(n.text || '').trim()) continue;
+        const v = voiceOf(n, c.narrator);
+        list.push({ kind: 'scene', index, id: scene.id, scene, target: n, v, hash: await narrationHash(v) });
+      }
+      for (const [index, n] of (c.voices || []).entries()) {
+        if (!n || typeof n !== 'object' || !String(n.text || '').trim()) continue;
+        const v = voiceOf(n, c.narrator);
+        list.push({ kind: 'voice', index, id: String(n.id ?? `voice-${index + 1}`), target: n, v, hash: await narrationHash(v) });
       }
       return list;
     },
 
+    /** Voices (scene narrations and timeline voices) whose file is missing or out of date. */
+    async pending(c) {
+      return (await this.items(c)).filter((t) => !t.target.src || t.target.hash !== t.hash);
+    },
+
     /**
-     * Record and upload scenes: `only` = scene indexes, else every scene that needs a voice.
-     * Each file is saved by POST /api/narration and written into the scene (src, hash, length, lead).
+     * Make and upload voices: `only` = scene indexes and / or `voices` = timeline voice ids (made even
+     * when up to date), else every voice that needs one. Neural voices are made by the server in one
+     * call (the composition must be saved); browser voices are recorded here and saved by POST /api/narration.
+     * src, hash, length and lead are written into each scene narration / timeline voice of `c`.
      */
-    async generate(c, { base = '', only = null, onProgress = () => {}, signal } = {}) {
-      const todo = [];
-      for (const [index, scene] of c.scenes.entries()) {
-        if (!scene.narration || !String(scene.narration.text || '').trim()) continue;
-        if (only && !only.includes(index)) continue;
-        const v = voiceOf(scene.narration, c.narrator);
-        const hash = await narrationHash(v);
-        if (only || !scene.narration.src || scene.narration.hash !== hash) todo.push({ index, scene, v, hash });
-      }
+    async generate(c, { base = '', only = null, voices = null, onProgress = () => {}, signal } = {}) {
+      const pick = !!(only || voices);
+      const todo = (await this.items(c)).filter((t) => (pick
+        ? (t.kind === 'scene' ? (only || []).includes(t.index) : (voices || []).includes(t.id))
+        : !t.target.src || t.target.hash !== t.hash));
       if (!todo.length) return { generated: 0, results: [] };
 
       const results = [];
       this.warnings = [];
-      // neural voices: the server makes them in one call (the composition must be saved)
       const neural = todo.filter((t) => t.v.engine === 'edge');
       if (neural.length) {
-        onProgress({ phase: 'voice', done: 0, total: todo.length, scene: neural.map((t) => t.scene.id).join(', '), index: neural[0].index });
-        const out = await api(base, 'narration/generate', { id: c.id, only: neural.map((t) => t.index), all: true });
+        onProgress({ phase: 'voice', done: 0, total: todo.length, scene: neural.map((t) => t.id).join(', '), index: neural[0].index, kind: neural[0].kind });
+        const out = await api(base, 'narration/generate', {
+          id: c.id, all: true,
+          only: neural.filter((t) => t.kind === 'scene').map((t) => t.index),
+          voices: neural.filter((t) => t.kind === 'voice').map((t) => t.id),
+        });
         for (const g of out.generated) {
-          const fresh = out.composition.scenes[g.index].narration;
-          Object.assign(c.scenes[g.index].narration, { src: fresh.src, hash: fresh.hash, length: fresh.length, lead: fresh.lead });
-          results.push({ scene: g.scene, index: g.index, length: g.length, src: g.src });
+          const item = neural.find((t) => (g.voice != null ? t.kind === 'voice' && t.id === g.voice : t.kind === 'scene' && t.index === g.index));
+          const fresh = g.voice != null
+            ? (out.composition.voices || []).find((x) => x.id === g.voice)
+            : out.composition.scenes[g.index].narration;
+          if (!item || !fresh) continue;
+          Object.assign(item.target, { src: fresh.src, hash: fresh.hash, length: fresh.length, lead: fresh.lead });
+          results.push({ kind: item.kind, scene: g.scene ?? null, voice: g.voice ?? null, index: g.index, length: g.length, src: g.src });
         }
         this.warnings = out.warnings || [];
         onProgress({ phase: 'saved', done: neural.length, total: todo.length });
@@ -521,14 +591,15 @@
       try {
         for (const [i, item] of recorded.entries()) {
           if (signal && signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-          onProgress({ phase: 'voice', done: neural.length + i, total: todo.length, scene: item.scene.id, index: item.index });
+          onProgress({ phase: 'voice', done: neural.length + i, total: todo.length, scene: item.id, index: item.index, kind: item.kind });
           const out = await this.record(item.v);
           const saved = await api(base, 'narration', {
-            composition: c.id, scene: item.scene.id, hash: item.hash, audio: await blobToDataURL(out.blob),
+            composition: c.id, hash: item.hash, audio: await blobToDataURL(out.blob),
+            ...(item.kind === 'voice' ? { voice: item.id } : { scene: item.scene.id }),
           });
-          Object.assign(item.scene.narration, { src: saved.src, hash: item.hash, length: +out.length.toFixed(2), lead: out.lead });
-          results.push({ scene: item.scene.id, index: item.index, length: out.length, src: saved.src });
-          onProgress({ phase: 'saved', done: neural.length + i + 1, total: todo.length, scene: item.scene.id, index: item.index });
+          Object.assign(item.target, { src: saved.src, hash: item.hash, length: +out.length.toFixed(2), lead: out.lead });
+          results.push({ kind: item.kind, scene: item.kind === 'scene' ? item.id : null, voice: item.kind === 'voice' ? item.id : null, index: item.index, length: out.length, src: saved.src });
+          onProgress({ phase: 'saved', done: neural.length + i + 1, total: todo.length, scene: item.id, index: item.index, kind: item.kind });
         }
       } finally {
         this.stop();
@@ -652,7 +723,7 @@
     'segoe ui', 'arial', 'helvetica', 'helvetica neue', 'georgia', 'times', 'times new roman', 'courier', 'courier new', 'verdana',
     'tahoma', 'trebuchet ms', 'impact', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'inherit']);
 
-  const NO_TOKENS = new Set(['content', 'narration', 'narrator', 'title', 'id', 'src', 'd', 'audio']);
+  const NO_TOKENS = new Set(['content', 'narration', 'narrator', 'title', 'id', 'src', 'd', 'audio', 'voices', 'sounds']);
 
   /** Replace "$token" strings with theme values, everywhere except text content. */
   function applyTokens(value, theme, key) {
@@ -2292,6 +2363,7 @@
       this.audio.forEach(({ el }) => el.pause());
       const c = this.engine.composition;
       this.spoken = new Set();
+      this.starts = null;
       this.spans = c ? narrationSpans(c) : [];
       this.audio = (c ? audioTracks(c) : []).map((track) => {
         const el = new Audio(mediaSrc(track.src, 'audio'));
@@ -2302,16 +2374,29 @@
       });
     }
 
-    /** Scenes with narration text but no voice file yet: speak it live with the browser voice (preview only). */
+    /** Voices with text but no file yet (scene narrations and timeline voices): speak them live with the browser voice (preview only). */
     liveNarration(time, play) {
-      if (!play || !global.speechSynthesis || !this.engine.composition) return;
+      const c = this.engine.composition;
+      if (!play || !global.speechSynthesis || !c) return;
       const { entry, local } = this.engine.locate(time);
       const n = entry && entry.scene.narration;
-      if (!n || n.src || !String(n.text || '').trim() || this.spoken.has(entry.index)) return;
-      const v = voiceOf(n, this.engine.composition.narrator);
-      if (local >= v.delay && local < v.delay + 0.5) {
-        this.spoken.add(entry.index);
-        Narrator.speak(v).catch(() => {});
+      if (n && !n.src && String(n.text || '').trim() && !this.spoken.has(entry.index)) {
+        const v = voiceOf(n, c.narrator);
+        if (local >= v.delay && local < v.delay + 0.5) {
+          this.spoken.add(entry.index);
+          Narrator.speak(v).catch(() => {});
+        }
+      }
+      if (!(c.voices || []).length) return;
+      const starts = this.starts || (this.starts = sceneStarts(c));
+      for (const voice of c.voices) {
+        const key = `v:${voice.id}`;
+        if (voice.src || !String(voice.text || '').trim() || this.spoken.has(key)) continue;
+        const at = timeAt(voice, starts);
+        if (time >= at && time < at + 0.5) {
+          this.spoken.add(key);
+          Narrator.speak(voiceOf(voice, c.narrator)).catch(() => {});
+        }
       }
     }
 
@@ -2320,7 +2405,8 @@
       for (const { track, el } of this.audio) {
         let at = time - track.start + (track.trim ?? 0);
         if (track.loop && el.duration > 0) at %= el.duration;
-        if (play && at >= 0 && (Number.isNaN(el.duration) || at < el.duration)) {
+        // a track with an end (video sound, a sound cut after its duration) stops there
+        if (play && at >= 0 && (track.end == null || time < track.end) && (Number.isNaN(el.duration) || at < el.duration)) {
           el.volume = clamp01(this.levelAt(track, time));
           if (Math.abs(el.currentTime - at) > 0.25) el.currentTime = at;
           if (el.paused) el.play().catch(() => {});
@@ -2336,7 +2422,7 @@
       const total = this.engine.duration;
       let v = track.volume ?? 1;
       if (track.fadeIn) v *= clamp01((time - track.start) / track.fadeIn);
-      if (track.fadeOut) v *= clamp01((total - time) / track.fadeOut);
+      if (track.fadeOut) v *= clamp01((Math.min(track.end ?? total, total) - time) / track.fadeOut); // same as Render::command
       if (track.duck != null && track.duck < 1) v *= duckAt(time, this.spans || [], Number(track.duck));
       return v;
     }
@@ -2556,7 +2642,7 @@
           gain.gain.setValueCurveAtTime(curve, t0, duration);
           src.connect(gain).connect(dest);
           src.start(t0 + (t.start ?? 0), t.trim ?? 0);
-          src.stop(t0 + duration);
+          src.stop(t0 + Math.min(t.end ?? duration, duration));
         }
       }
       for (let frame = 0; frame < total; frame++) {
@@ -2614,7 +2700,10 @@
     narrationTracks,
     narrationSpans,
     videoTracks,
+    soundTracks,
     audioTracks,
+    sceneStarts,
+    timeAt,
     api,
     /** Orphic.create(composition, canvas?) → a loaded Engine (the README's entry point). */
     async create(composition, canvas = document.createElement('canvas')) {

@@ -5,10 +5,12 @@ namespace Orphic;
 /**
  * Music
  *
- * Background music from Openverse (api.openverse.org): an open search over Jamendo, Freesound,
- * ccMixter, Wikimedia and more, limited to free licenses that allow use in videos —
- * CC0, Public Domain Mark and CC BY (credit the artist). Downloaded tracks are kept in
- * dist/assets/music/ with their license in library.json, and reused offline.
+ * Background music and sound effects from Openverse (api.openverse.org): an open search over
+ * Jamendo, Freesound, ccMixter, Wikimedia and more, limited to free licenses that allow use in
+ * videos — CC0, Public Domain Mark and CC BY (credit the artist). Two libraries, by kind:
+ *   music   dist/assets/music/    background music (Music page, composition.audio)
+ *   sound   dist/assets/sounds/   sound effects (Sound page, composition.sounds)
+ * Each keeps the licenses in its library.json and is reused offline.
  */
 class Music
 {
@@ -19,12 +21,23 @@ class Music
 
   public const EXTENSIONS = ['mp3', 'ogg', 'oga', 'opus', 'wav', 'flac', 'm4a', 'aac', 'webm'];
 
+  /** The libraries: folder under dist/, Openverse category, query when none is given. */
+  public const KINDS = [
+    'music' => ['folder' => 'assets/music', 'category' => 'music', 'query' => 'background music'],
+    'sound' => ['folder' => 'assets/sounds', 'category' => 'sound_effect', 'query' => 'whoosh'],
+  ];
+
   /** Defaults of a background music track: quiet, looped, faded, ducked under the narration. */
   public const TRACK = ['volume' => 0.35, 'fadeIn' => 1.5, 'fadeOut' => 2.5, 'loop' => true, 'duck' => 0.35];
 
-  public static function dir(): string
+  public static function kind(string $kind): array
   {
-    $dir = Orphic::path('dist/assets/music');
+    return self::KINDS[$kind] ?? throw new \InvalidArgumentException('kind must be one of: ' . implode(', ', array_keys(self::KINDS)));
+  }
+
+  public static function dir(string $kind = 'music'): string
+  {
+    $dir = Orphic::path('dist/' . self::kind($kind)['folder']);
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }
@@ -32,14 +45,15 @@ class Music
   }
 
   /**
-   * Search Openverse for music. $length: short (< 30 s), medium, long (> 10 min) or null.
+   * Search Openverse for music (or sound effects with $kind "sound"). $length: short (< 30 s), medium, long (> 10 min) or null.
    */
-  public static function search(string $query, int $page = 1, ?string $length = null): array
+  public static function search(string $query, int $page = 1, ?string $length = null, string $kind = 'music'): array
   {
+    $k = self::kind($kind);
     $params = [
-      'q' => trim($query) !== '' ? trim($query) : 'background music',
+      'q' => trim($query) !== '' ? trim($query) : $k['query'],
       'license' => self::LICENSES,
-      'category' => 'music',
+      'category' => $k['category'],
       'page_size' => 20,
       'page' => max(1, $page),
       'mature' => 'false',
@@ -51,7 +65,7 @@ class Music
     if (!is_array($json) || !isset($json['results'])) {
       throw new \RuntimeException('Openverse answered something unexpected: ' . substr((string) json_encode($json), 0, 200));
     }
-    $have = array_column(self::library(), 'file', 'id');
+    $have = array_column(self::library($kind), 'file', 'id');
     return [
       'query' => $params['q'],
       'page' => $params['page'],
@@ -91,13 +105,13 @@ class Music
     ];
   }
 
-  /** Download a track from Openverse into the library (once). */
-  public static function download(string $id): array
+  /** Download a track from Openverse into the library of its kind (once). */
+  public static function download(string $id, string $kind = 'music'): array
   {
     if (!preg_match('/^[0-9a-f-]{36}$/i', $id)) {
       throw new \InvalidArgumentException('Not an Openverse audio id');
     }
-    foreach (self::library() as $entry) {
+    foreach (self::library($kind) as $entry) {
       if (($entry['id'] ?? '') === $id) {
         return $entry;
       }
@@ -110,46 +124,92 @@ class Music
       : (in_array($e = strtolower(pathinfo(parse_url($item['url'], PHP_URL_PATH) ?: '', PATHINFO_EXTENSION)), self::EXTENSIONS, true) ? $e : 'mp3');
     $name = Composition::slug($item['creator'] . '-' . $item['title']);
     $file = substr($name, 0, 48) . '-' . substr($id, 0, 8) . '.' . $ext;
-    $path = self::dir() . '/' . $file;
+    $folder = self::kind($kind)['folder'];
+    $path = self::dir($kind) . '/' . $file;
     self::http($item['url'], $path);
-    if (!is_file($path) || filesize($path) < 1024) {
+    if (!is_file($path) || filesize($path) < 256) {
       @unlink($path);
       throw new \RuntimeException('The download failed or was empty');
     }
-    $entry = ['file' => $file, 'src' => 'assets/music/' . $file, 'bytes' => filesize($path), 'added' => date('c')] + $item;
-    $meta = self::meta();
+    $entry = ['file' => $file, 'src' => "$folder/$file", 'bytes' => filesize($path), 'added' => date('c')] + $item;
+    $meta = self::meta($kind);
     $meta[$file] = $entry;
-    self::saveMeta($meta);
+    self::saveMeta($meta, $kind);
     return $entry;
   }
 
-  /** Every audio file in dist/assets/music, with its license when it came from Openverse. */
-  public static function library(): array
+  /** Every audio file of a library (dist/assets/music or dist/assets/sounds), with its license when it came from Openverse. */
+  public static function library(string $kind = 'music'): array
   {
-    $dir = Orphic::path('dist/assets/music');
+    $folder = self::kind($kind)['folder'];
+    $dir = Orphic::path("dist/$folder");
     if (!is_dir($dir)) {
       return [];
     }
-    $meta = self::meta();
+    $meta = self::meta($kind);
     $list = [];
     foreach (scandir($dir) as $file) {
       if (!in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), self::EXTENSIONS, true)) {
         continue;
       }
       $list[] = ($meta[$file] ?? ['id' => null, 'title' => pathinfo($file, PATHINFO_FILENAME), 'creator' => '', 'license' => 'your own file', 'credit' => null])
-        + ['file' => $file, 'src' => 'assets/music/' . $file, 'bytes' => filesize("$dir/$file")];
+        + ['file' => $file, 'src' => "$folder/$file", 'bytes' => filesize("$dir/$file")];
     }
     return $list;
   }
 
-  public static function remove(string $file): bool
+  public static function remove(string $file, string $kind = 'music'): bool
   {
     $file = basename($file);
-    $path = Orphic::path('dist/assets/music/' . $file);
-    $meta = self::meta();
+    $path = Orphic::path('dist/' . self::kind($kind)['folder'] . '/' . $file);
+    $meta = self::meta($kind);
     unset($meta[$file]);
-    self::saveMeta($meta);
+    self::saveMeta($meta, $kind);
     return is_file($path) && unlink($path);
+  }
+
+  /**
+   * Put a sound-effect library file on a saved composition, at a time on its timeline.
+   * $options: start (seconds), scene (anchor: start counts from that scene), volume, trim, duration, fadeIn, fadeOut.
+   */
+  public static function sound(string $compositionId, string $file, array $options = []): array
+  {
+    $c = Store::get($compositionId);
+    if (!$c) {
+      throw new \InvalidArgumentException("Composition \"$compositionId\" not found");
+    }
+    $entry = null;
+    foreach (self::library('sound') as $e) {
+      if ($e['file'] === basename($file) || ($e['id'] ?? null) === $file) {
+        $entry = $e;
+      }
+    }
+    if (!$entry) {
+      throw new \InvalidArgumentException("\"$file\" is not in the sound library");
+    }
+    $ids = array_column($c['sounds'] ?? [], 'id');
+    $n = count($ids) + 1;
+    while (in_array("sound-$n", $ids, true)) {
+      $n++;
+    }
+    $sound = ['id' => "sound-$n", 'src' => $entry['src'], 'start' => 0.0];
+    if (!empty($options['scene'])) {
+      $sound['scene'] = (string) $options['scene'];
+    }
+    foreach (['start', 'volume', 'trim', 'duration', 'fadeIn', 'fadeOut'] as $key) {
+      if (isset($options[$key]) && is_numeric($options[$key])) {
+        $sound[$key] = (float) $options[$key];
+      }
+    }
+    $sound += array_filter(['title' => $entry['title'] ?? null, 'length' => $entry['duration'] ?? null,
+      'license' => $entry['license'] ?? null, 'credit' => $entry['credit'] ?? null, 'page' => $entry['page'] ?? null]);
+    $c['sounds'] = array_values($c['sounds'] ?? []);
+    $c['sounds'][] = $sound;
+    [$saved, $errors] = Store::save($c);
+    if ($errors) {
+      throw new \RuntimeException(implode('; ', $errors));
+    }
+    return ['composition' => $saved, 'sound' => $sound];
   }
 
   /**
@@ -191,21 +251,21 @@ class Music
     return ['composition' => $saved, 'track' => $track];
   }
 
-  /** Credits for the music of a composition (CC BY needs them in the video or its description). */
+  /** Credits for the music and sounds of a composition (CC BY needs them in the video or its description). */
   public static function credits(array $c): array
   {
-    return array_values(array_filter(array_map(fn($t) => $t['credit'] ?? null, $c['audio'] ?? [])));
+    return array_values(array_unique(array_filter(array_map(fn($t) => $t['credit'] ?? null, array_merge($c['audio'] ?? [], $c['sounds'] ?? [])))));
   }
 
-  private static function meta(): array
+  private static function meta(string $kind = 'music'): array
   {
-    $file = Orphic::path('dist/assets/music/library.json');
+    $file = Orphic::path('dist/' . self::kind($kind)['folder'] . '/library.json');
     return is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
   }
 
-  private static function saveMeta(array $meta): void
+  private static function saveMeta(array $meta, string $kind = 'music'): void
   {
-    file_put_contents(self::dir() . '/library.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    file_put_contents(self::dir($kind) . '/library.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
   }
 
   /** GET a URL (JSON answer, or a file saved to $saveTo). */

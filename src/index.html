@@ -9,7 +9,8 @@
   <nav class="tabs" id="app-tabs">
     <a href="story" data-page="story">Story</a>
     <a href="./" data-page="studio">Studio</a>
-    <a href="narrator" data-page="narrator">Narrator</a>
+    <a href="voice" data-page="narrator">Voice</a>
+    <a href="sound" data-page="sound">Sound</a>
     <a href="music" data-page="music">Music</a>
     <a href="assets" data-page="assets">Assets</a>
     <a href="movies" data-page="movies">Movies</a>
@@ -96,10 +97,13 @@
       </exura-inspector>
 
       <exura-narrator>
-        <div class="panel-head"><span class="panel-title"><i class='bx bx-microphone'></i> Narration</span><span class="small faint">{{count}}</span></div>
+        <div class="panel-head"><span class="panel-title"><i class='bx bx-microphone'></i> Voice &amp; Sound</span><span class="small faint">{{count}}</span></div>
         <div class="export">
           <div class="note small">{{{note}}}</div>
-          <button button="sm" onclick="narrator.open()">Open Narrator <i class='bx bx-right-arrow-alt'></i></button>
+          <div class="row">
+            <button button="sm" onclick="narrator.open('voice')">Voice <i class='bx bx-right-arrow-alt'></i></button>
+            <button button="sm" onclick="narrator.open('sound')">Sound <i class='bx bx-right-arrow-alt'></i></button>
+          </div>
         </div>
       </exura-narrator>
 
@@ -195,6 +199,52 @@
     </section>
   </main>
 </exura-narrator-page>
+
+<exura-sound-page>
+  <main class="narrator-page music-page sound-page">
+
+    <!-- S O U N D S   O N   T H E   T I M E L I N E -->
+    <aside class="panel">
+      <div class="side-pick">
+        <span class="muted small">Composition <span class="chip pending" id="sound-dirty" hidden>unsaved</span></span>
+        <div class="library"><select id="sound-picker" aria-label="Composition"><option>Loading…</option></select></div>
+      </div>
+      <div class="panel-head"><span class="panel-title"><i class='bx bx-bell'></i> New sounds go</span></div>
+      <div class="export">
+        <div class="placed-grid">
+          <label class="field"><span class="muted">At (s)</span><input type="number" id="sound-at" min="0" step="0.1" value="0"></label>
+          <label class="field"><span class="muted">From</span><select id="sound-from" aria-label="Counted from"></select></label>
+        </div>
+        <div class="note small">With a scene, the time counts from that scene and the sound moves with it. Drag sounds on the Studio timeline later.</div>
+      </div>
+      <div class="panel-head"><span class="panel-title"><i class='bx bx-list-ul'></i> In this video <span class="small faint" id="sound-count"></span></span>
+        <button button="primary sm" id="sound-save" title="Save (Ctrl+S)">Save</button></div>
+      <div class="export placed-list" id="sound-placed">
+        <div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </aside>
+
+    <!-- S E A R C H  +  L I B R A R Y -->
+    <section class="panel scenes-panel">
+      <div class="panel-head">
+        <form class="music-search" id="sound-search">
+          <div class="search-box"><i class='bx bx-search'></i><input type="search" id="sound-q" placeholder="Search free sound effects: whoosh, click, pop, ding, impact…" autocomplete="off"></div>
+          <select id="sound-length" aria-label="Length">
+            <option value="short">Short (&lt; 30 s)</option>
+            <option value="">Any length</option>
+            <option value="medium">Medium</option>
+          </select>
+          <button button="primary sm" type="submit">Search</button>
+        </form>
+      </div>
+      <div class="moods" id="sound-moods"></div>
+      <div class="note small summary-note" id="sound-note">Free sound effects from <a href="https://openverse.org" target="_blank" rel="noopener">Openverse</a> — only CC0, Public Domain and CC BY (credit the author).</div>
+      <div class="scene-list" id="sound-list">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
+  </main>
+</exura-sound-page>
 
 <exura-music-page>
   <main class="narrator-page music-page">

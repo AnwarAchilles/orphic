@@ -5,12 +5,13 @@
  *
  * ExuraJS, one class per <exura-*>: `static async start()` wakes it and it routes itself.
  *   <exura-studio-page>     PageStudio     /            editor · stage · timeline · export
- *   <exura-narrator-page>   PageNarrator   /narrator    voice-over, scene by scene
+ *   <exura-narrator-page>   PageNarrator   /voice       voice-over per scene and on the timeline (/narrator too)
+ *   <exura-sound-page>      PageSound      /sound       sound effects on the timeline (Openverse)
  *   <exura-music-page>      PageMusic      /music       free background music (Openverse)
  *   <exura-story-page>      PageStory      /story       pre-production: script, scenes, music, first images → Build
  *   <exura-assets-page>     PageAssets     /assets      your media: upload, preview, add to a scene
  *   <exura-movies-page>     PageMovies     /movies      every rendered video
- * A link is a plain <a href="narrator">: the server answers the same page, the matching module
+ * A link is a plain <a href="voice">: the server answers the same page, the matching module
  * boots, the others are removed (so their ids never clash).
  */
 
@@ -449,6 +450,8 @@ function bootStudio() {
           <dt>Frames</dt><dd>${Math.ceil(c.duration * c.fps)}</dd>
           <dt>Scenes</dt><dd>${c.scenes.length}</dd>
           <dt>Audio</dt><dd>${c.audio.length ? `${c.audio.length} track(s)` : 'none'}</dd>
+          <dt>Voices</dt><dd>${(c.voices || []).length + c.scenes.filter((s) => s.narration && String(s.narration.text || '').trim()).length || 'none'}</dd>
+          <dt>Sounds</dt><dd>${(c.sounds || []).length || 'none'}</dd>
         </dl>`);
     };
 
@@ -577,7 +580,7 @@ function bootStudio() {
             ${field('Template', `${p}.template`, s.template, { options: ['', ...Object.keys(Orphic.TEMPLATES)] })}
             ${field('Transition', `${p}.transition`, s.transition ? s.transition.type || 'fade' : '', { type: 'transition', options: ['', ...TRANSITIONS] })}
             ${field('Background', `${p}.background`, s.background, { wide: true, hint: '$bg' })}
-            ${field('Narration', `${p}.narration`, narration, { type: 'narration', area: true, hint: 'What the narrator says (voice on the Narrator page)' })}
+            ${field('Narration', `${p}.narration`, narration, { type: 'narration', area: true, hint: 'What is said in this scene (voice on the Voice page)' })}
           </div>
           <div class="fs-els">${els.map((el, j) => element(el, i, j)).join('')}</div>
           <div class="row">
@@ -607,6 +610,48 @@ function bootStudio() {
       </div>`;
     }
 
+    /** The "from scene" choices of a voice / sound: the start of the video, or a scene (its start then counts from there). */
+    const anchors = (c) => [['', 'start of the video'], ...(Array.isArray(c.scenes) ? c.scenes : []).map((s, i) => {
+      const id = String(s.id ?? `scene-${i + 1}`);
+      return [id, `scene ${i + 1} · ${id}`];
+    })];
+
+    function voiceItem(v, k, c) {
+      const p = `voices.${k}`;
+      return `<div class="fe">
+        <div class="fe-head">
+          <span class="asset-kind voice">voice</span>
+          <span class="fe-title">${esc(v.id || `voice-${k + 1}`)}</span>
+          <span class="faint small">${v.src ? 'made' : 'not made yet'}</span>
+          <span class="actions"><button type="button" button="sm" class="icon" data-act="voice-remove" data-i="${k}" title="Remove this voice"><i class='bx bx-trash'></i></button></span>
+        </div>
+        <div class="fgrid">
+          ${field('Text', `${p}.text`, v.text, { type: 'voicetext', area: true, hint: 'What is said (made on the Voice page)' })}
+          ${field('Start (s)', `${p}.start`, v.start, { type: 'number' })}
+          ${field('From', `${p}.scene`, v.scene ?? '', { type: 'anchor', options: anchors(c) })}
+        </div>
+      </div>`;
+    }
+
+    function soundItem(s, k, c) {
+      const p = `sounds.${k}`;
+      return `<div class="fe">
+        <div class="fe-head">
+          <span class="asset-kind sound">sound</span>
+          <span class="fe-title" title="${esc(s.src || '')}">${esc(s.title || String(s.src || '').split('/').pop() || s.id || `sound-${k + 1}`)}</span>
+          <span class="actions"><button type="button" button="sm" class="icon" data-act="sound-remove" data-i="${k}" title="Remove this sound"><i class='bx bx-trash'></i></button></span>
+        </div>
+        <div class="fgrid">
+          ${field('Start (s)', `${p}.start`, s.start, { type: 'number' })}
+          ${field('From', `${p}.scene`, s.scene ?? '', { type: 'anchor', options: anchors(c) })}
+          ${field('Volume', `${p}.volume`, s.volume, { type: 'number' })}
+          ${field('Trim (s)', `${p}.trim`, s.trim, { type: 'number' })}
+          ${field('Duration (s)', `${p}.duration`, s.duration, { type: 'number', hint: 'whole file' })}
+          ${field('Fade out', `${p}.fadeOut`, s.fadeOut, { type: 'number' })}
+        </div>
+      </div>`;
+    }
+
     function paint() {
       queued = false;
       if (mode !== 'form') return;
@@ -621,6 +666,8 @@ function bootStudio() {
       }
       const scenes = Array.isArray(c.scenes) ? c.scenes : [];
       const tracks = Array.isArray(c.audio) ? c.audio : [];
+      const voices = (Array.isArray(c.voices) ? c.voices : []).filter((v) => v && typeof v === 'object');
+      const sounds = (Array.isArray(c.sounds) ? c.sounds : []).filter((s) => s && typeof s === 'object');
       view.innerHTML = `
         <section class="fsec">
           <div class="fgrid">
@@ -632,6 +679,11 @@ function bootStudio() {
         <div class="fsec-title">Scenes <span class="faint">${scenes.length}</span></div>
         ${scenes.map(scene).join('')}
         <button type="button" button="sm" class="wide" data-act="scene-add"><i class='bx bx-plus'></i> Scene</button>
+        <div class="fsec-title">Voices <span class="faint">${voices.length}</span></div>
+        ${voices.map((v, k) => voiceItem(v, k, c)).join('')}
+        <button type="button" button="sm" class="wide" data-act="voice-add"><i class='bx bx-microphone'></i> Voice at the playhead</button>
+        <div class="fsec-title">Sounds <span class="faint">${sounds.length}</span></div>
+        ${sounds.length ? sounds.map((s, k) => soundItem(s, k, c)).join('') : '<div class="note small empty-line">No sound effects — add them on the <a href="sound">Sound</a> page.</div>'}
         <div class="fsec-title">Audio <span class="faint">${tracks.length}</span></div>
         ${tracks.length ? tracks.map(audio).join('') : '<div class="note small empty-line">No audio — add music on the Music page.</div>'}`;
       view.scrollTop = top;
@@ -673,6 +725,18 @@ function bootStudio() {
           return;
         }
         v = raw || undefined;
+      } else if (type === 'voicetext') {
+        // a timeline voice: a new text needs a new voice file
+        delete o.src; delete o.hash; delete o.length; delete o.lead;
+        o[last] = raw;
+        return;
+      } else if (type === 'anchor') {
+        // another "from": keep the time it is heard at, count it from the new place
+        const starts = Orphic.sceneStarts(Orphic.normalize(c));
+        const at = Orphic.timeAt(o, starts);
+        if (raw) o.scene = raw; else delete o.scene;
+        o.start = Math.max(0, Math.round((at - (raw ? starts[raw] || 0 : 0)) * 100) / 100);
+        return;
       } else if (raw === '' && last !== 'content' && last !== 'id') v = undefined;
       if (v === undefined || (typeof v === 'number' && Number.isNaN(v))) delete o[last];
       else o[last] = v;
@@ -769,6 +833,9 @@ function bootStudio() {
         case 'audio-remove':
           return UI.confirm('The track is removed from the composition.', { title: 'Remove audio?', ok: 'Remove', danger: true })
             .then((yes) => yes && commit((c) => { c.audio.splice(i, 1); if (!c.audio.length) delete c.audio; }, 'Audio removed'));
+        case 'voice-remove': return timeline.removeClip('voice', i).then(paint);
+        case 'sound-remove': return timeline.removeClip('sound', i).then(paint);
+        case 'voice-add': return timeline.addVoice(Studio.player.frame / Studio.engine.fps).then(paint);
       }
     });
 
@@ -799,6 +866,44 @@ function bootStudio() {
     timeline.state.set('blocks', '');
     timeline.effect(() => timeline.render(), ['blocks']);
 
+    /* L A N E S — under the scenes: Voice (scene narrations + timeline voices) and Sound (sound effects).
+     * A clip sits at its time inside the block of its scene (blocks have a min / max width, so time → x
+     * goes through the blocks, like the playhead). Voices and sounds can be dragged; scene narrations follow their scene. */
+    const WPS = 2.5; // words per second, the same estimate as the Voice page
+    const words = (t) => (String(t || '').trim() ? String(t).trim().split(/\s+/).length : 0);
+    const round = (v) => Math.round(v * 100) / 100;
+
+    timeline.clips = (c) => {
+      const starts = Orphic.sceneStarts(c);
+      const voices = [];
+      c.scenes.forEach((s, i) => {
+        const n = s.narration;
+        if (!n || !String(n.text || '').trim()) return;
+        const v = Orphic.voiceOf(n, c.narrator);
+        voices.push({ kind: 'narration', i, t: starts[s.id] + v.delay, len: Number(n.length) || words(n.text) / WPS / (v.rate || 1),
+          label: n.text, ready: !!n.src, scene: s.id });
+      });
+      (c.voices || []).forEach((n, i) => {
+        const v = Orphic.voiceOf(n, c.narrator);
+        voices.push({ kind: 'voice', i, t: Orphic.timeAt(n, starts), len: Number(n.length) || words(n.text) / WPS / (v.rate || 1),
+          label: n.text || n.id, ready: !!n.src, scene: n.scene });
+      });
+      const sounds = (c.sounds || []).map((s, i) => ({ kind: 'sound', i, t: Orphic.timeAt(s, starts),
+        len: Number(s.duration) > 0 ? Number(s.duration) : Math.max(0.3, (Number(s.length) || 1) - Number(s.trim || 0)),
+        label: s.title || String(s.src || '').split('/').pop() || s.id, ready: !!s.src, scene: s.scene }));
+      return { voices, sounds };
+    };
+
+    const clip = (x) => {
+      const what = { narration: 'Scene narration (moves with its scene; edit it on the Voice page)', voice: 'Voice', sound: 'Sound' }[x.kind];
+      const icon = x.kind === 'sound' ? 'bx-bell' : 'bx-microphone';
+      const where = `${x.t.toFixed(2)}s${x.scene ? ` · scene ${x.scene}` : ''}`;
+      return `<div class="clip ${x.kind}${x.ready ? '' : ' pending'}" data-kind="${x.kind}" data-i="${x.i}" data-t="${x.t}" data-len="${x.len}"
+        title="${esc(`${what} · ${where}${x.ready ? '' : ' · not made yet'}\n${x.label}`)}${x.kind === 'narration' ? '' : '\nDrag to move · double-click to open its page'}">
+        <i class='bx ${icon}'></i><span>${esc(x.label)}</span>${x.kind === 'narration' ? ''
+          : `<button class="clip-x" data-act="clip-remove" data-kind="${x.kind}" data-i="${x.i}" title="Remove"><i class='bx bx-x'></i></button>`}</div>`;
+    };
+
     timeline.show = (c) => {
       let at = 0;
       const blocks = c.scenes.map((s, i) => {
@@ -818,8 +923,104 @@ function bootStudio() {
           </div></div>`;
       });
       blocks.push('<button class="block block-add" data-act="add" title="Add a scene at the end"><i class="bx bx-plus"></i> Scene</button>');
-      timeline.state.set('blocks', blocks.join('') + '<div class="playhead" id="playhead"></div>');
+      const { voices, sounds } = timeline.clips(c);
+      timeline.state.set('blocks', `<div class="tl-scenes">${blocks.join('')}</div>
+        <div class="tl-lane" data-lane="voice">${voices.map(clip).join('')
+          || "<span class='tl-hint'><i class='bx bx-microphone'></i> Voice — double-click here to add a voice at that time</span>"}</div>
+        <div class="tl-lane" data-lane="sound">${sounds.map(clip).join('')
+          || "<span class='tl-hint'><i class='bx bx-bell'></i> Sound — add effects on the <a href='sound'>Sound</a> page</span>"}</div>
+        <div class="playhead" id="playhead"></div>`);
       timeline.cache = null; // re-read the blocks on the next frame
+      requestAnimationFrame(timeline.layout);
+    };
+
+    /** The scene blocks with their timeline entries (read once per layout / drag). */
+    const geometry = () => {
+      const blocks = [...document.querySelectorAll('.timeline .block[data-index]')];
+      return Studio.engine.timeline.map((e) => ({ e, b: blocks[e.index] })).filter((x) => x.b);
+    };
+
+    /** Seconds → x inside the timeline (through the block of the scene at that time). */
+    timeline.xOf = (t, g = geometry()) => {
+      if (!g.length) return 0;
+      const hit = g.find((x) => t < x.e.end) || g[g.length - 1];
+      const p = Math.min(Math.max((t - hit.e.start) / Math.max(hit.e.scene.duration, 1e-6), 0), 1);
+      return hit.b.offsetLeft + p * hit.b.offsetWidth;
+    };
+
+    /** x inside the timeline → seconds (the gap between two blocks belongs to the left one). */
+    timeline.timeOf = (px, g = geometry()) => {
+      if (!g.length) return 0;
+      const hit = [...g].reverse().find((x) => px >= x.b.offsetLeft) || g[0];
+      return hit.e.start + Math.min(Math.max((px - hit.b.offsetLeft) / hit.b.offsetWidth, 0), 1) * hit.e.scene.duration;
+    };
+
+    timeline.layout = () => {
+      const g = geometry();
+      document.querySelectorAll('.timeline .clip').forEach((el) => {
+        const t = Number(el.dataset.t), len = Number(el.dataset.len);
+        const x = timeline.xOf(t, g);
+        el.style.left = `${x}px`;
+        el.style.width = `${Math.max(timeline.xOf(t + len, g) - x, 24)}px`;
+      });
+    };
+    window.addEventListener('resize', () => requestAnimationFrame(timeline.layout));
+
+    /** The scene a time falls in, from the raw JSON (ids as normalize fills them). */
+    const sceneAt = (c, t) => {
+      let at = 0;
+      for (const [i, s] of c.scenes.entries()) {
+        const d = Number(s.duration ?? 3) || 0;
+        if (t < at + d || i === c.scenes.length - 1) return { id: String(s.id ?? `scene-${i + 1}`), at };
+        at += d;
+      }
+      return { id: '', at: 0 };
+    };
+    const listOf = (c, kind) => (kind === 'voice' ? (c.voices = c.voices || []) : (c.sounds = c.sounds || []));
+
+    /** Move a voice / sound to `t` seconds. Anchored to a scene: it stays anchored, to the scene it lands in. */
+    timeline.move = (kind, i, t) => timeline.edit((c) => {
+      const item = listOf(c, kind)[i];
+      if (!item) return false;
+      if (item.scene) {
+        const host = sceneAt(c, t);
+        item.scene = host.id;
+        item.start = round(Math.max(0, t - host.at));
+      } else {
+        item.start = round(Math.max(0, t));
+      }
+      return undefined;
+    }, `${kind === 'voice' ? 'Voice' : 'Sound'} moved to ${t.toFixed(2)}s`);
+
+    /** A new timeline voice at `t`, anchored to the scene it falls in (so it moves with that scene). */
+    timeline.addVoice = async (t) => {
+      const text = await UI.prompt('What the voice says. It is made on the Voice page; the preview speaks it live until then.', '',
+        { title: `New voice at ${t.toFixed(1)}s`, ok: 'Add' });
+      if (!text || !text.trim()) return;
+      await timeline.edit((c) => {
+        const list = listOf(c, 'voice');
+        const ids = new Set(list.map((v) => v.id));
+        let n = list.length + 1;
+        while (ids.has(`voice-${n}`)) n++;
+        const host = sceneAt(c, t);
+        list.push({ id: `voice-${n}`, text: text.trim(), scene: host.id, start: round(Math.max(0, t - host.at)) });
+      }, `Voice added at ${t.toFixed(1)}s`);
+    };
+
+    timeline.removeClip = async (kind, i) => {
+      if (!(await UI.confirm(`The ${kind} is removed from the timeline.`, { title: `Remove ${kind}?`, ok: 'Remove', danger: true }))) return;
+      await timeline.edit((c) => {
+        const key = kind === 'voice' ? 'voices' : 'sounds';
+        if (!Array.isArray(c[key]) || !c[key][i]) return false;
+        c[key].splice(i, 1);
+        if (!c[key].length) delete c[key];
+        return undefined;
+      }, `${kind === 'voice' ? 'Voice' : 'Sound'} removed`);
+    };
+
+    const goto = (page) => {
+      if (Studio.composition) Keep.use(Studio.composition.id);
+      location.href = page;
     };
 
     timeline.seek = (seconds) => Studio.player.seek(Math.round(seconds * Studio.engine.fps));
@@ -913,7 +1114,45 @@ function bootStudio() {
         case 'add': return timeline.add();
         case 'duplicate': return timeline.duplicate(i);
         case 'remove': return timeline.remove(i);
+        case 'clip-remove': return timeline.removeClip(el.dataset.kind, i);
       }
+    });
+
+    // clips: click = go to its time, drag = move it (voices and sounds), double-click = its page
+    let drag = null;
+    host.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.clip');
+      if (!el || e.button !== 0 || e.target.closest('[data-act]')) return;
+      drag = { el, x0: e.clientX, left: parseFloat(el.style.left) || 0, moved: false, id: e.pointerId };
+      el.setPointerCapture(e.pointerId);
+    });
+    host.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x0;
+      if (Math.abs(dx) > 4) drag.moved = true;
+      if (drag.moved && drag.el.dataset.kind !== 'narration') {
+        drag.el.classList.add('dragging');
+        drag.el.style.left = `${Math.max(0, drag.left + dx)}px`;
+      }
+    });
+    const drop = (e, cancel = false) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { el, moved } = drag;
+      drag = null;
+      el.classList.remove('dragging');
+      if (cancel) return timeline.layout();
+      const kind = el.dataset.kind;
+      if (!moved || kind === 'narration') return timeline.seek(Number(el.dataset.t) + 1e-3);
+      timeline.move(kind, Number(el.dataset.i), Math.max(0, timeline.timeOf(parseFloat(el.style.left) || 0)));
+    };
+    host.addEventListener('pointerup', (e) => drop(e));
+    host.addEventListener('pointercancel', (e) => drop(e, true));
+    host.addEventListener('dblclick', (e) => {
+      const el = e.target.closest('.clip');
+      if (el) return goto(el.dataset.kind === 'sound' ? 'sound' : 'voice');
+      const lane = e.target.closest('.tl-lane[data-lane="voice"]');
+      if (!lane || e.target.closest('a')) return;
+      timeline.addVoice(timeline.timeOf(e.clientX - lane.getBoundingClientRect().left));
     });
 
     /* called on every frame while playing: the DOM is read once per render, classes change only
@@ -937,7 +1176,7 @@ function bootStudio() {
       const head = cache.head;
       if (head && active && entry) {
         head.style.left = `${active.offsetLeft + (local / Math.max(entry.scene.duration, 1e-6)) * active.offsetWidth}px`;
-        const bar = active.parentElement;
+        const bar = head.parentElement; // the scrolling timeline (the blocks sit in a row inside it)
         if (Studio.player.playing && (active.offsetLeft < bar.scrollLeft || active.offsetLeft + active.offsetWidth > bar.scrollLeft + bar.clientWidth)) {
           bar.scrollLeft = active.offsetLeft - 8;
         }
@@ -951,24 +1190,26 @@ function bootStudio() {
     narrator.effect(() => narrator.render());
     narrator.pending = 0;
 
-    /** How many scenes are narrated and how many still need a voice (written on the Narrator page). */
+    /** How many voices there are (scene narrations + timeline voices), how many still need a file, and the sounds. */
     narrator.show = async (c) => {
       const run = (narrator.run = (narrator.run || 0) + 1);
-      const scenes = c.scenes.filter((s) => s.narration && String(s.narration.text || '').trim());
-      const pending = await Orphic.Narrator.pending(c);
+      const all = await Orphic.Narrator.items(c);
+      const pending = all.filter((t) => !t.target.src || t.target.hash !== t.hash);
       if (run !== narrator.run) return;
       narrator.pending = pending.length;
-      narrator.state.set('count', scenes.length ? `${scenes.length} scene(s)` : '');
-      narrator.state.set('note', !scenes.length
-        ? 'No voice-over yet. Write it on the Narrator page.'
+      const sounds = (c.sounds || []).length;
+      narrator.state.set('count', [all.length ? `${all.length} voice(s)` : '', sounds ? `${sounds} sound(s)` : ''].filter(Boolean).join(' · '));
+      narrator.state.set('note', (!all.length
+        ? 'No voice-over yet. Write it on the Voice page, or double-click the Voice lane of the timeline.'
         : pending.length
-          ? `<span class="warn">${pending.length} scene(s) need a voice</span> — the preview speaks them live; make them on the Narrator page before rendering.`
-          : '<span class="ok">All voices are generated</span> — they are mixed into the render.');
+          ? `<span class="warn">${pending.length} voice(s) not made yet</span> — the preview speaks them live; make them on the Voice page before rendering.`
+          : '<span class="ok">All voices are made</span> — they are mixed into the render.')
+        + (sounds ? '' : '<br>No sound effects — add them on the Sound page.'));
     };
 
-    narrator.open = () => {
+    narrator.open = (page = 'voice') => {
       if (Studio.composition) Keep.use(Studio.composition.id);
-      location.href = 'narrator';
+      location.href = page;
     };
   });
 
@@ -1021,7 +1262,7 @@ function bootStudio() {
         return null;
       }
       if (mode === 'server' && narrator.pending > 0
-        && !(await UI.confirm(`${narrator.pending} scene(s) have no voice yet and will be silent.\nCancel, then make them on the Narrator page — or render anyway.`, { title: 'Render without voices?', ok: 'Render anyway' }))) {
+        && !(await UI.confirm(`${narrator.pending} voice(s) are not made yet and will be silent.\nCancel, then make them on the Voice page — or render anyway.`, { title: 'Render without voices?', ok: 'Render anyway' }))) {
         return null;
       }
       Studio.player.pause();
@@ -1148,10 +1389,11 @@ function bootStudio() {
 /* bootNarrator — the page as it boots (runs only on its route) */
 function bootNarrator() {
 /*
- * O R P H I C — Narrator
- * Write the voice-over of a composition scene by scene, choose the voice, and generate
- * the voice files in the browser. ExuraJS modules: picker · voice · summary.
- * The scene cards are plain DOM, so typing never re-renders a textarea.
+ * O R P H I C — Voice (route /voice, also /narrator)
+ * Write the voice-over of a composition two ways — per scene (scene.narration, starts `delay` after
+ * the scene) and on the timeline (composition.voices: at any time, optionally counted from a scene) —
+ * choose the voice, and make the voice files. ExuraJS modules: picker · voice · summary.
+ * The cards are plain DOM, so typing never re-renders a textarea.
  */
 (function () {
   'use strict';
@@ -1162,11 +1404,29 @@ function bootNarrator() {
   const WORDS_PER_SECOND = 2.5;
 
   const N = {
-    raw: null,        // the composition as stored (narrations as objects)
+    raw: null,        // the composition as stored (narrations and voices as objects)
     dirty: false,
     status: [],       // per scene: 'none' | 'pending' | 'ready'
+    vstatus: [],      // per timeline voice: 'none' | 'pending' | 'ready'
     audio: null,      // the <audio> playing a voice file
   };
+
+  /** Timeline voices as objects with an id (ids as normalize would fill them, so the server finds them). */
+  function voicesOf(c) {
+    const list = (Array.isArray(c.voices) ? c.voices : [])
+      .map((v) => (typeof v === 'string' ? { text: v } : v))
+      .filter((v) => v && typeof v === 'object');
+    const ids = new Set(list.map((v) => v.id).filter(Boolean));
+    list.forEach((v, k) => {
+      if (v.id) return;
+      let n = k + 1;
+      while (ids.has(`voice-${n}`)) n++;
+      v.id = `voice-${n}`;
+      ids.add(v.id);
+    });
+    if (list.length) c.voices = list; else delete c.voices;
+    return c;
+  }
 
   const api = (route, body, method) => Orphic.api('', route, body, method);
   const normalized = () => Orphic.normalize(N.raw);
@@ -1179,7 +1439,7 @@ function bootNarrator() {
       picker.paint();
       return;
     }
-    const c = UI.strip(await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET'));
+    const c = voicesOf(UI.strip(await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET')));
     c.scenes.forEach((s) => {
       if (typeof s.narration === 'string') s.narration = { text: s.narration };
     });
@@ -1197,12 +1457,15 @@ function bootNarrator() {
     N.raw.scenes.forEach((s) => {
       if (s.narration && !String(s.narration.text || '').trim()) delete s.narration;
     });
-    const saved = UI.strip(await api('composition', N.raw));
+    const before = (N.raw.voices || []).length;
+    if (N.raw.voices) N.raw.voices = N.raw.voices.filter((v) => String(v.text || '').trim());
+    const saved = voicesOf(UI.strip(await api('composition', N.raw)));
     saved.scenes.forEach((s) => {
       if (typeof s.narration === 'string') s.narration = { text: s.narration };
     });
     N.raw = saved;
     setDirty(false);
+    if ((saved.voices || []).length !== before) cards(); // empty voices were dropped
     await refresh();
     return saved;
   }
@@ -1220,24 +1483,49 @@ function bootNarrator() {
     return hashes.get(key);
   };
 
-  /** Recompute every scene status (hash of text + voice settings against the stored file). */
+  /** Recompute every status (hash of text + voice settings against the stored file). */
   async function refresh() {
     const c = normalized();
-    N.status = await Promise.all(c.scenes.map(async (s) => {
-      const n = s.narration;
+    const status = async (n) => {
       if (!n || !String(n.text || '').trim()) return 'none';
       const hash = await hashOf(Orphic.voiceOf(n, c.narrator));
       return n.src && n.hash === hash ? 'ready' : 'pending';
-    }));
+    };
+    N.status = await Promise.all(c.scenes.map((s) => status(s.narration)));
+    N.vstatus = await Promise.all(c.voices.map(status));
     c.scenes.forEach((_, i) => paintCard(i));
+    c.voices.forEach((_, k) => paintVoice(k));
     summary.paint();
   }
 
   /* ─────────────────────────── scene cards ─────────────────────────── */
 
+  /** The "from" choices of a timeline voice: the start of the video, or a scene. */
+  const anchorOptions = (current) => UI.options([['', 'start of the video'],
+    ...N.raw.scenes.map((s, i) => [String(s.id ?? `scene-${i + 1}`), `scene ${i + 1} · ${s.id ?? `scene-${i + 1}`}`])], current ?? '');
+
   function cards() {
     const list = $('#scene-list');
-    list.innerHTML = N.raw.scenes.map((s, i) => `
+    const voices = (N.raw.voices || []).map((v, k) => `
+      <article class="scene-card voice-card" data-voice="${k}">
+        <header>
+          <span class="scene-no"><i class='bx bx-microphone'></i></span>
+          <b>${esc(v.id)}</b>
+          <label class="voice-at small muted">at <input type="number" min="0" step="0.1" value="${esc(v.start ?? 0)}" data-start aria-label="Start (seconds)"> s from
+            <select data-scene aria-label="Counted from">${anchorOptions(v.scene)}</select></label>
+          <span class="chip" data-chip></span>
+          <button button="sm" class="icon" data-remove title="Remove this voice"><i class='bx bx-trash'></i></button>
+        </header>
+        <textarea rows="2" placeholder="What the voice says at this time…" data-text>${esc(v.text || '')}</textarea>
+        <footer>
+          <span class="muted small" data-fit></span>
+          <div class="actions">
+            <button button="sm" data-play title="Play the voice (live when not made yet)"><i class='bx bx-play'></i> Play</button>
+            <button button="sm" data-generate title="Make this voice">Generate</button>
+          </div>
+        </footer>
+      </article>`).join('');
+    list.innerHTML = `<div class="list-title">Per scene · starts ${esc(narratorOf().delay)} s after its scene</div>` + (N.raw.scenes.map((s, i) => `
       <article class="scene-card" data-index="${i}">
         <header>
           <span class="scene-no">${i + 1}</span>
@@ -1254,14 +1542,101 @@ function bootNarrator() {
             <button button="sm" data-generate title="Make the voice of this scene">Generate</button>
           </div>
         </footer>
-      </article>`).join('') || UI.empty('This composition has no scenes.');
+      </article>`).join('') || UI.empty('This composition has no scenes.'))
+      + `<div class="list-title">On the timeline · at any time, across scenes</div>${voices
+        || '<div class="note small empty-line">No timeline voices. Add one for a line that starts at an exact time or runs over a scene change.</div>'}
+      <button button="sm" class="wide" data-add-voice><i class='bx bx-plus'></i> Voice on the timeline</button>`;
 
-    list.querySelectorAll('.scene-card').forEach((card) => {
+    list.querySelectorAll('.scene-card[data-index]').forEach((card) => {
       const i = Number(card.dataset.index);
       $('[data-text]', card).addEventListener('input', (e) => setText(i, e.target.value));
       $('[data-play]', card).addEventListener('click', () => play(i));
       $('[data-generate]', card).addEventListener('click', (e) => UI.press(e.currentTarget, generate, [i]));
     });
+    list.querySelectorAll('.voice-card').forEach((card) => {
+      const k = Number(card.dataset.voice);
+      $('[data-text]', card).addEventListener('input', (e) => setVoiceText(k, e.target.value));
+      $('[data-start]', card).addEventListener('change', (e) => setVoicePlace(k, { start: e.target.value }));
+      $('[data-scene]', card).addEventListener('change', (e) => setVoicePlace(k, { scene: e.target.value }));
+      $('[data-play]', card).addEventListener('click', () => play(k, 'voice'));
+      $('[data-generate]', card).addEventListener('click', (e) => UI.press(e.currentTarget, generate, [], [N.raw.voices[k].id]));
+      $('[data-remove]', card).addEventListener('click', () => removeVoice(k));
+    });
+    $('[data-add-voice]', list).addEventListener('click', addVoice);
+  }
+
+  function setVoiceText(k, text) {
+    const v = N.raw.voices[k];
+    if ((v.text || '') === text) return;
+    delete v.src; delete v.hash; delete v.length; delete v.lead; // a new text needs a new voice
+    v.text = text;
+    setDirty(true);
+    paintVoice(k);
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refresh, 250);
+  }
+
+  /** Move a timeline voice: a new start, or another "from" (then the time it is heard at is kept). */
+  function setVoicePlace(k, { start, scene }) {
+    const v = N.raw.voices[k];
+    if (scene !== undefined) {
+      const starts = Orphic.sceneStarts(normalized());
+      const at = Orphic.timeAt(v, starts);
+      if (scene) v.scene = scene; else delete v.scene;
+      v.start = Math.max(0, Math.round((at - (scene ? starts[scene] || 0 : 0)) * 100) / 100);
+      const input = $(`.voice-card[data-voice="${k}"] [data-start]`);
+      if (input) input.value = v.start;
+    } else {
+      v.start = Math.max(0, Number(start) || 0);
+    }
+    setDirty(true);
+    paintVoice(k);
+  }
+
+  function addVoice() {
+    const list = (N.raw.voices = N.raw.voices || []);
+    const ids = new Set(list.map((v) => v.id));
+    let n = list.length + 1;
+    while (ids.has(`voice-${n}`)) n++;
+    const first = N.raw.scenes[0];
+    list.push({ id: `voice-${n}`, text: '', ...(first ? { scene: String(first.id ?? 'scene-1') } : {}), start: 0 });
+    setDirty(true);
+    cards();
+    refresh();
+    const card = $(`.voice-card[data-voice="${list.length - 1}"]`);
+    if (card) { card.scrollIntoView({ block: 'nearest' }); $('[data-text]', card).focus(); }
+  }
+
+  async function removeVoice(k) {
+    if (!(await UI.confirm(`"${N.raw.voices[k].id}" is removed from the timeline.`, { title: 'Remove voice?', ok: 'Remove', danger: true }))) return;
+    N.raw.voices.splice(k, 1);
+    if (!N.raw.voices.length) delete N.raw.voices;
+    setDirty(true);
+    cards();
+    refresh();
+  }
+
+  function paintVoice(k) {
+    const card = $(`.voice-card[data-voice="${k}"]`);
+    if (!card) return;
+    const c = normalized();
+    const n = c.voices[k];
+    if (!n) return;
+    const text = String(n.text || '').trim();
+    const v = Orphic.voiceOf(n, c.narrator);
+    const words = text ? text.split(/\s+/).length : 0;
+    const status = N.vstatus[k] || 'none';
+    const seconds = status === 'ready' && n.length ? Number(n.length) : words / WORDS_PER_SECOND / (v.rate || 1);
+    const at = Orphic.timeAt(n, Orphic.sceneStarts(c));
+    const chip = $('[data-chip]', card);
+    chip.className = `chip ${status}`;
+    chip.textContent = { none: 'no text', pending: 'needs voice', ready: `voice ${n.length ? `${n.length}s` : 'ready'}` }[status];
+    $('[data-fit]', card).textContent = `heard at ${at.toFixed(1)}s`
+      + (words ? ` · ${words} words · ${status === 'ready' ? '' : '~'}${seconds.toFixed(1)}s` : '')
+      + (at >= c.duration ? ' — after the video ends' : at + seconds > c.duration + 0.05 ? ` — runs past the end (${c.duration}s)` : '');
+    $('[data-generate]', card).disabled = !text;
+    $('[data-generate]', card).innerHTML = v.engine === 'edge' ? 'Generate' : "<i class='bx bx-radio-circle-marked'></i> Record";
+    $('[data-play]', card).disabled = !text;
   }
 
   let refreshTimer = null;
@@ -1307,12 +1682,13 @@ function bootNarrator() {
     $('[data-play]', card).disabled = !text;
   }
 
-  async function play(i) {
+  /** Play a voice: a scene narration (index i) or a timeline voice (kind 'voice'). */
+  async function play(i, kind = 'scene') {
     stopPlaying();
     const c = normalized();
-    const n = c.scenes[i].narration;
+    const n = kind === 'voice' ? c.voices[i] : c.scenes[i].narration;
     if (!n) return;
-    if (N.status[i] === 'ready') {
+    if ((kind === 'voice' ? N.vstatus[i] : N.status[i]) === 'ready') {
       N.audio = new Audio(n.src);
       N.audio.volume = Orphic.voiceOf(n, c.narrator).volume;
       N.audio.play().catch((e) => summary.say(esc(e.message), 'warn'));
@@ -1332,8 +1708,8 @@ function bootNarrator() {
     Orphic.Narrator.stop();
   }
 
-  /** Generate voices: `only` = scene indexes, or every scene that needs one. */
-  async function generate(only = null) {
+  /** Generate voices: `only` = scene indexes and / or `voices` = timeline voice ids, or every voice that needs one. */
+  async function generate(only = null, voices = null) {
     if (summary.state.get('busy') === '1') return;
     stopPlaying();
     summary.state.set('busy', '1');
@@ -1343,12 +1719,13 @@ function bootNarrator() {
       c.narrator = narratorOf();
       const out = await Orphic.Narrator.generate(c, {
         only,
-        onProgress: ({ phase, done, total, scene, index }) => {
+        voices,
+        onProgress: ({ phase, done, total, scene, index, kind }) => {
           if (phase === 'voice') {
             summary.say(normalized().narrator.engine === 'edge'
               ? `Making the voices — <b>${esc(scene)}</b>…`
               : `Recording ${done + 1} / ${total} — <b>${esc(scene)}</b>… stay on this tab and keep it quiet.`);
-            const chip = $(`.scene-card[data-index="${index}"] [data-chip]`);
+            const chip = $(kind === 'voice' ? `.voice-card[data-voice="${index}"] [data-chip]` : `.scene-card[data-index="${index}"] [data-chip]`);
             if (chip) { chip.className = 'chip busy'; chip.textContent = 'working…'; }
           }
         },
@@ -1467,10 +1844,12 @@ function bootNarrator() {
     summary.say = (html, tone = '') => summary.state.set('note', tone ? `<span class="${tone}">${html}</span>` : html);
 
     summary.paint = () => {
-      const count = (s) => N.status.filter((x) => x === s).length;
+      const all = [...N.status, ...N.vstatus];
+      const count = (s) => all.filter((x) => x === s).length;
       const ready = count('ready');
       const pending = count('pending');
-      summary.state.set('stats', `${ready + pending} / ${N.status.length} scenes narrated · `
+      const scenes = N.status.filter((x) => x !== 'none').length;
+      summary.state.set('stats', `${scenes} / ${N.status.length} scenes · ${N.vstatus.length} on the timeline · `
         + (pending ? `<span class="warn">${pending} need a voice</span>` : `<span class="ok">${ready} voice(s) ready</span>`));
     };
 
@@ -1512,10 +1891,10 @@ function bootNarrator() {
       return;
     }
     await picker.open(wanted);
-    summary.say('Write the narration of each scene, choose the voice, then <b>Generate</b> (neural) or <b>● Record</b> (browser voice). Changes to text or voice mark scenes as <i>needs voice</i>.');
+    summary.say('Write the voice per scene, or on the timeline at an exact time (it can run over a scene change). Choose the voice, then <b>Generate</b> (neural) or <b>● Record</b> (browser voice). Changes to text or voice mark it as <i>needs voice</i>.');
   }
 
-  window.OrphicNarrator = { state: N, ready: boot() };
+  window.OrphicVoice = { state: N, ready: boot() };
 })();
 }
 
@@ -1769,6 +2148,287 @@ function bootMusic() {
     $('#picker').innerHTML = UI.compositionOptions(list, wanted);
     if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
     else paintCurrent();
+    paintList();
+  })();
+})();
+}
+
+/* bootSound — the page as it boots (runs only on its route) */
+function bootSound() {
+/*
+ * O R P H I C — Sound
+ * Sound effects on the timeline of a composition (composition.sounds): search Openverse
+ * (CC0 / Public Domain / CC BY, category sound_effect), preview, download into the library
+ * (dist/assets/sounds) and drop them at a time — counted from the video start or from a scene.
+ * Like Music, but a sound is a clip on the timeline, as many as you like. Plain DOM.
+ */
+(function () {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const esc = Exura.escape;
+  const api = (route, body, method) => Orphic.api('', route, body, method);
+  const IDEAS = ['whoosh', 'swoosh', 'click', 'pop', 'ding', 'bell', 'impact', 'riser', 'typing', 'camera shutter', 'applause', 'notification'];
+
+  const S = {
+    comp: null,       // the composition as stored
+    dirty: false,
+    library: [],
+    search: null,     // last Openverse answer
+    audio: new Audio(),
+    playing: null,    // key of the sound being previewed
+  };
+  S.audio.addEventListener('ended', () => { S.playing = null; paintList(); paintPlaced(); });
+
+  const say = (html, kind = '') => UI.note('#sound-note', html, kind);
+  const fmt = (s) => (s == null ? '' : s < 60 ? `${Number(s).toFixed(1)} s` : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
+  const badge = (license, credit) => `<span class="license ${credit ? 'credit' : 'free'}" title="${credit ? 'Credit the author (CC BY)' : 'No credit needed'}">${esc(license || '')}</span>`;
+  const round = (v) => Math.round(v * 100) / 100;
+  const sceneIds = () => (S.comp ? S.comp.scenes.map((s, i) => String(s.id ?? `scene-${i + 1}`)) : []);
+  const anchors = (current) => UI.options([['', 'start of the video'], ...sceneIds().map((id, i) => [id, `scene ${i + 1} · ${id}`])], current ?? '');
+
+  function setDirty(on) {
+    S.dirty = on;
+    $('#sound-dirty').hidden = !on;
+    $('#sound-save').textContent = on ? 'Save •' : 'Save';
+  }
+
+  /* ─────────────────────────── composition ─────────────────────────── */
+
+  async function open(id) {
+    if (S.dirty && !(await UI.confirm('Your sound changes are not saved.', { title: 'Discard changes?', ok: 'Discard', danger: true }))) { $('#sound-picker').value = S.comp.id; return; }
+    S.comp = UI.strip(await api(`composition?id=${encodeURIComponent(id)}`, null, 'GET'));
+    setDirty(false);
+    Keep.use(S.comp.id);
+    $('#sound-from').innerHTML = anchors(S.comp.scenes[0] ? sceneIds()[0] : '');
+    paintPlaced();
+    paintList();
+  }
+
+  async function save() {
+    const saved = UI.strip(await api('composition', S.comp));
+    S.comp = saved;
+    setDirty(false);
+    paintPlaced();
+    say('<span class="ok">Saved.</span> Preview it in the <a href="./">Studio</a> — the sounds sit on the Sound lane of the timeline.');
+  }
+
+  /* ─────────────────────────── placed sounds (left) ─────────────────────────── */
+
+  function paintPlaced() {
+    const box = $('#sound-placed');
+    if (!S.comp) { box.innerHTML = UI.empty('No composition.', 'bx-bell'); return; }
+    const sounds = S.comp.sounds || [];
+    const starts = Orphic.sceneStarts(Orphic.normalize(S.comp));
+    $('#sound-count').textContent = sounds.length ? String(sounds.length) : '';
+    if (!sounds.length) {
+      box.innerHTML = UI.empty(`No sounds on <b>${esc(S.comp.title || S.comp.id)}</b> yet. Search on the right, preview with <i class='bx bx-play'></i> and press <b>Add</b>.`, 'bx-bell');
+      return;
+    }
+    box.innerHTML = sounds.map((s, k) => `
+      <div class="placed" data-k="${k}">
+        <div class="now-playing">
+          <button class="play-mini${S.playing === `p:${k}` ? ' on' : ''}" button="sm" data-play="p:${k}" data-src="${esc(s.src || '')}" title="Preview">${S.playing === `p:${k}` ? "<i class='bx bx-pause'></i>" : "<i class='bx bx-play'></i>"}</button>
+          <div style="min-width:0; flex:1">
+            <div class="title">${esc(s.title || String(s.src || '').split('/').pop() || s.id)}</div>
+            <div class="small muted">heard at ${Orphic.timeAt(s, starts).toFixed(2)} s ${s.license ? badge(s.license, s.credit) : ''}</div>
+          </div>
+          <button button="sm" class="icon" data-remove="${k}" title="Remove from this video"><i class='bx bx-trash'></i></button>
+        </div>
+        <div class="placed-grid">
+          <label class="field"><span class="muted">At (s)</span><input type="number" min="0" step="0.1" value="${esc(s.start ?? 0)}" data-key="start"></label>
+          <label class="field"><span class="muted">From</span><select data-key="scene">${anchors(s.scene)}</select></label>
+          <label class="field"><span class="muted">Volume</span><input type="number" min="0" max="4" step="0.05" value="${esc(s.volume ?? 1)}" data-key="volume"></label>
+          <label class="field"><span class="muted">Cut after (s)</span><input type="number" min="0" step="0.1" value="${esc(s.duration ?? '')}" placeholder="whole" data-key="duration"></label>
+        </div>
+      </div>`).join('');
+  }
+
+  /** A field of a placed sound changed. "From" keeps the time it is heard at. */
+  function change(k, key, value) {
+    const s = S.comp.sounds[k];
+    if (!s) return;
+    if (key === 'scene') {
+      const starts = Orphic.sceneStarts(Orphic.normalize(S.comp));
+      const at = Orphic.timeAt(s, starts);
+      if (value) s.scene = value; else delete s.scene;
+      s.start = Math.max(0, round(at - (value ? starts[value] || 0 : 0)));
+    } else if (key === 'duration') {
+      if (value === '' || Number(value) <= 0) delete s.duration; else s.duration = Number(value);
+    } else {
+      s[key] = Math.max(0, Number(value) || 0);
+    }
+    setDirty(true);
+    paintPlaced();
+  }
+
+  /** Put a library sound on the composition, at the place chosen above. */
+  function place(entry) {
+    const list = (S.comp.sounds = S.comp.sounds || []);
+    const ids = new Set(list.map((s) => s.id));
+    let n = list.length + 1;
+    while (ids.has(`sound-${n}`)) n++;
+    const from = $('#sound-from').value;
+    const sound = { id: `sound-${n}`, src: entry.src, ...(from ? { scene: from } : {}), start: Math.max(0, Number($('#sound-at').value) || 0) };
+    for (const [key, value] of [['title', entry.title], ['length', entry.duration], ['license', entry.license], ['credit', entry.credit], ['page', entry.page]]) {
+      if (value != null && value !== '') sound[key] = value;
+    }
+    list.push(sound);
+    setDirty(true);
+    paintPlaced();
+    say(`Added <b>${esc(sound.title || sound.src)}</b> as ${esc(sound.id)} — <b>Save</b> to keep it.`);
+  }
+
+  /* ─────────────────────────── search + library (right) ─────────────────────────── */
+
+  function row(item, { key, src, inLibrary }) {
+    const meta = [item.creator, fmt(item.duration), item.source].filter(Boolean).map(esc).join(' · ');
+    return `
+      <div class="track">
+        <button class="play${S.playing === key ? ' on' : ''}" data-play="${esc(key)}" data-src="${esc(src)}" title="Preview">${S.playing === key ? "<i class='bx bx-pause'></i>" : "<i class='bx bx-play'></i>"}</button>
+        <div style="min-width:0">
+          <div class="title">${esc(item.title)} ${badge(item.license, item.credit)}</div>
+          <div class="meta">${meta}${item.page ? ` · <a href="${esc(item.page)}" target="_blank" rel="noopener">source</a>` : ''}</div>
+        </div>
+        <div class="actions">
+          <button button="primary sm" data-add="${esc(inLibrary ? item.file : item.id)}" data-library="${inLibrary ? 1 : 0}" title="Put it on the timeline at the place on the left"><i class='bx bx-plus'></i> Add</button>
+          ${inLibrary ? `<button button="sm" data-delete="${esc(item.file)}" title="Delete from the library"><i class='bx bx-trash'></i></button>` : ''}
+        </div>
+      </div>`;
+  }
+
+  function paintList() {
+    const out = [];
+    const have = new Map(S.library.filter((e) => e.id).map((e) => [e.id, e]));
+    if (S.search) {
+      const s = S.search;
+      out.push(`<div class="list-title">Openverse · “${esc(s.query)}” · ${s.total} sounds</div>`);
+      out.push(...s.results.map((r) => (have.has(r.id)
+        ? row({ ...r, ...have.get(r.id) }, { key: `l:${r.id}`, src: have.get(r.id).src, inLibrary: true })
+        : row(r, { key: `o:${r.id}`, src: r.url, inLibrary: false }))));
+      if (!s.results.length) out.push(UI.empty('Nothing found — try another word (English works best).', 'bx-search'));
+      if (s.pages > 1) {
+        out.push(`<div class="pager">
+          <button button="sm" data-page="${s.page - 1}" ${s.page <= 1 ? 'disabled' : ''}><i class='bx bx-chevron-left'></i></button>
+          <span class="small muted">${s.page} / ${s.pages}</span>
+          <button button="sm" data-page="${s.page + 1}" ${s.page >= s.pages ? 'disabled' : ''}><i class='bx bx-chevron-right'></i></button></div>`);
+      }
+    }
+    out.push(`<div class="list-title">Library · dist/assets/sounds · ${S.library.length}</div>`);
+    out.push(S.library.length
+      ? S.library.map((e) => row(e, { key: `l:${e.file}`, src: e.src, inLibrary: true })).join('')
+      : UI.empty('Empty. Sounds you add are kept here (or drop your own files in <code>dist/assets/sounds</code>).', 'bx-bell'));
+    $('#sound-list').innerHTML = out.join('');
+  }
+
+  async function search(page = 1) {
+    const q = $('#sound-q').value.trim();
+    say('Searching Openverse…');
+    try {
+      S.search = await api(`music/search?kind=sound&q=${encodeURIComponent(q)}&page=${page}&length=${$('#sound-length').value}`, null, 'GET');
+      say('Free sound effects from <a href="https://openverse.org" target="_blank" rel="noopener">Openverse</a> — CC0 / Public Domain need no credit; <b>CC BY</b> needs the author credited.');
+    } catch (e) {
+      say(`Search failed: ${esc(e.message)}`, 'warn');
+    }
+    paintList();
+  }
+
+  async function reloadLibrary() {
+    Keep.drop('cache.sounds');
+    S.library = await Keep.fresh('sounds', () => api('music?kind=sound', null, 'GET'), 60000);
+  }
+
+  async function add(ref, fromLibrary) {
+    if (!S.comp) return;
+    try {
+      let entry = fromLibrary ? S.library.find((e) => e.file === ref) : null;
+      if (!entry) {
+        say('Downloading into the library…');
+        entry = await api('music/download', { id: ref, kind: 'sound' });
+        await reloadLibrary();
+      }
+      place(entry);
+      paintList();
+    } catch (e) {
+      say(`Could not add it: ${esc(e.message)}`, 'warn');
+    }
+  }
+
+  function preview(key, src) {
+    if (S.playing === key) {
+      S.audio.pause();
+      S.playing = null;
+    } else if (src) {
+      S.audio.src = src;
+      S.audio.volume = 0.8;
+      S.audio.play().catch((e) => say(`Cannot play it: ${esc(e.message)}`, 'warn'));
+      S.playing = key;
+    }
+    paintList();
+    paintPlaced();
+  }
+
+  /* ─────────────────────────── wiring ─────────────────────────── */
+
+  $('#sound-search').addEventListener('submit', (e) => { e.preventDefault(); UI.press(e.target.querySelector('[type="submit"]'), search, 1); });
+  $('#sound-moods').innerHTML = IDEAS.map((m) => `<button type="button" data-idea="${esc(m)}">${esc(m)}</button>`).join('');
+  $('#sound-moods').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-idea]');
+    if (b) { $('#sound-q').value = b.dataset.idea; search(1); }
+  });
+  $('#sound-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.play) return preview(b.dataset.play, b.dataset.src);
+    if (b.dataset.add) return UI.press(b, add, b.dataset.add, b.dataset.library === '1');
+    if (b.dataset.page) return UI.press(b, search, Number(b.dataset.page));
+    if (b.dataset.delete && await UI.confirm(b.dataset.delete, { title: 'Delete from the library?', ok: 'Delete', danger: true })) {
+      await UI.press(b, async () => {
+        await api(`music?kind=sound&file=${encodeURIComponent(b.dataset.delete)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn'));
+        await reloadLibrary();
+      });
+      paintList();
+    }
+  });
+  $('#sound-placed').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.play) return preview(b.dataset.play, b.dataset.src);
+    if (b.dataset.remove !== undefined) {
+      const k = Number(b.dataset.remove);
+      if (!(await UI.confirm('The sound is removed from this video (it stays in the library).', { title: 'Remove sound?', ok: 'Remove', danger: true }))) return;
+      S.comp.sounds.splice(k, 1);
+      if (!S.comp.sounds.length) delete S.comp.sounds;
+      setDirty(true);
+      paintPlaced();
+    }
+  });
+  $('#sound-placed').addEventListener('change', (e) => {
+    const input = e.target.closest('[data-key]');
+    const card = e.target.closest('.placed');
+    if (input && card) change(Number(card.dataset.k), input.dataset.key, input.value);
+  });
+  $('#sound-save').addEventListener('click', (e) => UI.press(e.currentTarget, save).catch((err) => say(esc(err.message), 'warn')));
+  $('#sound-picker').addEventListener('change', (e) => open(e.target.value).catch((err) => say(esc(err.message), 'warn')));
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save().catch((err) => say(esc(err.message), 'warn')); }
+  });
+  window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  (async function boot() {
+    let list = [];
+    try {
+      list = await Keep.fresh('compositions', () => api('compositions', null, 'GET'));
+      UI.online();
+      S.library = await Keep.fresh('sounds', () => api('music?kind=sound', null, 'GET'), 60000);
+    } catch (e) {
+      UI.offline(say);
+      return;
+    }
+    const wanted = UI.wanted(list);
+    $('#sound-picker').innerHTML = UI.compositionOptions(list, wanted);
+    if (wanted) await open(wanted).catch((e) => say(esc(e.message), 'warn'));
+    else paintPlaced();
     paintList();
   })();
 })();
@@ -2252,11 +2912,18 @@ class PageStudio {
 }
 Exura.module(PageStudio);
 
+// the Voice page (it was called Narrator: /narrator still opens it)
 class PageNarrator {
   static name = 'narrator-page';
-  static async start() { routed(this, ['/narrator', '/narrator/'], bootNarrator); }
+  static async start() { routed(this, ['/voice', '/voice/', '/narrator', '/narrator/'], bootNarrator); }
 }
 Exura.module(PageNarrator);
+
+class PageSound {
+  static name = 'sound-page';
+  static async start() { routed(this, ['/sound', '/sound/'], bootSound); }
+}
+Exura.module(PageSound);
 
 class PageStory {
   static name = 'story-page';
@@ -2287,10 +2954,12 @@ class Pages {
   static start() {
     Exura.dom('body').attr('dark', '');
     UI.status();
-    const known = ['/', '/index.php', '/story', '/story/', '/narrator', '/narrator/', '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/'];
+    const known = ['/', '/index.php', '/story', '/story/', '/voice', '/voice/', '/narrator', '/narrator/', '/sound', '/sound/',
+      '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/'];
     if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
     PageStudio.start();
     PageNarrator.start();
+    PageSound.start();
     PageMusic.start();
     PageAssets.start();
     PageStory.start();

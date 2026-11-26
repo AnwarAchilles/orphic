@@ -87,8 +87,8 @@ class Tools
         'Delete a saved composition.',
         ['id' => $id], ['id'], false, true),
       self::tool('orphic_generate_narration', 'Generate narration voices',
-        'Generate the voice-over files of a saved composition with Microsoft neural voices through edge-tts (scene narration with engine "edge", '
-        . 'the default; Indonesian voice id-ID-GadisNeural). Write the narration text first; then the user can render the video in the Studio.',
+        'Generate the voice-over files of a saved composition with Microsoft neural voices through edge-tts — scene narrations and timeline '
+        . '"voices" with engine "edge" (the default; Indonesian voice id-ID-GadisNeural). Write the text first; then the user can render the video in the Studio.',
         ['id' => $id, 'all' => ['type' => 'boolean', 'default' => false, 'description' => 'Also regenerate voices that are up to date']],
         ['id']),
       self::tool('orphic_search_music', 'Search free music',
@@ -104,6 +104,22 @@ class Tools
           'volume' => ['type' => 'number', 'default' => 0.35], 'duck' => ['type' => 'number', 'default' => 0.35, 'description' => 'Volume factor while a voice speaks (1 = no ducking)'],
           'fadeIn' => ['type' => 'number', 'default' => 1.5], 'fadeOut' => ['type' => 'number', 'default' => 2.5], 'loop' => ['type' => 'boolean', 'default' => true]],
         ['id', 'track']),
+      self::tool('orphic_search_sounds', 'Search free sound effects',
+        'Search free sound effects on Openverse (CC0, Public Domain or CC BY): whoosh, click, pop, swoosh, ding, impact, typing, applause… '
+        . 'Query in English. Also lists the local sound library (dist/assets/sounds).',
+        ['query' => ['type' => 'string'], 'page' => ['type' => 'integer', 'default' => 1],
+          'length' => ['type' => 'string', 'enum' => ['short', 'medium', 'long'], 'description' => 'short < 30 s (most effects)']],
+        [], true),
+      self::tool('orphic_add_sound', 'Add a sound effect',
+        'Download a sound effect (Openverse id from orphic_search_sounds, or a library file name) and place it on the timeline of a saved '
+        . 'composition (composition.sounds). With "scene", start counts from that scene and the sound moves with it.',
+        ['id' => $id, 'sound' => ['type' => 'string', 'description' => 'Openverse audio id, or a file in the sound library'],
+          'start' => ['type' => 'number', 'default' => 0, 'description' => 'Seconds (from the scene start when scene is given)'],
+          'scene' => ['type' => 'string', 'description' => 'Scene id to anchor to (optional)'],
+          'volume' => ['type' => 'number', 'default' => 1], 'trim' => ['type' => 'number', 'description' => 'Seconds skipped at the start of the file'],
+          'duration' => ['type' => 'number', 'description' => 'Cut the sound after this many seconds'],
+          'fadeIn' => ['type' => 'number'], 'fadeOut' => ['type' => 'number']],
+        ['id', 'sound']),
       self::tool('orphic_list_renders', 'List renders',
         'List recent render jobs and their output files.',
         ['limit' => ['type' => 'integer', 'default' => 10]], [], true),
@@ -225,7 +241,7 @@ class Tools
           return self::fail("Voices were made but the composition is invalid:\n- " . implode("\n- ", $errors));
         }
         $errors = \Orphic\Composition::warnings($c);
-        $lines = array_map(fn($d) => "- {$d['scene']}: {$d['length']}s ({$d['voice']})", $done);
+        $lines = array_map(fn($d) => '- ' . (isset($d['scene']) ? "scene {$d['scene']}" : "voice {$d['voice']}") . ": {$d['length']}s", $done);
         return self::ok(
           ($done ? 'Generated ' . count($done) . " voice(s):\n" . implode("\n", $lines) : 'All voices are up to date.')
             . ($errors ? "\nWarnings:\n- " . implode("\n- ", $errors) : '')
@@ -257,6 +273,32 @@ class Tools
         $credit = !empty($t['credit']) ? "\nCredit required (CC BY) — put it in the video description or an end card:\n{$t['credit']}" : '';
         return self::ok("Music set on \"$id\": {$t['title']} — {$t['creator']} ({$t['license']}), volume {$t['volume']}, duck {$t['duck']}.$credit\nStudio: " . self::studio($id),
           ['track' => $t, 'studio' => self::studio($id)]);
+      })(),
+
+      'orphic_search_sounds' => (function () use ($args) {
+        $library = Music::library('sound');
+        $found = isset($args['query']) || isset($args['length']) ? Music::search((string) ($args['query'] ?? ''), (int) ($args['page'] ?? 1), $args['length'] ?? null, 'sound') : null;
+        $lines = [];
+        if ($found) {
+          $lines[] = "Openverse sound effects — \"{$found['query']}\", page {$found['page']}/{$found['pages']}:";
+          foreach ($found['results'] as $r) {
+            $lines[] = "- {$r['id']} · {$r['title']} — {$r['creator']} · {$r['duration']}s · {$r['license']}";
+          }
+        }
+        $lines[] = $library ? 'Library: ' . implode(', ', array_column($library, 'file')) : 'Library: empty';
+        return self::ok(implode("\n", $lines), ['results' => $found['results'] ?? [], 'library' => $library]);
+      })(),
+
+      'orphic_add_sound' => (function () use ($args) {
+        $id = self::need($args, 'id');
+        $sound = self::need($args, 'sound');
+        $file = preg_match('/^[0-9a-f-]{36}$/i', $sound) ? Music::download($sound, 'sound')['file'] : $sound;
+        $done = Music::sound($id, $file, $args);
+        $s = $done['sound'];
+        $at = (isset($s['scene']) ? "{$s['start']}s into scene {$s['scene']}" : "{$s['start']}s");
+        $credit = !empty($s['credit']) ? "\nCredit required (CC BY) — put it in the video description or an end card:\n{$s['credit']}" : '';
+        return self::ok("Sound \"{$s['id']}\" (" . ($s['title'] ?? $file) . ") placed on \"$id\" at $at.$credit\nStudio: " . self::studio($id),
+          ['sound' => $s, 'studio' => self::studio($id)]);
       })(),
 
       'orphic_list_renders' => (function () use ($args) {

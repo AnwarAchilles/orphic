@@ -110,12 +110,12 @@ Open <http://127.0.0.1:8000> (or your public address).
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Story / Studio / Narrator / Music / Assets / Movies** · status dots for API and FFmpeg |
+| **Top bar** | Pick a composition · **New** · ↻ reload · tabs **Story / Studio / Voice / Sound / Music / Assets / Movies** · status dots for API and FFmpeg |
 | **Composition** (left) | The JSON of the video. **Apply** `Ctrl+Enter` previews · **Save** `Ctrl+S` stores · **{ }** formats |
 | **Stage** (center) | Live preview. `Space` play/pause · `←` `→` one frame · `Shift+←/→` one second · `Home` / `End` · **Full / Half / Quarter** preview quality (export is always full size) · **▭** safe area guides · **⛶** / `F` / double-click = full screen |
-| **Timeline** (bottom) | One block per scene — click to jump · **▶** play from it · **−/+** duration (click the number to type) · **⧉** duplicate · **✕** delete · **＋ Scene** adds one. Changes go into the JSON; **Save** keeps them |
-| **Settings** (right) | Title, grade, Google Fonts, safe area, theme and frame rate — change them here, the JSON follows · format, duration, frames, scenes, audio |
-| **Narration** (right) | How many scenes still need a voice · **Open Narrator →** |
+| **Timeline** (bottom) | One block per scene — click to jump · **▶** play from it · **−/+** duration (click the number to type) · **⧉** duplicate · **✕** delete · **＋ Scene** adds one. Under it two lanes: **Voice** (scene narrations, dashed, and timeline voices) and **Sound** (sound effects) — click a clip to jump to it, drag a voice or a sound to move it, double-click it to open its page, double-click an empty spot of the Voice lane to add a voice there. Changes go into the JSON; **Save** keeps them |
+| **Settings** (right) | Title, grade, Google Fonts, safe area, theme and frame rate — change them here, the JSON follows · format, duration, frames, scenes, audio, voices, sounds |
+| **Voice & Sound** (right) | How many voices still need a file, how many sounds · **Voice →** · **Sound →** |
 | **Export** (right) | Format · **Render video** · **Record WebM** · **Snapshot** · links to finished files |
 
 ### 4b. Start from a story
@@ -172,24 +172,37 @@ php cast voice --install
 php cast voice --test
 ```
 
-Then open the **Narrator** tab (top bar), or <http://127.0.0.1:8000/narrator>:
+Then open the **Voice** tab (top bar), or <http://127.0.0.1:8000/voice> (the old `/narrator` address still works):
 
 1. **Choose the voice** (left):
    - **Neural voice (edge-tts)** — natural Microsoft voices such as *Gadis* and *Ardi* (Indonesian), also Javanese, Sundanese, Malay and English. The Orphic server makes the MP3 (needs internet).
    - **Browser voice (record)** — a voice of your browser, recorded from the tab: when asked what to share, choose **this tab** and tick **Share tab audio**. In Chrome use a *Google* voice; voices that play through the operating system are not captured.
    - Speed, pitch, volume, and how long after the scene starts the voice begins. **Test voice** plays a sample.
-2. **Write the script** (right) — one box per scene. The bar under each box shows whether the text fits the scene (about 2.5 words per second); it turns red when it is too long.
-3. **Generate missing** (neural) / **● Record missing** (browser) — makes the voice of every scene that needs one, saves it to `dist/assets/narration/` and saves the composition. The button on a card does one scene; **▶ Play** listens to it.
-4. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks the scene as *needs voice* again.
+2. **Write the script** (right), two ways — use one or both:
+   - **Per scene** — one box per scene; the voice starts a moment after its scene. The bar under each box shows whether the text fits the scene (about 2.5 words per second); it turns red when it is too long.
+   - **On the timeline** — **＋ Voice on the timeline**: a line *at* an exact time, counted from the start of the video or *from* a scene (then it moves with that scene). It may run over a scene change. Also on the Studio timeline: double-click the Voice lane, drag a voice to move it.
+3. **Generate missing** (neural) / **● Record missing** (browser) — makes every voice that needs one, saves it to `dist/assets/narration/` and saves the composition. The button on a card does one voice; **▶ Play** listens to it.
+4. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks it as *needs voice* again; until then the preview speaks it live.
 
-From the terminal or from Claude: `php cast narrate --id=<id>` or the MCP tool `orphic_generate_narration`.
+From the terminal or from Claude: `php cast narrate --id=<id>` or the MCP tool `orphic_generate_narration` (scene narrations and timeline voices).
 
-In the JSON it looks like this (the Narrator page writes it for you):
+In the JSON it looks like this (the Voice page writes it for you):
 
 ```json
 "narrator": { "engine": "edge", "lang": "id-ID", "voice": "id-ID-GadisNeural", "delay": 0.4 },
-"scenes": [{ "duration": 4, "narration": { "text": "Kopi terbaik dari dataran tinggi Gayo." }, "elements": [] }]
+"scenes": [{ "id": "intro", "duration": 4, "narration": { "text": "Kopi terbaik dari dataran tinggi Gayo." }, "elements": [] }],
+"voices": [{ "id": "voice-1", "text": "Dipetik tangan, dijemur matahari.", "scene": "intro", "start": 3.2 }]
 ```
+
+### Sound effects
+
+Open the **Sound** tab (`/sound`): search free sound effects on Openverse (whoosh, click, pop, ding, impact…), preview with ▶, choose where new sounds go (**At** seconds, **From** the start of the video or a scene) and press **Add**. Effects are downloaded into `dist/assets/sounds/`; each placed sound has its time, volume and cut. **Save** keeps them. In the Studio they sit on the **Sound** lane of the timeline — drag to move.
+
+```json
+"sounds": [{ "id": "sound-1", "src": "assets/sounds/whoosh-1a2b3c4d.mp3", "scene": "intro", "start": 0.2, "volume": 0.8 }]
+```
+
+From an AI: `orphic_search_sounds`, `orphic_add_sound`. The full keys are in [COMPOSITION.md](COMPOSITION.md#sounds).
 
 > edge-tts uses the online service behind Microsoft Edge's *Read Aloud*. It is not an official API and may change; `php cast voice --install` also upgrades edge-tts.
 
@@ -378,7 +391,7 @@ Prints the MCP client configuration (stdio and HTTP) for this machine.
 Neural narration voices. `--install` fetches a portable Python through Rune Liberation into `@liberation/python@latest/` (Windows — always, even when another Python is on PATH, so edge-tts never lands in the system Python; macOS / Linux use the system `python3`) and runs `pip install --upgrade edge-tts`; `--test` says a sample into `storage/voice-test.mp3`. Without options it shows the Python and edge-tts in use. `ORPHIC_PYTHON` points to another Python.
 
 #### `php cast narrate --id=my-video`
-Makes the neural narration voices of a composition (scenes that need one; `--all` for every scene) and saves them — same as **Generate missing** on the Narrator page.
+Makes the neural voices of a composition (scene narrations and timeline voices that need one; `--all` for every one) and saves them — same as **Generate missing** on the Voice page.
 
 #### `php cast lint`
 Syntax check of every PHP and JS file of the project (`php -l`, `node --check` when Node.js is installed). Handy after editing the code.
@@ -400,7 +413,7 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 
 | Level | Keys |
 |---|---|
-| Composition | `id`, `title`, `format` (`landscape` `portrait` `instagram` `square` `pinterest` `ultrawide` `landscape-4k` `landscape-hd`), `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator` |
+| Composition | `id`, `title`, `format` (`landscape` `portrait` `instagram` `square` `pinterest` `ultrawide` `landscape-4k` `landscape-hd`), `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator`, `voices`, `sounds` |
 | Layout | scene `template` (`title` `lower-third` `quote` `list` `stat` `split` `cta` `credits` `caption`) · element `cell: [col, col, row, row]` on a 12×12 grid or `place: "bottom-right"` |
 | Look | `fonts` (any Google Fonts by name) · `safe` area margins (text wraps and stays inside) · `grade` (`cinema` `teal-orange` `warm` `cool` `noir` `vintage` `bleach` `dream` `matrix`) · `lens` (`bloom` `leak` `flare` `aberration`) |
 | Theme tokens | `"$primary"`, `"$accent"`, `"$text"`, `"$muted"`, `"$surface"`, `"$bg"`, `"$display"`, `"$body"` — `"$primary/30"` = 30 % alpha |
@@ -410,7 +423,8 @@ A video is a list of **scenes** played one after another; each scene draws **ele
 | Motion | `in` / `out`: `fade` `fade-up/down/left/right` `pop` `zoom-in/out` `blur-in` `rise` `drop` `spin-in` `flip-x/y` `stretch` `elastic` `mask-up/down/left/right` `wipe*` `typewriter` `glitch` · `loop`: `float` `bounce` `pulse` `breathe` `spin` `wobble` `sway` `wave` `shake` `flicker` |
 | Animation | `{ "<property>": [from, …, to], "duration", "delay", "easing", "loop", "yoyo" }` — 30+ easings, `spring`, `cubic-bezier(…)`, `steps(n)` |
 | Audio | `{ "src", "start", "volume", "fadeIn", "fadeOut", "trim" }` — mixed by FFmpeg on export |
-| Narration | scene `"narration": "text"` or `{ text, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — written and recorded on the **Narrator** page |
+| Narration | scene `"narration": "text"` or `{ text, voice, lang, rate, pitch, volume, delay }`; defaults in composition `narrator` — written and recorded on the **Voice** page; timeline voices: composition `"voices": [{ text, start, scene }]` |
+| Sounds | composition `"sounds": [{ src, start, scene, volume, trim, duration, fadeIn, fadeOut }]` — the **Sound** page |
 
 Everything is deterministic (seeded particles, closed-form motion), so frame N is always the same picture in preview and export.
 
@@ -437,6 +451,8 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | `orphic_generate_narration` | Makes the narration voices with edge-tts neural voices |
 | `orphic_search_music` | Searches free music on Openverse (CC0 / Public Domain / CC BY) and lists the library |
 | `orphic_add_music` | Downloads a track and sets it as a composition's background music (looped, faded, ducked) |
+| `orphic_search_sounds` | Searches free sound effects on Openverse and lists the sound library |
+| `orphic_add_sound` | Downloads a sound effect and places it on a composition's timeline (optionally anchored to a scene) |
 | `orphic_list_renders` | Recent render jobs |
 
 Resources: `orphic://schema`, `orphic://compositions/{id}`. Prompt: `orphic_storyboard` (topic, duration, format).
@@ -554,7 +570,7 @@ orphic/
 │   └── Mcp/                 MCP server: Server, Tools, Resources, Prompts
 ├── src/                     the web, edited here — `php cast build` bundles it
 │   ├── index.head.html      <head>
-│   ├── index.html           <body>: <exura-studio-page>, <exura-narrator-page>, <exura-music-page>
+│   ├── index.html           <body>: <exura-studio-page>, <exura-narrator-page> (Voice), <exura-sound-page>, <exura-music-page>, …
 │   ├── index.css            the look (on top of ExuraCSS)
 │   ├── index.js             ExuraJS modules: one class per page, each routes itself
 │   ├── index.php            front door: /api/* → dist/api.php, files, the page
