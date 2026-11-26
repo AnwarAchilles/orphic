@@ -132,21 +132,22 @@ const UI = {
    *   await UI.prompt(text, value, { title, ok })      → string | null
    *   await UI.choose(title, [[value, label, hint]], current) → value | null
    */
-  modal({ title = '', html = '', input = null, choices = null, current = null, ok = 'OK', cancel = 'Cancel', danger = false }) {
+  modal({ title = '', html = '', input = null, choices = null, current = null, ok = 'OK', cancel = 'Cancel', danger = false, render = null, wide = false }) {
     return new Promise((resolve) => {
       const back = document.createElement('div');
       back.className = 'modal-back';
       back.innerHTML = `
-        <div class="modal" role="dialog" aria-modal="true" aria-label="${UI.esc(title || 'Dialog')}">
+        <div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${UI.esc(title || 'Dialog')}">
           ${title ? `<div class="modal-title">${UI.esc(title)}</div>` : ''}
           ${html ? `<div class="modal-text">${html}</div>` : ''}
           ${input !== null ? `<input class="modal-input" value="${UI.esc(input)}" spellcheck="false">` : ''}
           ${choices ? `<div class="modal-choices">${choices.map(([v, label, hint]) => `
             <button type="button" class="modal-choice${String(v) === String(current) ? ' on' : ''}" data-value="${UI.esc(v)}">
               <b>${UI.esc(label)}</b>${hint ? `<span>${UI.esc(hint)}</span>` : ''}</button>`).join('')}</div>` : ''}
+          ${render ? '<div class="modal-body"></div>' : ''}
           <div class="modal-actions">
             ${cancel ? `<button button="sm" data-modal="cancel">${UI.esc(cancel)}</button>` : ''}
-            ${ok && !choices ? `<button button="primary sm" class="${danger ? 'danger' : ''}" data-modal="ok">${UI.esc(ok)}</button>` : ''}
+            ${ok && !choices && !render ? `<button button="primary sm" class="${danger ? 'danger' : ''}" data-modal="ok">${UI.esc(ok)}</button>` : ''}
           </div>
         </div>`;
       const previous = document.activeElement;
@@ -161,11 +162,14 @@ const UI = {
       const yes = () => close(field ? field.value : true);
       const no = () => close(field || choices ? null : false);
       const keys = (e) => {
+        // a modal opened from a modal: only the top one answers
+        if ([...document.querySelectorAll('.modal-back')].pop() !== back) return;
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); no(); }
-        if (e.key === 'Enter' && !choices && !e.target.closest('[data-modal="cancel"]')) { e.preventDefault(); e.stopPropagation(); yes(); }
+        if (e.key === 'Enter' && !choices && !render && !e.target.closest('[data-modal="cancel"]')) { e.preventDefault(); e.stopPropagation(); yes(); }
       };
       back.addEventListener('mousedown', (e) => { if (e.target === back) no(); });
       back.addEventListener('click', (e) => {
+        if (render && !e.target.closest('[data-modal]')) return; // the body handles its own clicks
         const b = e.target.closest('[data-modal], [data-value]');
         if (!b) return;
         if (b.dataset.value !== undefined) return close(choices.find(([v]) => String(v) === b.dataset.value)[0]);
@@ -174,7 +178,8 @@ const UI = {
       document.addEventListener('keydown', keys, true);
       document.body.appendChild(back);
       requestAnimationFrame(() => back.classList.add('open'));
-      const focus = field || back.querySelector('.modal-choice.on, .modal-choice, [data-modal="ok"], [data-modal="cancel"]');
+      if (render) render(back.querySelector('.modal-body'), close);
+      const focus = (render && back.querySelector('.modal-body input')) || field || back.querySelector('.modal-choice.on, .modal-choice, [data-modal="ok"], [data-modal="cancel"]');
       if (focus) { focus.focus(); if (field) field.select(); }
     });
   },
@@ -303,15 +308,89 @@ function bootStudio() {
 
     library.list = [];
 
+    const meta = (c) => [c.width && c.height ? `${c.width}×${c.height}` : '', c.fps ? `${c.fps} fps` : '',
+      c.duration ? `${Math.round(c.duration * 10) / 10}s` : '', c.scenes != null ? `${c.scenes} scenes` : ''].filter(Boolean).join(' · ');
+
+    /** The side panel shows the open composition as one button; the list lives in a modal. */
     library.paint = (current) => {
-      const options = library.list.map((c) =>
-        `<option value="${esc(c.id)}"${c.id === current ? ' selected' : ''}>${esc(c.title || c.id)}</option>`);
-      if (!library.list.some((c) => c.id === current) && current) {
-        options.unshift(`<option value="${esc(current)}" selected>${esc(current)} (unsaved)</option>`);
-      }
-      library.state.set('select',
-        `<select id="composition-select" aria-label="Composition" onchange="library.open(this.value)">${options.join('')}</select>`);
+      const c = library.list.find((x) => x.id === current);
+      const open = Studio.composition;
+      const title = c ? c.title || c.id : open ? open.title || open.id : '…';
+      const info = c ? meta(c) : current ? 'not saved yet' : '';
+      library.state.set('select', `
+        <button type="button" class="comp-pick" onclick="library.browse()" title="Switch, create or delete compositions">
+          <span class="comp-pick-text"><span class="muted small">Composition</span><b>${esc(title)}</b><span class="faint small">${esc(info)}</span></span>
+          <i class='bx bx-chevron-down'></i>
+        </button>`);
     };
+
+    library.remove = async (id) => {
+      await Orphic.api(Studio.base, `composition?id=${encodeURIComponent(id)}`, null, 'DELETE');
+      Keep.drop('cache.compositions');
+      await library.refresh();
+      if (Studio.composition && Studio.composition.id === id) {
+        // the open one is gone: open the next, or the starter
+        if (library.list[0]) await library.open(library.list[0].id);
+        else { await load(STARTER); editor.setSource(STARTER); library.paint(STARTER.id); }
+      }
+      editor.say(`Deleted <code>storage/compositions/${esc(id)}.json</code>.`, 'ok');
+    };
+
+    library.browse = () => UI.modal({
+      title: 'Compositions',
+      wide: true,
+      cancel: 'Close',
+      ok: null,
+      render: (body, close) => {
+        body.innerHTML = `
+          <div class="comp-tools">
+            <div class="search-box"><i class='bx bx-search'></i><input type="search" placeholder="Search by title or id…" aria-label="Search"></div>
+            <button type="button" button="sm" class="icon" data-act="reload" title="Reload the list"><i class='bx bx-refresh'></i></button>
+            <button type="button" button="primary sm" data-act="new"><i class='bx bx-plus'></i> New</button>
+          </div>
+          <div class="comp-list"></div>`;
+        const list = body.querySelector('.comp-list');
+        const search = body.querySelector('input');
+        const paint = () => {
+          const q = search.value.trim().toLowerCase();
+          const current = Studio.composition && Studio.composition.id;
+          const rows = library.list.filter((c) => !q || `${c.title} ${c.id}`.toLowerCase().includes(q));
+          list.innerHTML = !Studio.online
+            ? UI.empty('The API is offline — start <code>php cast start</code> to list and save compositions.', 'bx-wifi-off')
+            : rows.length ? rows.map((c) => `
+              <div class="comp-row${c.id === current ? ' on' : ''}">
+                <button type="button" class="comp-open" data-open="${esc(c.id)}">
+                  <b>${esc(c.title || c.id)}</b>
+                  <span class="faint small">${esc(c.id)}${meta(c) ? ` · ${esc(meta(c))}` : ''}</span>
+                </button>
+                ${c.id === current ? '<span class="chip ready">open</span>' : ''}
+                <button type="button" button="sm" class="icon" data-delete="${esc(c.id)}" title="Delete this composition"><i class='bx bx-trash'></i></button>
+              </div>`).join('')
+              : UI.empty(q ? 'Nothing matches.' : 'No compositions yet — press <b>New</b>.', 'bx-movie');
+        };
+        search.addEventListener('input', paint);
+        body.addEventListener('click', async (e) => {
+          const b = e.target.closest('[data-open], [data-delete], [data-act]');
+          if (!b) return;
+          if (b.dataset.open) { close(); return library.open(b.dataset.open); }
+          if (b.dataset.act === 'new') { close(); return library.create(); }
+          if (b.dataset.act === 'reload') {
+            Keep.drop('cache.compositions');
+            await UI.press(b, library.refresh);
+            return paint();
+          }
+          if (b.dataset.delete) {
+            const c = library.list.find((x) => x.id === b.dataset.delete) || { id: b.dataset.delete };
+            const yes = await UI.confirm(`"${c.title || c.id}" — storage/compositions/${c.id}.json is deleted. Renders, voices and media files stay.`,
+              { title: 'Delete composition?', ok: 'Delete', danger: true });
+            if (!yes) return;
+            await UI.press(b, library.remove, c.id).catch((err) => editor.say(esc(err.message), 'error'));
+            paint();
+          }
+        });
+        paint();
+      },
+    });
 
     library.refresh = async () => {
       if (!Studio.online) return library.paint(Studio.composition && Studio.composition.id);

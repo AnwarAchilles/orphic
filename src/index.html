@@ -30,8 +30,8 @@
     <section class="panel editor">
       <div class="panel-head">
         <div class="segmented" id="editor-mode" role="tablist" aria-label="Editor view">
-          <button data-mode="form" title="Edit with fields — the JSON stays the source"><i class='bx bx-list-ul'></i> Form</button>
-          <button data-mode="json" title="Edit the raw JSON"><i class='bx bx-code-curly'></i> JSON</button>
+          <button data-mode="form" title="Edit with fields — the JSON stays the source"><i class='bx bx-list-ul'></i><span class="lbl">Form</span></button>
+          <button data-mode="json" title="Edit the raw JSON"><i class='bx bx-code-curly'></i><span class="lbl">JSON</span></button>
         </div>
         <div class="actions">
           <button button="sm" class="icon json-only" onclick="editor.format()" title="Format JSON"><i class='bx bx-align-left'></i></button>
@@ -82,14 +82,7 @@
     <!-- S I D E -->
     <aside class="panel side">
       <div class="side-pick">
-        <span class="muted small">Composition</span>
-        <exura-library>
-          <div class="library">
-            {{{select}}}
-            <button button="sm" class="icon" onclick="UI.press(this, library.create)" title="New composition from the starter example"><i class='bx bx-plus'></i></button>
-            <button button="sm" class="icon" onclick="Keep.drop('cache.compositions'); UI.press(this, library.refresh)" title="Reload the list"><i class='bx bx-refresh'></i></button>
-          </div>
-        </exura-library>
+        <exura-library>{{{select}}}</exura-library>
       </div>
       <exura-inspector>
         <div class="panel-head"><span class="panel-title"><i class='bx bx-slider-alt'></i> {{name}}</span><span class="faint small">settings</span></div>
