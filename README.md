@@ -945,4 +945,4 @@ The architecture, API, technology choices, and implementation details may change
 
 ### License
 
-To be determined.
+[MIT](LICENSE) © 2026 Anwar Achilles. The license covers Orphic's own code — not the media you put in your videos (see the copyright warning at the top), nor third-party parts with their own licenses (Rune, Exura, GSAP, FFmpeg, edge-tts, cloudflared).
