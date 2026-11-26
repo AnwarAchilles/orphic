@@ -365,6 +365,7 @@ function bootStudio() {
       delete clean.schema; // filled by normalize, no need to show it
       delete clean.duration;
       source.value = JSON.stringify(clean, null, 2);
+      form.schedule();
     };
 
     editor.read = () => {
@@ -393,6 +394,7 @@ function bootStudio() {
       }
       await load(c, { keepFrame: true });
       editor.say('Applied.', 'ok');
+      form.schedule();
       return c;
     };
 
@@ -478,6 +480,313 @@ function bootStudio() {
   });
 
 
+  /* ───────────────────── form view (Form | JSON) ─────────────────────
+   * The JSON in #source stays the one source: the form reads it, a change writes only the key
+   * it shows (editor.read → set → setSource → apply, like the inspector), everything else is kept.
+   * Animated values / objects are not flattened: they get a button that jumps to them in the JSON. */
+
+  const form = (() => {
+    const view = $('#form-view');
+    const panel = $('.panel.editor');
+    const source = $('#source');
+    const opened = new Set([0]);
+    const TRANSITIONS = ['none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom', 'zoom-out',
+      'wipe-left', 'wipe-right', 'wipe-up', 'wipe-down', 'circle', 'blur', 'flash', 'dip'];
+    const SHOWN = { text: ['content', 'fontSize', 'fontWeight', 'color', 'fontFamily'], image: ['src', 'fit'], video: ['src', 'fit', 'volume'] };
+    const SKIP = new Set(['type', 'id', 'in', 'out', 'loop', 'x', 'y']);
+    let mode = Keep.read('editorMode', localStorage) || 'form';
+    let queued = false;
+    let active = -1;
+
+    const read = () => { try { return JSON.parse(source.value); } catch (e) { return null; } };
+    const plain = (v) => v == null || ['string', 'number', 'boolean'].includes(typeof v);
+    const label = (key) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase());
+
+    /** One labelled input bound to a JSON path (data-path) with a value kind (data-type). */
+    function field(name, path, value, { type = 'text', options = null, wide = false, area = false, hint = '' } = {}) {
+      const cls = `ff${wide || area ? ' wide' : ''}`;
+      if (!plain(value) && !['preset', 'transition', 'narration'].includes(type)) {
+        return `<div class="${cls}"><span>${esc(name)}</span><button type="button" class="ff-json" data-jump="${esc(path)}"><i class='bx bx-code-curly'></i> ${Array.isArray(value) ? 'animated' : 'object'} — edit in JSON</button></div>`;
+      }
+      const v = value ?? '';
+      let input;
+      if (options) {
+        const list = options.map((o) => (Array.isArray(o) ? o : [o, o || '—']));
+        if (v !== '' && !list.some(([x]) => String(x) === String(v))) list.push([v, v]);
+        input = `<select data-path="${esc(path)}" data-type="${type}">${UI.options(list, v)}</select>`;
+      } else if (area) {
+        input = `<textarea rows="2" data-path="${esc(path)}" data-type="${type}" placeholder="${esc(hint)}">${esc(v)}</textarea>`;
+      } else if (type === 'bool') {
+        input = `<input type="checkbox" data-path="${esc(path)}" data-type="bool"${v ? ' checked' : ''}>`;
+      } else {
+        input = `<input${type === 'number' ? ' type="number" step="any"' : ''} data-path="${esc(path)}" data-type="${type}" value="${esc(v)}" placeholder="${esc(hint)}">`;
+      }
+      return `<label class="${cls}${type === 'bool' ? ' ff-bool' : ''}"><span>${esc(name)}</span>${input}</label>`;
+    }
+
+    const presetOf = (v) => (v && typeof v === 'object' ? v.preset || '' : v || '');
+    const presets = () => ['', ...Object.keys(Orphic.PRESETS)];
+
+    function element(el, i, j) {
+      const p = `scenes.${i}.elements.${j}`;
+      const shown = SHOWN[el.type] || [];
+      const rows = [];
+      shown.forEach((k) => {
+        if (k === 'content') rows.push(field('Text', `${p}.content`, el.content, { area: true }));
+        else if (k === 'src') rows.push(field('Source', `${p}.src`, el.src, { wide: true, hint: 'https://… or assets/…' }));
+        else if (k === 'fit') rows.push(field('Fit', `${p}.fit`, el.fit, { options: ['', 'cover', 'contain', 'fill'] }));
+        else if (k === 'fontSize' || k === 'fontWeight' || k === 'volume') rows.push(field(label(k), `${p}.${k}`, el[k], { type: 'number' }));
+        else rows.push(field(label(k), `${p}.${k}`, el[k], { hint: k === 'color' ? '$text' : '' }));
+      });
+      rows.push(field('X', `${p}.x`, el.x, { hint: '50%' }), field('Y', `${p}.y`, el.y, { hint: '50%' }));
+      // every other plain key the element has (shapes, particles, …) — nothing is guessed
+      Object.keys(el).filter((k) => !SKIP.has(k) && !shown.includes(k)).forEach((k) => {
+        rows.push(field(label(k), `${p}.${k}`, el[k], { type: typeof el[k] === 'number' ? 'number' : typeof el[k] === 'boolean' ? 'bool' : 'text' }));
+      });
+      rows.push(field('In', `${p}.in`, presetOf(el.in), { type: 'preset', options: presets() }),
+        field('Out', `${p}.out`, presetOf(el.out), { type: 'preset', options: presets() }));
+      const title = el.type === 'text' ? String(el.content ?? '').split('\n')[0] : el.src ? String(el.src).split('/').pop() : el.mode || '';
+      return `<div class="fe" data-path="${esc(p)}">
+        <div class="fe-head">
+          <span class="asset-kind ${esc(el.type)}">${esc(el.type || '?')}</span>
+          <span class="fe-title">${esc(title)}</span>
+          <span class="actions">
+            <button type="button" button="sm" class="icon" data-jump="${esc(p)}" title="Show in the JSON"><i class='bx bx-code-curly'></i></button>
+            <button type="button" button="sm" class="icon" data-act="el-remove" data-i="${i}" data-j="${j}" title="Delete this element"><i class='bx bx-trash'></i></button>
+          </span>
+        </div>
+        <div class="fgrid">${rows.join('')}</div>
+      </div>`;
+    }
+
+    function scene(s, i) {
+      const p = `scenes.${i}`;
+      const els = Array.isArray(s.elements) ? s.elements : [];
+      const narration = s.narration && typeof s.narration === 'object' ? s.narration.text : s.narration;
+      return `<details class="fs${i === active ? ' active' : ''}" data-i="${i}"${opened.has(i) ? ' open' : ''}>
+        <summary>
+          <span class="scene-no">${i + 1}</span>
+          <b class="fs-id">${esc(s.id || `scene-${i + 1}`)}</b>
+          <span class="faint small">${Number(s.duration) || 0}s · ${els.length} el${s.template ? ` · ${esc(s.template)}` : ''}</span>
+          <button type="button" button="sm" class="icon fs-play" data-act="play" data-i="${i}" title="Play from this scene"><i class='bx bx-play'></i></button>
+        </summary>
+        <div class="fs-body">
+          <div class="fgrid">
+            ${field('Id', `${p}.id`, s.id)}
+            ${field('Duration (s)', `${p}.duration`, s.duration, { type: 'number' })}
+            ${field('Template', `${p}.template`, s.template, { options: ['', ...Object.keys(Orphic.TEMPLATES)] })}
+            ${field('Transition', `${p}.transition`, s.transition ? s.transition.type || 'fade' : '', { type: 'transition', options: ['', ...TRANSITIONS] })}
+            ${field('Background', `${p}.background`, s.background, { wide: true, hint: '$bg' })}
+            ${field('Narration', `${p}.narration`, narration, { type: 'narration', area: true, hint: 'What the narrator says (voice on the Narrator page)' })}
+          </div>
+          <div class="fs-els">${els.map((el, j) => element(el, i, j)).join('')}</div>
+          <div class="row">
+            <button type="button" button="sm" data-act="el-add" data-i="${i}"><i class='bx bx-text'></i> Text</button>
+            <button type="button" button="sm" data-jump="${p}"><i class='bx bx-code-curly'></i> Scene JSON</button>
+          </div>
+        </div>
+      </details>`;
+    }
+
+    function audio(t, i) {
+      const p = `audio.${i}`;
+      return `<div class="fe">
+        <div class="fe-head">
+          <span class="asset-kind audio">${t.music ? 'music' : 'audio'}</span>
+          <span class="fe-title" title="${esc(t.src || '')}">${esc(t.title || String(t.src || '').split('/').pop())}</span>
+          <span class="actions"><button type="button" button="sm" class="icon" data-act="audio-remove" data-i="${i}" title="Remove this track"><i class='bx bx-trash'></i></button></span>
+        </div>
+        <div class="fgrid">
+          ${field('Volume', `${p}.volume`, t.volume, { type: 'number' })}
+          ${field('Start (s)', `${p}.start`, t.start, { type: 'number' })}
+          ${field('Fade in', `${p}.fadeIn`, t.fadeIn, { type: 'number' })}
+          ${field('Fade out', `${p}.fadeOut`, t.fadeOut, { type: 'number' })}
+          ${field('Duck', `${p}.duck`, t.duck, { type: 'number' })}
+          ${field('Loop', `${p}.loop`, t.loop, { type: 'bool' })}
+        </div>
+      </div>`;
+    }
+
+    function paint() {
+      queued = false;
+      if (mode !== 'form') return;
+      if (!source.value.trim()) { view.innerHTML = '<div class="skeleton"></div><div class="skeleton tall"></div><div class="skeleton tall"></div>'; return; }
+      const c = read();
+      // keep focus, caret and scroll across the repaint
+      const focus = document.activeElement && view.contains(document.activeElement) ? document.activeElement.dataset.path : null;
+      const top = view.scrollTop;
+      if (!c) {
+        view.innerHTML = UI.empty('The JSON has an error — fix it in <b>JSON</b> view.', 'bx-error');
+        return;
+      }
+      const scenes = Array.isArray(c.scenes) ? c.scenes : [];
+      const tracks = Array.isArray(c.audio) ? c.audio : [];
+      view.innerHTML = `
+        <section class="fsec">
+          <div class="fgrid">
+            ${field('Title', 'title', c.title, { wide: true })}
+            ${field('Background', 'background', c.background, { hint: '$bg' })}
+            <div class="ff"><span>Size</span><div class="ff-static">${esc(c.format || 'custom')} · ${esc(c.width || '')}${c.width ? '×' : ''}${esc(c.height || '')}</div></div>
+          </div>
+        </section>
+        <div class="fsec-title">Scenes <span class="faint">${scenes.length}</span></div>
+        ${scenes.map(scene).join('')}
+        <button type="button" button="sm" class="wide" data-act="scene-add"><i class='bx bx-plus'></i> Scene</button>
+        <div class="fsec-title">Audio <span class="faint">${tracks.length}</span></div>
+        ${tracks.length ? tracks.map(audio).join('') : '<div class="note small empty-line">No audio — add music on the Music page.</div>'}`;
+      view.scrollTop = top;
+      if (focus) {
+        const el = view.querySelector(`[data-path="${CSS.escape(focus)}"]`);
+        if (el) el.focus();
+      }
+    }
+
+    /** Repaint once per frame at most, and only while the form is visible. */
+    function schedule() {
+      if (mode !== 'form' || queued) return;
+      queued = true;
+      requestAnimationFrame(paint);
+    }
+
+    /** Write one value into the composition (only that key). */
+    function set(c, path, raw, type) {
+      const keys = path.split('.');
+      const last = keys.pop();
+      const o = keys.reduce((x, k) => (x == null ? x : x[k]), c);
+      if (o == null) return;
+      const cur = o[last];
+      let v = raw;
+      if (type === 'number') v = raw === '' ? undefined : Number(raw);
+      else if (type === 'bool') v = !!raw;
+      else if (type === 'preset') {
+        if (raw && cur && typeof cur === 'object') { cur.preset = raw; return; }
+        v = raw || undefined;
+      } else if (type === 'transition') {
+        if (raw && cur && typeof cur === 'object') { cur.type = raw; return; }
+        v = raw ? { type: raw, duration: 0.5 } : undefined;
+      } else if (type === 'narration') {
+        if (cur && typeof cur === 'object') {
+          // a new text needs a new voice (same as the Narrator page): drop the file reference
+          const { src, hash, length, lead, ...rest } = cur;
+          if (!raw) { delete o[last]; return; }
+          o[last] = { ...rest, text: raw };
+          return;
+        }
+        v = raw || undefined;
+      } else if (raw === '' && last !== 'content' && last !== 'id') v = undefined;
+      if (v === undefined || (typeof v === 'number' && Number.isNaN(v))) delete o[last];
+      else o[last] = v;
+    }
+
+    /** Move the JSON caret to a path (scene by id, element by content / src / type, then the key). */
+    function jump(path) {
+      setMode('json');
+      const c = read();
+      const text = source.value;
+      const parts = path.split('.');
+      let at = 0;
+      const s = c && parts[0] === 'scenes' ? (c.scenes || [])[Number(parts[1])] : null;
+      if (s && s.id) { const i = text.indexOf(`"id": ${JSON.stringify(s.id)}`); if (i >= 0) at = i; }
+      if (s && parts[2] === 'elements') {
+        const el = (s.elements || [])[Number(parts[3])] || {};
+        const key = el.content != null ? `"content": ${JSON.stringify(el.content)}` : el.src ? `"src": ${JSON.stringify(el.src)}` : `"type": ${JSON.stringify(el.type)}`;
+        let i = text.lastIndexOf(key, at);
+        if (i < 0) i = text.indexOf(key, at);
+        if (i >= 0) at = i;
+      }
+      const last = parts[parts.length - 1];
+      if (parts.length > 2 && !/^\d+$/.test(last)) {
+        const i = text.indexOf(`"${last}":`, Math.max(0, text.lastIndexOf('{', at)));
+        if (i >= 0) at = i;
+      } else if (parts[0] === 'audio') {
+        const i = text.indexOf('"audio":');
+        if (i >= 0) at = i;
+      }
+      source.focus();
+      source.setSelectionRange(at, at);
+      const line = text.slice(0, at).split('\n').length;
+      source.scrollTop = Math.max(0, (line - 4) * (parseFloat(getComputedStyle(source).lineHeight) || 20));
+    }
+
+    function setMode(m) {
+      mode = m === 'json' ? 'json' : 'form';
+      Keep.write('editorMode', mode, localStorage);
+      panel.dataset.mode = mode;
+      document.querySelectorAll('#editor-mode [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+      if (mode === 'form') paint();
+    }
+
+    async function commit(change, message, focus) {
+      await timeline.edit(change, message, focus);
+      paint();
+    }
+
+    view.addEventListener('change', async (e) => {
+      const input = e.target.closest('[data-path]');
+      if (!input || input.classList.contains('fe')) return;
+      const c = editor.read();
+      if (!c) return;
+      set(c, input.dataset.path, input.type === 'checkbox' ? input.checked : input.value, input.dataset.type);
+      editor.setSource(c);
+      if (await editor.apply()) editor.say('Changed — <b>Save</b> to keep it.', 'ok');
+    });
+
+    view.addEventListener('toggle', (e) => {
+      const d = e.target;
+      if (!d.matches || !d.matches('details.fs')) return;
+      const i = Number(d.dataset.i);
+      if (d.open) opened.add(i); else opened.delete(i);
+    }, true);
+
+    view.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-jump], [data-act]');
+      if (!b) {
+        // a click on a scene header goes to that scene (the <details> toggles as usual)
+        const head = e.target.closest('summary');
+        const entry = head && Studio.engine.timeline[Number(head.parentElement.dataset.i)];
+        if (entry) timeline.seek(entry.start + 1e-3);
+        return;
+      }
+      if (b.dataset.jump) { e.preventDefault(); return jump(b.dataset.jump); }
+      const i = Number(b.dataset.i);
+      switch (b.dataset.act) {
+        case 'play': {
+          e.preventDefault(); // inside <summary>: no toggle
+          const entry = Studio.engine.timeline[i];
+          if (entry) timeline.play(entry.start);
+          return;
+        }
+        case 'scene-add': opened.add(Studio.composition ? Studio.composition.scenes.length : 0); return commit(timeline.addScene, 'Scene added at the end', Infinity);
+        case 'el-add': return commit((c) => {
+          c.scenes[i].elements = c.scenes[i].elements || [];
+          c.scenes[i].elements.push({ type: 'text', content: 'New text', x: '50%', y: '50%', fontSize: 90, fontWeight: 700, in: 'fade' });
+        }, `Text added to scene ${i + 1}`, i);
+        case 'el-remove': {
+          const j = Number(b.dataset.j);
+          return UI.confirm('The element is removed from this scene.', { title: 'Delete element?', ok: 'Delete', danger: true })
+            .then((yes) => yes && commit((c) => { c.scenes[i].elements.splice(j, 1); }, `Element deleted from scene ${i + 1}`, i));
+        }
+        case 'audio-remove':
+          return UI.confirm('The track is removed from the composition.', { title: 'Remove audio?', ok: 'Remove', danger: true })
+            .then((yes) => yes && commit((c) => { c.audio.splice(i, 1); if (!c.audio.length) delete c.audio; }, 'Audio removed'));
+      }
+    });
+
+    document.getElementById('editor-mode').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (b) setMode(b.dataset.mode);
+    });
+
+    /** The scene under the playhead (called only when it changes). */
+    function mark(index) {
+      active = index;
+      view.querySelectorAll('details.fs').forEach((d) => d.classList.toggle('active', Number(d.dataset.i) === index));
+    }
+
+    setMode(mode);
+    return { schedule, paint, mark, setMode };
+  })();
+
   /* ───────────────────── full screen preview ───────────────────── */
 
   function toggleFullscreen() {
@@ -510,6 +819,7 @@ function bootStudio() {
       });
       blocks.push('<button class="block block-add" data-act="add" title="Add a scene at the end"><i class="bx bx-plus"></i> Scene</button>');
       timeline.state.set('blocks', blocks.join('') + '<div class="playhead" id="playhead"></div>');
+      timeline.cache = null; // re-read the blocks on the next frame
     };
 
     timeline.seek = (seconds) => Studio.player.seek(Math.round(seconds * Studio.engine.fps));
@@ -546,7 +856,7 @@ function bootStudio() {
       fit(c.scenes[i]);
     }, `Scene ${i + 1} is now ${Math.max(0.5, Math.round(value * 100) / 100)}s`, i);
 
-    timeline.add = () => timeline.edit((c) => {
+    timeline.addScene = (c) => {
       const last = c.scenes[c.scenes.length - 1] || {};
       const ids = new Set(c.scenes.map((s) => s.id));
       let n = c.scenes.length + 1;
@@ -558,7 +868,8 @@ function bootStudio() {
         transition: { type: 'fade', duration: 0.5 },
         elements: [{ type: 'text', content: 'New scene', x: '50%', y: '50%', fontSize: 110, fontWeight: 800, in: { preset: 'mask-up', split: 'word' } }],
       });
-    }, 'Scene added at the end', Infinity);
+    };
+    timeline.add = () => timeline.edit(timeline.addScene, 'Scene added at the end', Infinity);
 
     timeline.duplicate = (i) => timeline.edit((c) => {
       const copy = JSON.parse(JSON.stringify(c.scenes[i]));
@@ -605,17 +916,25 @@ function bootStudio() {
       }
     });
 
+    /* called on every frame while playing: the DOM is read once per render, classes change only
+       * when the scene changes, the playhead is the only per-frame write */
+    timeline.cache = null;
     timeline.mark = (frame) => {
       // blocks have a min/max width, so the playhead sits inside the block of its scene
       const time = frame / Studio.engine.fps;
       const { entry, local } = Studio.engine.locate(time);
-      let active = null;
-      document.querySelectorAll('.timeline .block[data-index]').forEach((b) => {
-        const on = entry && Number(b.dataset.index) === entry.index;
-        b.classList.toggle('active', on);
-        if (on) active = b;
-      });
-      const head = $('#playhead');
+      if (!timeline.cache || !timeline.cache.head || !timeline.cache.head.isConnected) {
+        timeline.cache = { blocks: [...document.querySelectorAll('.timeline .block[data-index]')], head: $('#playhead'), index: -2 };
+      }
+      const cache = timeline.cache;
+      const index = entry ? entry.index : -1;
+      if (index !== cache.index) {
+        cache.index = index;
+        cache.blocks.forEach((b) => b.classList.toggle('active', Number(b.dataset.index) === index));
+        form.mark(index);
+      }
+      const active = cache.blocks[index] || null;
+      const head = cache.head;
       if (head && active && entry) {
         head.style.left = `${active.offsetLeft + (local / Math.max(entry.scene.duration, 1e-6)) * active.offsetWidth}px`;
         const bar = active.parentElement;
@@ -673,14 +992,18 @@ function bootStudio() {
     exporter.items = [];
     exporter.controller = null;
 
+    let last = { phase: '', percent: -1 };
     const progress = ({ phase, frame, total, ratio }) => {
-      exporter.state.set('percent', Math.round(ratio * 100));
-      exporter.state.set('note', {
-        start: 'Starting…',
-        frames: `Frame ${frame} / ${total}`,
-        encode: 'Encoding with FFmpeg…',
-        done: 'Done.',
-      }[phase] || '');
+      const percent = Math.round(ratio * 100);
+      const note = { start: 'Starting…', frames: `Frame ${frame} / ${total}`, encode: 'Encoding with FFmpeg…', done: 'Done.' }[phase] || '';
+      // the template re-renders only when the percent or the phase changes (not on every frame)
+      if (phase !== last.phase || percent !== last.percent) {
+        last = { phase, percent };
+        exporter.state.set('note', note);
+        exporter.state.set('percent', percent);
+      }
+      const el = document.querySelector('exura-exporter .export-note');
+      if (el && el.textContent !== note) el.textContent = note;
     };
 
     const add = (item) => {
@@ -763,13 +1086,13 @@ function bootStudio() {
     $('#btn-next').addEventListener('click', () => player.seek(player.frame + 1));
     scrubber.addEventListener('input', () => player.seek(Number(scrubber.value)));
 
+    const timeEl = $('#time'), frameEl = $('#frame'), play = $('#btn-play');
     player.onFrame((frame) => {
       const fps = Studio.engine.fps;
       scrubber.value = frame;
       scrubber.style.setProperty('--pct', `${(frame / Math.max(Studio.engine.totalFrames - 1, 1)) * 100}%`);
-      $('#time').textContent = `${clock(frame / fps)} / ${clock(Studio.engine.duration)}`;
-      $('#frame').textContent = `${frame} / ${Math.max(Studio.engine.totalFrames - 1, 0)}`;
-      const play = $('#btn-play');
+      timeEl.textContent = `${clock(frame / fps)} / ${clock(Studio.engine.duration)}`;
+      frameEl.textContent = `${frame} / ${Math.max(Studio.engine.totalFrames - 1, 0)}`;
       if (play.dataset.playing !== String(player.playing)) {
         play.dataset.playing = String(player.playing);
         play.innerHTML = player.playing ? "<i class='bx bx-pause'></i>" : "<i class='bx bx-play'></i>";
@@ -889,13 +1212,21 @@ function bootNarrator() {
     $('#dirty').hidden = !on;
   }
 
+  /** sha256 once per text + voice settings (refresh runs while typing) */
+  const hashes = new Map();
+  const hashOf = (v) => {
+    const key = JSON.stringify(v);
+    if (!hashes.has(key)) hashes.set(key, Orphic.narrationHash(v));
+    return hashes.get(key);
+  };
+
   /** Recompute every scene status (hash of text + voice settings against the stored file). */
   async function refresh() {
     const c = normalized();
     N.status = await Promise.all(c.scenes.map(async (s) => {
       const n = s.narration;
       if (!n || !String(n.text || '').trim()) return 'none';
-      const hash = await Orphic.narrationHash(Orphic.voiceOf(n, c.narrator));
+      const hash = await hashOf(Orphic.voiceOf(n, c.narrator));
       return n.src && n.hash === hash ? 'ready' : 'pending';
     }));
     c.scenes.forEach((_, i) => paintCard(i));

@@ -22,6 +22,7 @@ src/                      THE WEB — edit here, then `php cast build` (Rune Cra
   index.js                UI (shared helpers: api, strip, wanted, options, note, empty, press(btn, fn) spinner, online/offline/status, modal → confirm/prompt/choose (no native dialogs), fetch wrapper → load bar for api/ URLs; routed() sets the active tab). Preview controls are styled under #stage-wrap only; the play icon is swapped only when the state changes (icons have pointer-events:none) +
                           Keep (localStorage: current composition, no ?composition= in URLs; sessionStorage: cached status/compositions/music, Keep.drop after changes) +
                           bootStory/bootStudio/bootNarrator/bootMusic/bootAssets/bootMovies + classes Page*; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
+                          Studio editor = Form | JSON (`form`, Keep 'editorMode'): the form reads #source, a change writes only its key (set(path, type)), animated/object values jump to the JSON; repaint once per rAF keeping focus. Per-frame work is cached (timeline.mark blocks, transport nodes, exporter re-renders only on percent/phase change); Narrator hashes cached per voice settings
                           (ExuraJS class modules, `static name`, `routed()` → this.router(path) else dom.remove())
   index.php               front door: /api/* → require dist/api.php; static files; else the page
   api.php                 ExuraPHP routes (status, compositions, validate, render/*, narration*, music*, mcp)
