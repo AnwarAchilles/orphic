@@ -77,7 +77,7 @@ Chanter::cast('build', function () {
     Crafter::seed('DIST', __DIR__ . '/dist/index.php');
     Crafter::seed('TYPE', 'plain');
     Crafter::seed('LANGUAGE', ['html', 'css', 'js', 'php']);
-    // vessel/gsap.js is the GSAP layer of the engine (GSAP itself stays in dist/assets/gsap/, loaded when a composition uses it)
+    // vessel/gsap.js is the GSAP layer of the engine (GSAP itself comes from the jsDelivr CDN when a composition uses it)
     foreach (['vessel/exura.css', 'vessel/exura.theme.css', 'vessel/exura.js', 'vessel/orphic.js', 'vessel/gsap.js',
       'index.head.html', 'index.html', 'index.css', 'index.js', 'index.php'] as $file) {
       Crafter::shard(__DIR__ . '/src/' . $file);

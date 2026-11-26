@@ -6,8 +6,8 @@
  * frame N stays the same picture: every timeline is built PAUSED and seeked to the frame time
  * (tl.seek(t, true)); nothing runs on GSAP's clock, no callbacks.
  *
- * GSAP itself is not bundled: dist/assets/gsap/gsap.min.js (GreenSock standard license) is loaded the
- * first time a composition uses `gsap`.
+ * GSAP itself is not bundled: it is loaded from the jsDelivr CDN (gsap@3.12.5, GreenSock standard license)
+ * the first time a composition uses `gsap` (Motion.src; needs internet).
  *
  *   element.gsap   steps on that element; time 0 = element.start
  *   scene.gsap     steps with a `target` (element id or [ids]); time 0 = scene start — choreography:
@@ -51,7 +51,7 @@
       tag.onload = () => (global.gsap ? done(global.gsap) : fail(new Error('GSAP did not start')));
       tag.onerror = () => {
         loading = null;
-        fail(new Error(`GSAP could not be loaded from ${Motion.src} — is dist/assets/gsap/gsap.min.js there?`));
+        fail(new Error(`GSAP could not be loaded from ${Motion.src} — is the internet on?`));
       };
       document.head.appendChild(tag);
     });
@@ -150,7 +150,7 @@
   /* ─────────────────────────── the plugin ─────────────────────────── */
 
   const Motion = {
-    src: 'assets/gsap/gsap.min.js',
+    src: 'https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js',
     library,
 
     /** Does a composition use GSAP? */

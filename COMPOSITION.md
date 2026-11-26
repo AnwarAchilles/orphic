@@ -292,7 +292,7 @@ Fine control, an object or a list of objects:
 
 ## GSAP
 
-[GSAP](https://gsap.com) timelines for motion with several steps — sequences, labels, overlaps, staggers and GSAP's eases. Every timeline is built **paused** and seeked to the frame time, so the export stays frame-exact. GSAP lives in `dist/assets/gsap/gsap.min.js` and loads only when a composition uses `gsap` (the layer is `src/vessel/gsap.js`).
+[GSAP](https://gsap.com) timelines for motion with several steps — sequences, labels, overlaps, staggers and GSAP's eases. Every timeline is built **paused** and seeked to the frame time, so the export stays frame-exact. GSAP is loaded from the jsDelivr CDN (gsap 3.12.5, needs internet) only when a composition uses `gsap` (the layer is `src/vessel/gsap.js`).
 
 **On an element** — steps on that element, time 0 = the element `start`:
 
