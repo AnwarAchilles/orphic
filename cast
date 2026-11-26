@@ -68,7 +68,7 @@ Keeper::begin();
 /**
  * B U I L D  —  src/ → dist/ with Crafter (the relic-web-exura way)
  *   php cast build
- *     dist/index.php   the UI: src/vessel/{exura.css, exura.js, orphic.js} + src/index.{head.html, html, css, js, php}
+ *     dist/index.php   the UI: src/vessel/{exura.css, exura.theme.css, exura.js, orphic.js} + src/index.{head.html, html, css, js, php}
  *     dist/api.php     the API: src/vessel/exura.php + src/api.php (every /api/* request)
  * Edit only src/. Exura itself lands in src/vessel/ with `php exura setup`.
  */
@@ -77,7 +77,7 @@ Chanter::cast('build', function () {
     Crafter::seed('DIST', __DIR__ . '/dist/index.php');
     Crafter::seed('TYPE', 'plain');
     Crafter::seed('LANGUAGE', ['html', 'css', 'js', 'php']);
-    foreach (['vessel/exura.css', 'vessel/exura.js', 'vessel/orphic.js',
+    foreach (['vessel/exura.css', 'vessel/exura.theme.css', 'vessel/exura.js', 'vessel/orphic.js',
       'index.head.html', 'index.html', 'index.css', 'index.js', 'index.php'] as $file) {
       Crafter::shard(__DIR__ . '/src/' . $file);
     }

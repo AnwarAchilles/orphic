@@ -18,13 +18,13 @@ core/ (PSR-4 Orphic\)     Orphic (paths, ffmpeg), Composition (schema v1 normali
 src/                      THE WEB — edit here, then `php cast build` (Rune Crafter, relic-web-exura style):
   index.head.html         <head>
   index.html              <body>: <exura-story-page> / <exura-studio-page> / <exura-narrator-page> / <exura-music-page> / <exura-assets-page> / <exura-movies-page>; tabs Story · Studio · Narrator · Music · Assets · Movies
-  index.css               look (tokens, primary #5DA6E0)
+  index.css               color theme (pure black ladder + primary #5DA6E0) + app layout; base look = vessel/exura.theme.css
   index.js                Keep (localStorage: current composition, no ?composition= in URLs; sessionStorage: cached status/compositions/music, Keep.drop after changes) +
                           bootStory/bootStudio/bootNarrator/bootMusic/bootAssets/bootMovies + classes Page*; timeline + inspector use delegated listeners and edit the JSON (editor.read → setSource → apply)
                           (ExuraJS class modules, `static name`, `routed()` → this.router(path) else dom.remove())
   index.php               front door: /api/* → require dist/api.php; static files; else the page
   api.php                 ExuraPHP routes (status, compositions, validate, render/*, narration*, music*, mcp)
-  vessel/                 exura.css, exura.js, exura.php (php exura setup), orphic.js (engine: Easing, THEMES,
+  vessel/                 exura.css, exura.theme.css (base look, temp), exura.js, exura.php (php exura setup), orphic.js (engine: Easing, THEMES,
                           PRESETS, LOOPS, FORMATS, Engine, Player, Exporter, Narrator, normalize, narrationHash)
 dist/                     web root, BUILT (git-ignored, run php cast build): index.php = UI (vessel css/js + src/index.*), api.php = vessel exura.php + src/api.php;
                           dist/assets/ = user media, narration (git-ignored), music (git-ignored)
