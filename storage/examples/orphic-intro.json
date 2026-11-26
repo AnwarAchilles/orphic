@@ -5,1039 +5,250 @@
     "fps": 30,
     "theme": {
         "base": "midnight",
-        "colors": {
-            "bg": "#070812",
-            "surface": "#111426",
-            "primary": "#8B5CF6",
-            "accent": "#22D3EE",
-            "text": "#F4F4FF",
-            "muted": "#9BA3BD"
-        },
-        "fonts": {
-            "display": "Space Grotesk",
-            "body": "Inter"
-        }
+        "colors": { "bg": "#070812", "surface": "#111426", "primary": "#8B5CF6", "accent": "#22D3EE", "text": "#F4F4FF", "muted": "#9BA3BD" },
+        "fonts": { "display": "Space Grotesk", "body": "Inter" }
     },
     "background": "$bg",
-    "overlay": {
-        "grain": 0.045,
-        "vignette": 0.5,
-        "letterbox": 0.07
+    "fonts": ["JetBrains Mono"],
+    "overlay": { "grain": 0.045, "vignette": 0.5, "letterbox": 0.07 },
+    "grade": { "preset": "cinema", "amount": 0.3 },
+    "lens": { "bloom": 0.25, "aberration": 0.4 },
+    "styles": {
+        "kicker": { "type": "text", "fontSize": 24, "fontWeight": 600, "color": "$muted", "letterSpacing": 8, "transform": "uppercase" },
+        "big": { "type": "text", "fontSize": 140, "fontWeight": 800, "letterSpacing": -2 },
+        "code": { "type": "text", "fontFamily": "JetBrains Mono", "fontSize": 34, "fontWeight": 500, "color": "$text", "align": "left" },
+        "note": { "type": "text", "fontSize": 24, "fontWeight": 500, "color": "$muted", "letterSpacing": 4, "transform": "uppercase" },
+        "box": { "type": "rect", "radius": 18, "fill": "$surface", "stroke": "$primary/40", "strokeWidth": 2 }
     },
-    "grade": {
-        "preset": "cinema",
-        "amount": 0.3
-    },
-    "lens": {
-        "bloom": 0.25,
-        "aberration": 0.4
-    },
-    "narrator": {
-        "engine": "edge",
-        "lang": "en-US",
-        "voice": "en-US-ChristopherNeural",
-        "rate": 0.96,
-        "pitch": 0.96,
-        "volume": 1,
-        "delay": 0.2
-    },
+    "narrator": { "engine": "edge", "lang": "en-US", "voice": "en-US-ChristopherNeural", "rate": 0.96, "pitch": 0.96, "volume": 1, "delay": 0.4 },
     "scenes": [
         {
-            "id": "scene-01",
+            "id": "spark",
             "duration": 5,
-            "background": {
-                "base": "#05060D",
-                "blobs": [
-                    "#35215F/45",
-                    "#0C5565/25"
-                ],
-                "speed": 0.12,
-                "size": 0.75
-            },
-            "camera": {
-                "zoom": [
-                    1.08,
-                    1
-                ]
-            },
-            "narration": {
-                "text": "An idea takes form. Hello, Orphic."
-            },
+            "background": { "base": "#05060D", "blobs": ["#35215F/45", "#0C5565/25"], "speed": 0.12, "size": 0.75 },
+            "camera": { "zoom": [1.08, 1] },
+            "narration": { "text": "Every video starts as an idea.", "delay": 0.6 },
             "elements": [
-                {
-                    "type": "particles",
-                    "mode": "stars",
-                    "count": 90,
-                    "colors": [
-                        "#8B5CF6",
-                        "#22D3EE",
-                        "#FFFFFF"
-                    ],
-                    "size": [
-                        0.5,
-                        2
-                    ],
-                    "speed": 0.18,
-                    "seed": 10,
-                    "id": "scene-01-particles-1",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "circle",
-                    "x": "50%",
-                    "y": "50%",
-                    "radius": 95,
-                    "fill": "none",
-                    "stroke": "#8B5CF6/70",
-                    "strokeWidth": 1,
-                    "progress": 1,
-                    "in": {
-                        "preset": "spin-in",
-                        "duration": 1.3,
-                        "delay": 0.25
-                    },
-                    "glow": 12,
-                    "id": "scene-01-circle-2",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "circle",
-                    "x": "50%",
-                    "y": "50%",
-                    "radius": 130,
-                    "fill": "none",
-                    "stroke": "#22D3EE/40",
-                    "strokeWidth": 1,
-                    "progress": 1,
-                    "in": {
-                        "preset": "fade",
-                        "duration": 1.2,
-                        "delay": 0.5
-                    },
-                    "id": "scene-01-circle-3",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "AN IDEA TAKES FORM",
-                    "x": "50%",
-                    "y": "38%",
-                    "fontSize": 24,
-                    "fontWeight": 500,
-                    "color": "#A9B2D0",
-                    "letterSpacing": 7,
-                    "in": {
-                        "preset": "fade-up",
-                        "duration": 0.7,
-                        "delay": 0.45
-                    },
-                    "id": "scene-01-text-4",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "ORPHIC",
-                    "x": "50%",
-                    "y": "52%",
-                    "fontSize": 100,
-                    "fontWeight": 800,
-                    "color": "#FFFFFF",
-                    "letterSpacing": 7,
-                    "glow": {
-                        "blur": 24,
-                        "color": "#8B5CF6"
-                    },
-                    "in": {
-                        "preset": "mask-up",
-                        "split": "letter",
-                        "stagger": 0.06,
-                        "duration": 1.1,
-                        "delay": 0.7
-                    },
-                    "id": "scene-01-text-5",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "line",
-                    "x": "35%",
-                    "y": "65%",
-                    "x2": "65%",
-                    "y2": "65%",
-                    "stroke": "#22D3EE",
-                    "strokeWidth": 2,
-                    "progress": 1,
-                    "in": {
-                        "preset": "fade",
-                        "delay": 1.25
-                    },
-                    "id": "scene-01-line-6",
-                    "start": 0,
-                    "animation": []
-                }
+                { "id": "stars", "type": "particles", "mode": "stars", "count": 90, "colors": ["$primary", "$accent", "#FFFFFF"], "size": [0.5, 2], "speed": 0.18, "seed": 10 },
+                { "id": "dot", "type": "circle", "x": "50%", "y": "50%", "radius": 7, "fill": "$text", "glow": 22,
+                  "gsap": [
+                      { "from": { "scale": 0 }, "duration": 0.4, "ease": "back.out(3)", "at": 0.2 },
+                      { "to": { "scale": 0, "opacity": 0 }, "duration": 0.4, "ease": "power2.in", "at": 2.0 }
+                  ] },
+                { "id": "ring-a", "type": "circle", "x": "50%", "y": "50%", "radius": 150, "fill": "none", "stroke": "$primary/80", "strokeWidth": 2, "progress": 0, "glow": 14,
+                  "gsap": [
+                      { "to": { "progress": 1 }, "duration": 1.4, "ease": "power2.inOut", "at": 0.5 },
+                      { "to": { "radius": 175 }, "duration": 2.6, "ease": "sine.inOut", "at": 2.0 }
+                  ] },
+                { "id": "ring-b", "type": "circle", "x": "50%", "y": "50%", "radius": 200, "fill": "none", "stroke": "$accent/45", "strokeWidth": 1, "progress": 0,
+                  "gsap": [
+                      { "to": { "progress": 1 }, "duration": 1.6, "ease": "power2.inOut", "at": 0.8 },
+                      { "to": { "rotation": 60 }, "duration": 4, "ease": "none", "at": 0.8 }
+                  ] },
+                { "id": "word", "type": "text", "content": "ORPHIC", "x": "50%", "y": "50%", "fontSize": 112, "fontWeight": 800, "letterSpacing": 10,
+                  "glow": { "blur": 24, "color": "$primary" },
+                  "in": { "preset": "mask-up", "split": "letter", "stagger": 0.06, "duration": 0.9, "delay": 2.2 } },
+                { "id": "sub", "style": "kicker", "content": "an idea takes form", "x": "50%", "y": "70%",
+                  "in": { "preset": "fade-up", "delay": 3.0, "duration": 0.6 } }
             ]
         },
         {
-            "id": "scene-02",
-            "duration": 6,
-            "background": {
-                "base": "#080A14",
-                "blobs": [
-                    "#3B1D75/40",
-                    "#0E6470/25"
-                ],
-                "speed": 0.18,
-                "size": 0.85
-            },
-            "camera": {
-                "zoom": [
-                    1,
-                    1.045
-                ]
-            },
-            "transition": {
-                "type": "zoom",
-                "duration": 0.65
-            },
-            "narration": {
-                "text": "A programmatic video creation framework."
-            },
+            "id": "what",
+            "duration": 5.5,
+            "transition": { "type": "zoom", "duration": 0.6 },
+            "background": { "base": "#080A14", "blobs": ["#3B1D75/40", "#0E6470/25"], "speed": 0.18, "size": 0.85 },
+            "camera": { "zoom": [1, 1.04] },
+            "narration": { "text": "Orphic turns that idea into video — written as code.", "delay": 0.4 },
             "elements": [
-                {
-                    "type": "particles",
-                    "mode": "bokeh",
-                    "count": 24,
-                    "colors": [
-                        "#8B5CF6",
-                        "#22D3EE"
-                    ],
-                    "size": [
-                        3,
-                        10
-                    ],
-                    "speed": 0.3,
-                    "seed": 22,
-                    "id": "scene-02-particles-1",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "PROGRAMMATIC",
-                    "x": "50%",
-                    "y": "42%",
-                    "fontSize": 28,
-                    "fontWeight": 700,
-                    "color": "#22D3EE",
-                    "letterSpacing": 8,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 0.2
-                    },
-                    "id": "scene-02-text-2",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "VIDEO CREATION",
-                    "x": "50%",
-                    "y": "54%",
-                    "fontSize": 78,
-                    "fontWeight": 800,
-                    "color": "#F4F4FF",
-                    "letterSpacing": 1,
-                    "in": {
-                        "preset": "mask-up",
-                        "split": "word",
-                        "stagger": 0.12,
-                        "duration": 0.8,
-                        "delay": 0.45
-                    },
-                    "id": "scene-02-text-3",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "rect",
-                    "x": "50%",
-                    "y": "67%",
-                    "width": 400,
-                    "height": 2,
-                    "fill": {
-                        "gradient": [
-                            "#8B5CF6",
-                            "#22D3EE"
-                        ]
-                    },
-                    "in": {
-                        "preset": "stretch",
-                        "delay": 0.9
-                    },
-                    "id": "scene-02-rect-4",
-                    "start": 0,
-                    "animation": []
-                }
+                { "id": "label", "style": "kicker", "content": "programmatic", "x": "50%", "y": "31%", "color": "$accent",
+                  "in": { "preset": "fade-up", "delay": 0.3 } },
+                { "id": "video", "style": "big", "content": "VIDEO", "x": "50%", "y": "49%",
+                  "in": { "preset": "mask-up", "split": "letter", "stagger": 0.05, "delay": 0.6, "duration": 0.7 } },
+                { "id": "brace-l", "type": "text", "content": "{", "x": "50%", "y": "50%", "fontSize": 220, "fontWeight": 300, "color": "$primary", "opacity": 0,
+                  "gsap": [
+                      { "to": { "opacity": 1 }, "duration": 0.2, "at": 1.4 },
+                      { "to": { "x": "24%" }, "duration": 0.8, "ease": "expo.out", "at": 1.4 }
+                  ] },
+                { "id": "brace-r", "type": "text", "content": "}", "x": "50%", "y": "50%", "fontSize": 220, "fontWeight": 300, "color": "$primary", "opacity": 0,
+                  "gsap": [
+                      { "to": { "opacity": 1 }, "duration": 0.2, "at": 1.4 },
+                      { "to": { "x": "76%" }, "duration": 0.8, "ease": "expo.out", "at": 1.4 }
+                  ] },
+                { "id": "as-code", "type": "text", "content": "as code", "x": "50%", "y": "65%", "fontFamily": "JetBrains Mono", "fontSize": 56, "color": "$accent",
+                  "in": { "preset": "typewriter", "delay": 2.3, "duration": 0.7 } }
             ]
         },
         {
-            "id": "scene-03",
+            "id": "json",
             "duration": 7,
-            "background": {
-                "base": "#080A14",
-                "blobs": [
-                    "#4B267F/35",
-                    "#114B5B/30"
-                ],
-                "speed": 0.13,
-                "size": 0.75
-            },
-            "camera": {
-                "zoom": [
-                    1.04,
-                    0.99
-                ]
-            },
-            "transition": {
-                "type": "slide-left",
-                "duration": 0.6
-            },
-            "narration": {
-                "text": "Built upon the DEVNEET ecosystem, with Rune: Liberation at its foundation."
-            },
+            "transition": { "type": "slide-left", "duration": 0.6 },
+            "background": { "base": "#070912", "blobs": ["#311A62/35", "#124E5C/25"], "speed": 0.18, "size": 0.7 },
+            "camera": { "zoom": [1, 1.04] },
+            "narration": { "text": "Scenes, motion and timing live in one JSON file.", "delay": 0.4 },
             "elements": [
-                {
-                    "type": "text",
-                    "content": "DEVNEET ECOSYSTEM",
-                    "x": "50%",
-                    "y": "25%",
-                    "fontSize": 25,
-                    "fontWeight": 700,
-                    "color": "#22D3EE",
-                    "letterSpacing": 6,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 0.15
-                    },
-                    "id": "scene-03-text-1",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "rect",
-                    "x": "50%",
-                    "y": "43%",
-                    "width": 620,
-                    "height": 118,
-                    "radius": 18,
-                    "fill": "#141629",
-                    "stroke": "#8B5CF6",
-                    "strokeWidth": 2,
-                    "glow": 14,
-                    "in": {
-                        "preset": "pop",
-                        "delay": 0.35
-                    },
-                    "id": "scene-03-rect-2",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "RUNE : LIBERATION",
-                    "x": "50%",
-                    "y": "43%",
-                    "fontSize": 56,
-                    "fontWeight": 800,
-                    "color": "#FFFFFF",
-                    "letterSpacing": 1,
-                    "in": {
-                        "preset": "mask-up",
-                        "split": "word",
-                        "delay": 0.5
-                    },
-                    "id": "scene-03-text-3",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "FOUNDATION",
-                    "x": "50%",
-                    "y": "55%",
-                    "fontSize": 19,
-                    "fontWeight": 600,
-                    "color": "#A78BFA",
-                    "letterSpacing": 5,
-                    "in": {
-                        "preset": "fade",
-                        "delay": 0.75
-                    },
-                    "id": "scene-03-text-4",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "line",
-                    "x": "50%",
-                    "y": "63%",
-                    "x2": "50%",
-                    "y2": "70%",
-                    "stroke": "#22D3EE",
-                    "strokeWidth": 2,
-                    "progress": 1,
-                    "in": {
-                        "preset": "fade",
-                        "delay": 0.8
-                    },
-                    "id": "scene-03-line-5",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "HTML  ·  CSS  ·  JAVASCRIPT",
-                    "x": "50%",
-                    "y": "74%",
-                    "fontSize": 27,
-                    "fontWeight": 700,
-                    "color": "#E7E9F7",
-                    "letterSpacing": 1,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 1
-                    },
-                    "id": "scene-03-text-6",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "UI  /  JSON COMPOSITION  /  PYTHON  /  FFmpeg  /  EDGE TTS  /  CLOUDFLARE",
-                    "x": "50%",
-                    "y": "87%",
-                    "fontSize": 18,
-                    "fontWeight": 600,
-                    "color": "#9BA3BD",
-                    "letterSpacing": 0.6,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 1.25
-                    },
-                    "id": "scene-03-text-7",
-                    "start": 0,
-                    "animation": []
-                }
+                { "id": "card", "style": "box", "x": "30%", "y": "52%", "width": 720, "height": 420, "in": { "preset": "fade-up", "delay": 0.2 } },
+                { "id": "file", "style": "note", "content": "intro.json", "x": "30%", "y": "27%", "letterSpacing": 3, "in": { "preset": "fade", "delay": 0.3 } },
+                { "id": "line-1", "style": "code", "content": "\"scene\": \"intro\",", "x": 270, "y": "40%" },
+                { "id": "line-2", "style": "code", "content": "\"duration\": 5,", "x": 270, "y": "48%" },
+                { "id": "line-3", "style": "code", "content": "\"in\": \"mask-up\",", "x": 270, "y": "56%", "color": "$accent" },
+                { "id": "line-4", "style": "code", "content": "\"gsap\": [ … ]", "x": 270, "y": "64%", "color": "$primary" },
+                { "id": "arrow", "type": "line", "x": "51%", "y": "52%", "x2": "57%", "y2": "52%", "stroke": "$accent", "strokeWidth": 5, "progress": 0,
+                  "gsap": [ { "to": { "progress": 1 }, "duration": 0.4, "ease": "power2.out", "at": 2.4 } ] },
+                { "id": "screen", "type": "rect", "x": "75%", "y": "52%", "width": 540, "height": 304, "radius": 14, "fill": "#05060D", "stroke": "$accent/50", "strokeWidth": 2,
+                  "gsap": [ { "from": { "scale": 0.85, "opacity": 0 }, "duration": 0.5, "ease": "power3.out", "at": 2.5 } ] },
+                { "id": "ball", "type": "circle", "x": "66%", "y": "52%", "radius": 20, "fill": "$primary", "glow": 18,
+                  "gsap": [
+                      { "from": { "scale": 0, "opacity": 0 }, "duration": 0.4, "ease": "back.out(2)", "at": 2.9 },
+                      { "to": { "x": "84%", "fill": "$accent" }, "duration": 1.1, "ease": "power2.inOut", "yoyo": true, "repeat": 1, "at": 3.3 }
+                  ] },
+                { "id": "caption", "style": "note", "content": "structured input  →  visual output", "x": "50%", "y": "84%", "in": { "preset": "fade-up", "delay": 4.4 } }
+            ],
+            "gsap": [
+                { "target": ["line-1", "line-2", "line-3", "line-4"], "from": { "opacity": 0, "x": "-=40" }, "duration": 0.45, "ease": "power3.out", "stagger": 0.35, "at": 0.7 }
             ]
         },
         {
-            "id": "scene-04",
+            "id": "stack",
+            "duration": 6.5,
+            "transition": { "type": "wipe-right", "duration": 0.6 },
+            "background": { "base": "#080A14", "blobs": ["#4B267F/35", "#114B5B/30"], "speed": 0.13, "size": 0.75 },
+            "camera": { "zoom": [1.04, 0.99] },
+            "narration": { "text": "Built on the DEVNEET stack: Rune for the craft, Exura for the web.", "delay": 0.3 },
+            "elements": [
+                { "id": "eco", "style": "kicker", "content": "devneet ecosystem", "x": "50%", "y": "20%", "color": "$accent", "in": { "preset": "fade-up", "delay": 0.2 } },
+                { "id": "orphic-box", "style": "box", "x": "50%", "y": "38%", "width": 780, "height": 112, "stroke": "$accent/70" },
+                { "id": "orphic-txt", "type": "text", "content": "ORPHIC  ·  the video engine", "x": "50%", "y": "38%", "fontSize": 40, "fontWeight": 700 },
+                { "id": "exura-box", "style": "box", "x": "50%", "y": "52%", "width": 780, "height": 112 },
+                { "id": "exura-txt", "type": "text", "content": "EXURA  ·  Studio + HTTP API", "x": "50%", "y": "52%", "fontSize": 40, "fontWeight": 700 },
+                { "id": "rune-box", "style": "box", "x": "50%", "y": "66%", "width": 780, "height": 112 },
+                { "id": "rune-txt", "type": "text", "content": "RUNE  ·  the cast CLI, Liberation", "x": "50%", "y": "66%", "fontSize": 40, "fontWeight": 700 },
+                { "id": "langs", "style": "note", "content": "html · css · javascript · php · ffmpeg", "x": "50%", "y": "82%", "in": { "preset": "fade", "delay": 2.6 } }
+            ],
+            "gsap": [
+                { "target": ["rune-box", "rune-txt"], "from": { "y": "+=90", "opacity": 0 }, "duration": 0.55, "ease": "power3.out", "at": 0.6 },
+                { "target": ["exura-box", "exura-txt"], "from": { "y": "+=90", "opacity": 0 }, "duration": 0.55, "ease": "power3.out", "at": "<0.35" },
+                { "target": ["orphic-box", "orphic-txt"], "from": { "y": "+=90", "opacity": 0 }, "duration": 0.55, "ease": "power3.out", "at": "<0.35" },
+                { "target": "orphic-box", "to": { "scale": 1.04 }, "duration": 0.25, "ease": "power1.out", "yoyo": true, "repeat": 1, "at": 3.4 }
+            ]
+        },
+        {
+            "id": "craft",
             "duration": 7,
-            "background": {
-                "base": "#070912",
-                "blobs": [
-                    "#311A62/35",
-                    "#124E5C/25"
-                ],
-                "speed": 0.18,
-                "size": 0.7
-            },
-            "camera": {
-                "zoom": [
-                    1,
-                    1.05
-                ]
-            },
-            "transition": {
-                "type": "wipe-right",
-                "duration": 0.6
-            },
-            "narration": {
-                "text": "Scenes, motion, effects, and timing—defined through structured data."
-            },
+            "transition": { "type": "zoom", "duration": 0.55 },
+            "background": { "base": "#080A14", "blobs": ["#421D7B/50", "#0B6C78/35"], "speed": 0.3, "size": 0.9 },
+            "camera": { "zoom": [1.06, 0.98] },
+            "lens": { "bloom": 0.4, "aberration": 0.5, "leak": 0.25 },
+            "narration": { "text": "Light, depth, camera and sound — every frame exact, every render the same.", "delay": 0.4 },
             "elements": [
-                {
-                    "type": "rect",
-                    "x": "50%",
-                    "y": "51%",
-                    "width": 690,
-                    "height": 360,
-                    "radius": 16,
-                    "fill": "#0D1020",
-                    "stroke": "#454B6C",
-                    "strokeWidth": 1,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 0.15
-                    },
-                    "id": "scene-04-rect-1",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "{",
-                    "x": "22%",
-                    "y": "34%",
-                    "fontSize": 65,
-                    "fontWeight": 700,
-                    "color": "#8B5CF6",
-                    "in": {
-                        "preset": "fade",
-                        "delay": 0.25
-                    },
-                    "id": "scene-04-text-2",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "\"scene\":  \"intro\",",
-                    "x": "40%",
-                    "y": "34%",
-                    "fontSize": 27,
-                    "fontWeight": 500,
-                    "color": "#E6E9FF",
-                    "align": "left",
-                    "in": {
-                        "preset": "fade-left",
-                        "delay": 0.35
-                    },
-                    "id": "scene-04-text-3",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "\"duration\":  5,",
-                    "x": "40%",
-                    "y": "43%",
-                    "fontSize": 27,
-                    "fontWeight": 500,
-                    "color": "#22D3EE",
-                    "align": "left",
-                    "in": {
-                        "preset": "fade-left",
-                        "delay": 0.55
-                    },
-                    "id": "scene-04-text-4",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "\"motion\":  \"cinematic\",",
-                    "x": "40%",
-                    "y": "52%",
-                    "fontSize": 27,
-                    "fontWeight": 500,
-                    "color": "#C4B5FD",
-                    "align": "left",
-                    "in": {
-                        "preset": "fade-left",
-                        "delay": 0.75
-                    },
-                    "id": "scene-04-text-5",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "\"effects\":  [\"glow\", \"particles\"]",
-                    "x": "40%",
-                    "y": "61%",
-                    "fontSize": 27,
-                    "fontWeight": 500,
-                    "color": "#F0ABFC",
-                    "align": "left",
-                    "in": {
-                        "preset": "fade-left",
-                        "delay": 0.95
-                    },
-                    "id": "scene-04-text-6",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "}",
-                    "x": "78%",
-                    "y": "70%",
-                    "fontSize": 65,
-                    "fontWeight": 700,
-                    "color": "#8B5CF6",
-                    "in": {
-                        "preset": "fade",
-                        "delay": 1.15
-                    },
-                    "id": "scene-04-text-7",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "STRUCTURED INPUT  →  VISUAL OUTPUT",
-                    "x": "50%",
-                    "y": "82%",
-                    "fontSize": 20,
-                    "fontWeight": 700,
-                    "color": "#9BA3BD",
-                    "letterSpacing": 3,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 1.35
-                    },
-                    "id": "scene-04-text-8",
-                    "start": 0,
-                    "animation": []
-                }
+                { "id": "bokeh", "type": "particles", "mode": "bokeh", "count": 16, "colors": ["$primary", "$accent"], "size": [3, 10], "speed": 0.3, "blend": "screen" },
+                { "id": "light", "style": "big", "content": "LIGHT", "x": "25%", "y": "44%", "fontSize": 104 },
+                { "id": "depth", "style": "big", "content": "DEPTH", "x": "50%", "y": "44%", "fontSize": 104, "color": "$accent" },
+                { "id": "camera", "style": "big", "content": "CAMERA", "x": "75%", "y": "44%", "fontSize": 104, "color": "$primary" },
+                { "id": "frames", "type": "text", "x": "50%", "y": "64%", "fontFamily": "JetBrains Mono", "fontSize": 54, "color": "$muted",
+                  "counter": { "from": 0, "to": 240, "duration": 3, "delay": 2.4, "prefix": "FRAME ", "easing": "linear" },
+                  "in": { "preset": "fade", "delay": 2.2 } },
+                { "id": "same", "style": "note", "content": "frame 240 is always the same picture", "x": "50%", "y": "78%", "in": { "preset": "fade-up", "delay": 4.2 } }
+            ],
+            "gsap": [
+                { "target": ["light", "depth", "camera"], "from": { "opacity": 0, "y": "+=60", "letterSpacing": 40 }, "duration": 0.7, "ease": "expo.out", "stagger": 0.45, "at": 0.5 }
             ]
         },
         {
-            "id": "scene-05",
-            "duration": 8,
-            "background": {
-                "base": "#080A14",
-                "blobs": [
-                    "#421D7B/50",
-                    "#0B6C78/35"
-                ],
-                "speed": 0.3,
-                "size": 0.9
-            },
-            "camera": {
-                "zoom": [
-                    1.06,
-                    0.98
-                ]
-            },
-            "transition": {
-                "type": "zoom",
-                "duration": 0.55
-            },
-            "narration": {
-                "text": "Turn simple instructions into rich visual experiences."
-            },
-            "elements": [
-                {
-                    "type": "particles",
-                    "mode": "sparkle",
-                    "count": 55,
-                    "colors": [
-                        "#8B5CF6",
-                        "#22D3EE",
-                        "#F4F4FF"
-                    ],
-                    "size": [
-                        1,
-                        4
-                    ],
-                    "speed": 0.6,
-                    "seed": 33,
-                    "id": "scene-05-particles-1",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "MOTION",
-                    "x": "25%",
-                    "y": "38%",
-                    "fontSize": 58,
-                    "fontWeight": 800,
-                    "color": "#F4F4FF",
-                    "glow": 8,
-                    "in": {
-                        "preset": "pop",
-                        "delay": 0.2
-                    },
-                    "id": "scene-05-text-2",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "LIGHT",
-                    "x": "50%",
-                    "y": "54%",
-                    "fontSize": 70,
-                    "fontWeight": 800,
-                    "color": "#22D3EE",
-                    "glow": 12,
-                    "in": {
-                        "preset": "mask-up",
-                        "delay": 0.5
-                    },
-                    "id": "scene-05-text-3",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "DEPTH",
-                    "x": "75%",
-                    "y": "38%",
-                    "fontSize": 58,
-                    "fontWeight": 800,
-                    "color": "#C4B5FD",
-                    "glow": 8,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 0.8
-                    },
-                    "id": "scene-05-text-4",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "line",
-                    "x": "25%",
-                    "y": "46%",
-                    "x2": "75%",
-                    "y2": "46%",
-                    "stroke": "#8B5CF6/70",
-                    "strokeWidth": 1,
-                    "progress": 1,
-                    "in": {
-                        "preset": "fade",
-                        "delay": 1
-                    },
-                    "id": "scene-05-line-5",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "CAMERA  ·  TYPOGRAPHY  ·  PARTICLES  ·  TRANSITIONS",
-                    "x": "50%",
-                    "y": "78%",
-                    "fontSize": 20,
-                    "fontWeight": 600,
-                    "color": "#B5BED8",
-                    "letterSpacing": 2,
-                    "in": {
-                        "preset": "fade",
-                        "delay": 1.2
-                    },
-                    "id": "scene-05-text-6",
-                    "start": 0,
-                    "animation": []
-                }
-            ]
-        },
-        {
-            "id": "scene-06",
+            "id": "scale",
             "duration": 6,
-            "background": {
-                "base": "#070912",
-                "blobs": [
-                    "#38206B/40",
-                    "#0C5967/30"
-                ],
-                "speed": 0.15,
-                "size": 0.8
-            },
-            "camera": {
-                "zoom": [
-                    1,
-                    1.03
-                ]
-            },
-            "transition": {
-                "type": "circle",
-                "duration": 0.65
-            },
-            "narration": {
-                "text": "Create once. Reproduce. Automate."
-            },
+            "transition": { "type": "circle", "duration": 0.65 },
+            "background": { "base": "#070912", "blobs": ["#38206B/40", "#0C5967/30"], "speed": 0.15, "size": 0.8 },
+            "camera": { "zoom": [1, 1.03] },
+            "narration": { "text": "Write it once. Render it everywhere — by hand, or by AI.", "delay": 0.3 },
             "elements": [
-                {
-                    "type": "rect",
-                    "x": "25%",
-                    "y": "51%",
-                    "width": 205,
-                    "height": 130,
-                    "radius": 16,
-                    "fill": "#131629",
-                    "stroke": "#8B5CF6",
-                    "strokeWidth": 2,
-                    "in": {
-                        "preset": "pop",
-                        "delay": 0.2
-                    },
-                    "id": "scene-06-rect-1",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "SOURCE",
-                    "x": "25%",
-                    "y": "51%",
-                    "fontSize": 34,
-                    "fontWeight": 800,
-                    "color": "#F4F4FF",
-                    "in": {
-                        "preset": "fade",
-                        "delay": 0.4
-                    },
-                    "id": "scene-06-text-2",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "ONE",
-                    "x": "25%",
-                    "y": "65%",
-                    "fontSize": 18,
-                    "fontWeight": 600,
-                    "color": "#A78BFA",
-                    "letterSpacing": 4,
-                    "in": {
-                        "preset": "fade",
-                        "delay": 0.5
-                    },
-                    "id": "scene-06-text-3",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "line",
-                    "x": "38%",
-                    "y": "51%",
-                    "x2": "61%",
-                    "y2": "51%",
-                    "stroke": "#22D3EE",
-                    "strokeWidth": 3,
-                    "progress": 1,
-                    "in": {
-                        "preset": "fade",
-                        "delay": 0.55
-                    },
-                    "id": "scene-06-line-4",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "rect",
-                    "x": "74%",
-                    "y": "40%",
-                    "width": 180,
-                    "height": 95,
-                    "radius": 12,
-                    "fill": "#131629",
-                    "stroke": "#22D3EE",
-                    "strokeWidth": 2,
-                    "in": {
-                        "preset": "pop",
-                        "delay": 0.75
-                    },
-                    "id": "scene-06-rect-5",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "rect",
-                    "x": "74%",
-                    "y": "62%",
-                    "width": 180,
-                    "height": 95,
-                    "radius": 12,
-                    "fill": "#131629",
-                    "stroke": "#8B5CF6",
-                    "strokeWidth": 2,
-                    "in": {
-                        "preset": "pop",
-                        "delay": 0.95
-                    },
-                    "id": "scene-06-rect-6",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "OUTPUT A",
-                    "x": "74%",
-                    "y": "40%",
-                    "fontSize": 24,
-                    "fontWeight": 700,
-                    "color": "#F4F4FF",
-                    "in": {
-                        "preset": "fade",
-                        "delay": 0.9
-                    },
-                    "id": "scene-06-text-7",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "OUTPUT B",
-                    "x": "74%",
-                    "y": "62%",
-                    "fontSize": 24,
-                    "fontWeight": 700,
-                    "color": "#F4F4FF",
-                    "in": {
-                        "preset": "fade",
-                        "delay": 1.1
-                    },
-                    "id": "scene-06-text-8",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "CREATE  →  REPRODUCE  →  AUTOMATE",
-                    "x": "50%",
-                    "y": "85%",
-                    "fontSize": 21,
-                    "fontWeight": 700,
-                    "color": "#AEB8D4",
-                    "letterSpacing": 2,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 1.3
-                    },
-                    "id": "scene-06-text-9",
-                    "start": 0,
-                    "animation": []
-                }
+                { "id": "source", "style": "box", "x": "22%", "y": "52%", "width": 300, "height": 360 },
+                { "id": "source-txt", "type": "text", "content": "one.json", "x": "22%", "y": "52%", "fontFamily": "JetBrains Mono", "fontSize": 34 },
+                { "id": "to-wide", "type": "line", "x": "30.5%", "y": "52%", "x2": "68%", "y2": "27%", "stroke": "$primary/60", "strokeWidth": 2, "progress": 0 },
+                { "id": "to-square", "type": "line", "x": "30.5%", "y": "52%", "x2": "70%", "y2": "52%", "stroke": "$primary/60", "strokeWidth": 2, "progress": 0 },
+                { "id": "to-tall", "type": "line", "x": "30.5%", "y": "52%", "x2": "72%", "y2": "76%", "stroke": "$primary/60", "strokeWidth": 2, "progress": 0 },
+                { "id": "wide", "style": "box", "x": "76%", "y": "27%", "width": 300, "height": 168, "stroke": "$accent/70" },
+                { "id": "wide-txt", "type": "text", "content": "16:9", "x": "76%", "y": "27%", "fontSize": 34, "fontWeight": 700 },
+                { "id": "square", "style": "box", "x": "76%", "y": "52%", "width": 170, "height": 170, "stroke": "$accent/70" },
+                { "id": "square-txt", "type": "text", "content": "1:1", "x": "76%", "y": "52%", "fontSize": 34, "fontWeight": 700 },
+                { "id": "tall", "style": "box", "x": "76%", "y": "76%", "width": 120, "height": 214, "stroke": "$accent/70" },
+                { "id": "tall-txt", "type": "text", "content": "9:16", "x": "76%", "y": "76%", "fontSize": 30, "fontWeight": 700 },
+                { "id": "ai", "type": "text", "content": "AI · MCP", "x": "22%", "y": "80%", "fontSize": 30, "fontWeight": 700, "color": "$accent",
+                  "box": { "fill": "$accent/15", "padding": 18, "radius": 30, "stroke": "$accent/60" } }
+            ],
+            "gsap": [
+                { "target": ["source", "source-txt"], "from": { "opacity": 0, "scale": 0.9 }, "duration": 0.5, "ease": "power3.out", "at": 0.3 },
+                { "target": ["to-wide", "to-square", "to-tall"], "to": { "progress": 1 }, "duration": 0.5, "ease": "power2.out", "stagger": 0.25, "at": 1.0 },
+                { "target": ["wide", "wide-txt"], "from": { "scale": 0, "opacity": 0 }, "duration": 0.45, "ease": "back.out(2)", "at": 1.4 },
+                { "target": ["square", "square-txt"], "from": { "scale": 0, "opacity": 0 }, "duration": 0.45, "ease": "back.out(2)", "at": 1.65 },
+                { "target": ["tall", "tall-txt"], "from": { "scale": 0, "opacity": 0 }, "duration": 0.45, "ease": "back.out(2)", "at": 1.9 },
+                { "target": "ai", "from": { "scale": 0, "opacity": 0 }, "duration": 0.5, "ease": "back.out(2.5)", "at": 3.6 }
             ]
         },
         {
-            "id": "scene-07",
+            "id": "end",
             "duration": 5,
-            "background": {
-                "base": "#05060D",
-                "blobs": [
-                    "#4B217D/45",
-                    "#0A6371/30"
-                ],
-                "speed": 0.1,
-                "size": 0.8
-            },
-            "camera": {
-                "zoom": [
-                    1.05,
-                    1
-                ]
-            },
-            "transition": {
-                "type": "fade",
-                "duration": 0.7
-            },
-            "narration": {
-                "text": "Orphic. Where code becomes motion."
-            },
+            "transition": { "type": "fade", "duration": 0.7 },
+            "background": { "base": "#05060D", "blobs": ["#4B217D/45", "#0A6371/30"], "speed": 0.1, "size": 0.8 },
+            "camera": { "zoom": [1.05, 1] },
+            "narration": { "text": "Orphic. Where code becomes motion.", "delay": 0.5 },
             "elements": [
-                {
-                    "type": "particles",
-                    "mode": "bokeh",
-                    "count": 30,
-                    "colors": [
-                        "#8B5CF6",
-                        "#22D3EE"
-                    ],
-                    "size": [
-                        2,
-                        8
-                    ],
-                    "speed": 0.2,
-                    "seed": 44,
-                    "id": "scene-07-particles-1",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "ORPHIC",
-                    "x": "50%",
-                    "y": "44%",
-                    "fontSize": 105,
-                    "fontWeight": 800,
-                    "color": "#FFFFFF",
-                    "letterSpacing": 8,
-                    "glow": {
-                        "blur": 26,
-                        "color": "#8B5CF6"
-                    },
-                    "in": {
-                        "preset": "mask-up",
-                        "split": "letter",
-                        "stagger": 0.05,
-                        "duration": 0.8,
-                        "delay": 0.25
-                    },
-                    "id": "scene-07-text-2",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "line",
-                    "x": "37%",
-                    "y": "58%",
-                    "x2": "63%",
-                    "y2": "58%",
-                    "stroke": {
-                        "gradient": [
-                            "#8B5CF6",
-                            "#22D3EE"
-                        ]
-                    },
-                    "strokeWidth": 2,
-                    "progress": 1,
-                    "in": {
-                        "preset": "stretch",
-                        "delay": 0.7
-                    },
-                    "id": "scene-07-line-3",
-                    "start": 0,
-                    "animation": []
-                },
-                {
-                    "type": "text",
-                    "content": "WHERE CODE BECOMES MOTION",
-                    "x": "50%",
-                    "y": "67%",
-                    "fontSize": 23,
-                    "fontWeight": 600,
-                    "color": "#C2C8E0",
-                    "letterSpacing": 5,
-                    "in": {
-                        "preset": "fade-up",
-                        "delay": 0.9
-                    },
-                    "id": "scene-07-text-4",
-                    "start": 0,
-                    "animation": []
-                }
+                { "id": "stars", "type": "particles", "mode": "stars", "count": 70, "colors": ["$primary", "$accent", "#FFFFFF"], "size": [0.5, 2], "speed": 0.15, "seed": 4 },
+                { "id": "wordmark", "type": "text", "content": "ORPHIC", "x": "50%", "y": "46%", "fontSize": 170, "fontWeight": 800, "letterSpacing": 20,
+                  "glow": { "blur": 26, "color": "$primary" },
+                  "gsap": [ { "from": { "letterSpacing": 80, "opacity": 0 }, "duration": 1.4, "ease": "expo.out", "at": 0.3 } ] },
+                { "id": "rule", "type": "rect", "x": "50%", "y": "59%", "width": 360, "height": 5, "radius": 3, "fill": { "gradient": ["$primary", "$accent"] }, "glow": 12,
+                  "gsap": [ { "from": { "width": 0 }, "duration": 0.8, "ease": "power3.out", "at": 0.9 } ] },
+                { "id": "tagline", "style": "kicker", "content": "where code becomes motion", "x": "50%", "y": "67%", "color": "$text",
+                  "in": { "preset": "fade-up", "delay": 1.4 } }
             ]
         }
     ],
-    "width": 1920,
-    "height": 1080,
-    "fonts": [],
     "audio": [
-        {
-            "src": "assets/music/jesse-keller-lucky-acoustic-ea4ef155.mp3",
-            "music": true,
-            "start": 0,
-            "volume": 0.35,
-            "fadeIn": 1.5,
-            "fadeOut": 2.5,
-            "loop": true,
-            "duck": 0.35,
-            "title": "Lucky Acoustic",
-            "creator": "Jesse Keller",
-            "license": "CC BY 3.0",
-            "credit": "\"Lucky Acoustic\" by Jesse Keller is licensed under CC BY 3.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/3.0/.",
-            "page": "https://www.jamendo.com/track/1540859"
-        }
+        { "src": "openverse:ea4ef155-35a9-46bb-b136-4e4f8f2223d9", "music": true, "start": 0, "volume": 0.3, "fadeIn": 1.2, "fadeOut": 2, "loop": true, "duck": 0.35 }
+    ],
+    "voices": [
+        { "id": "lets-make", "text": "Let's make something.", "scene": "end", "start": 3.3 }
+    ],
+    "sounds": [
+        { "id": "pop-dot", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "spark", "start": 0.2, "volume": 0.55, "duration": 0.6 },
+        { "id": "swoosh-ring", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "spark", "start": 0.5, "volume": 0.5 },
+        { "id": "chime-word", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "spark", "start": 2.25, "volume": 0.6 },
+
+        { "id": "whoosh-what", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "what", "start": 0, "volume": 0.7 },
+        { "id": "swoosh-braces", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "what", "start": 1.4, "volume": 0.6 },
+        { "id": "key-what-1", "src": "openverse:fafa91cb-5a72-447a-ab41-8dd43604dec2", "scene": "what", "start": 2.35, "volume": 0.7 },
+        { "id": "key-what-2", "src": "openverse:ac715c8d-3010-45a2-a939-e110a14da389", "scene": "what", "start": 2.6, "volume": 0.7 },
+        { "id": "key-what-3", "src": "openverse:fafa91cb-5a72-447a-ab41-8dd43604dec2", "scene": "what", "start": 2.85, "volume": 0.7 },
+
+        { "id": "whoosh-json", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "json", "start": 0, "volume": 0.7 },
+        { "id": "key-json-1", "src": "openverse:fafa91cb-5a72-447a-ab41-8dd43604dec2", "scene": "json", "start": 0.7, "volume": 0.7 },
+        { "id": "key-json-2", "src": "openverse:ac715c8d-3010-45a2-a939-e110a14da389", "scene": "json", "start": 1.05, "volume": 0.7 },
+        { "id": "key-json-3", "src": "openverse:fafa91cb-5a72-447a-ab41-8dd43604dec2", "scene": "json", "start": 1.4, "volume": 0.7 },
+        { "id": "key-json-4", "src": "openverse:ac715c8d-3010-45a2-a939-e110a14da389", "scene": "json", "start": 1.75, "volume": 0.7 },
+        { "id": "swoosh-arrow", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "json", "start": 2.4, "volume": 0.6 },
+        { "id": "pop-ball", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "json", "start": 2.9, "volume": 0.5, "duration": 0.6 },
+
+        { "id": "whoosh-stack", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "stack", "start": 0, "volume": 0.7 },
+        { "id": "pop-rune", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "stack", "start": 0.6, "volume": 0.5, "duration": 0.6 },
+        { "id": "pop-exura", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "stack", "start": 0.95, "volume": 0.5, "duration": 0.6 },
+        { "id": "pop-orphic", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "stack", "start": 1.3, "volume": 0.6, "duration": 0.6 },
+        { "id": "click-stack", "src": "openverse:efcb9f41-94a3-4563-910b-9b87b5e0b4a9", "scene": "stack", "start": 3.4, "volume": 0.6 },
+
+        { "id": "whoosh-craft", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "craft", "start": 0, "volume": 0.7 },
+        { "id": "swoosh-light", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "craft", "start": 0.5, "volume": 0.5 },
+        { "id": "swoosh-depth", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "craft", "start": 0.95, "volume": 0.5 },
+        { "id": "swoosh-camera", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "craft", "start": 1.4, "volume": 0.5 },
+        { "id": "chime-frames", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "craft", "start": 5.4, "volume": 0.6 },
+
+        { "id": "whoosh-scale", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "scale", "start": 0, "volume": 0.7 },
+        { "id": "swoosh-lines", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "scale", "start": 1.0, "volume": 0.5 },
+        { "id": "pop-wide", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "scale", "start": 1.4, "volume": 0.5, "duration": 0.5 },
+        { "id": "pop-square", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "scale", "start": 1.65, "volume": 0.5, "duration": 0.5 },
+        { "id": "pop-tall", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "scale", "start": 1.9, "volume": 0.5, "duration": 0.5 },
+        { "id": "chime-ai", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "scale", "start": 3.6, "volume": 0.7 },
+
+        { "id": "whoosh-end", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "end", "start": 0, "volume": 0.6 },
+        { "id": "impact-end", "src": "openverse:210a2965-2408-40d4-a1fc-97caed05f251", "scene": "end", "start": 0.3, "volume": 0.8 },
+        { "id": "chime-end", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "end", "start": 1.4, "volume": 0.6 }
     ]
 }

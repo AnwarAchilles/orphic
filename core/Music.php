@@ -21,10 +21,14 @@ class Music
 
   public const EXTENSIONS = ['mp3', 'ogg', 'oga', 'opus', 'wav', 'flac', 'm4a', 'aac', 'webm'];
 
-  /** The libraries: folder under dist/, Openverse category, query when none is given. */
+  /**
+   * The libraries: folder under dist/, the Openverse filter, the query when none is given.
+   * Sound effects come from Freesound through Openverse: its records have no category, so `category=sound_effect`
+   * finds nothing — the source filter does.
+   */
   public const KINDS = [
-    'music' => ['folder' => 'assets/music', 'category' => 'music', 'query' => 'background music'],
-    'sound' => ['folder' => 'assets/sounds', 'category' => 'sound_effect', 'query' => 'whoosh'],
+    'music' => ['folder' => 'assets/music', 'filter' => ['category' => 'music'], 'query' => 'background music'],
+    'sound' => ['folder' => 'assets/sounds', 'filter' => ['source' => 'freesound'], 'query' => 'whoosh'],
   ];
 
   /** Defaults of a background music track: quiet, looped, faded, ducked under the narration. */
@@ -50,10 +54,9 @@ class Music
   public static function search(string $query, int $page = 1, ?string $length = null, string $kind = 'music'): array
   {
     $k = self::kind($kind);
-    $params = [
+    $params = $k['filter'] + [
       'q' => trim($query) !== '' ? trim($query) : $k['query'],
       'license' => self::LICENSES,
-      'category' => $k['category'],
       'page_size' => 20,
       'page' => max(1, $page),
       'mature' => 'false',

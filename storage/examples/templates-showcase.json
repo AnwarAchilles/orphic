@@ -5,186 +5,179 @@
     "fps": 30,
     "theme": "midnight",
     "background": "$bg",
-    "fonts": [
-        "Inter"
-    ],
-    "grade": {
-        "preset": "cinema",
-        "amount": 0.5
+    "fonts": ["Inter", "JetBrains Mono"],
+    "grade": { "preset": "cinema", "amount": 0.4 },
+    "overlay": { "grain": 0.04, "vignette": 0.4 },
+    "styles": {
+        "tag": { "type": "text", "x": "50%", "y": "8%", "fontFamily": "JetBrains Mono", "fontSize": 24, "fontWeight": 500, "color": "$accent", "safe": false,
+                 "box": { "fill": "$surface/85", "padding": [20, 10], "radius": 10, "stroke": "$primary/40" } }
     },
-    "overlay": {
-        "grain": 0.04,
-        "vignette": 0.4
-    },
+    "narrator": { "engine": "edge", "lang": "en-US", "voice": "en-US-JennyNeural", "rate": 1, "pitch": 1, "volume": 1, "delay": 0.3 },
     "scenes": [
         {
             "id": "open",
             "template": "title",
-            "duration": 4,
-            "kicker": "Orphic templates",
-            "title": "Nine scenes, zero layout work",
-            "subtitle": "Write the words, the grid does the rest",
-            "background": {
-                "base": "$bg",
-                "blobs": [
-                    "$primary/50",
-                    "$accent/40"
-                ]
-            },
-            "elements": []
+            "duration": 4.5,
+            "kicker": "Orphic · scene templates",
+            "title": "Nine templates. Zero layout work.",
+            "subtitle": "You write the words — the grid does the rest",
+            "background": { "base": "$bg", "blobs": ["$primary/50", "$accent/40"], "speed": 0.5 },
+            "camera": { "zoom": [1, 1.04] },
+            "elements": [
+                { "id": "open-tag", "style": "tag", "content": "\"template\": \"title\"   1/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 1.4 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 4.1 } ] }
+            ]
         },
         {
             "id": "how",
             "template": "list",
-            "duration": 5,
-            "transition": {
-                "type": "slide-left",
-                "duration": 0.6
-            },
-            "title": "How it works",
-            "items": [
-                "Pick a template",
-                "Fill in the fields",
-                "Render for any format"
-            ],
-            "background": {
-                "radial": [
-                    "#16224a",
-                    "$bg"
-                ]
-            },
-            "elements": []
+            "duration": 5.5,
+            "transition": { "type": "slide-left", "duration": 0.6 },
+            "title": "Three steps",
+            "items": ["Pick a template", "Fill in its fields", "Render for any format"],
+            "background": { "radial": ["#16224a", "$bg"], "at": ["20%", "30%"] },
+            "elements": [
+                { "id": "how-tag", "style": "tag", "content": "\"template\": \"list\"   2/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.6 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 5.1 } ] }
+            ]
         },
         {
             "id": "number",
             "template": "stat",
-            "duration": 4,
-            "transition": {
-                "type": "circle",
-                "duration": 0.7
-            },
-            "value": 87,
+            "duration": 4.5,
+            "transition": { "type": "circle", "duration": 0.7 },
+            "value": 100,
             "suffix": "%",
-            "progress": 0.87,
-            "label": "less time spent on layout",
-            "background": {
-                "base": "$bg",
-                "dots": {
-                    "size": 48,
-                    "color": "$text/6"
-                }
-            },
-            "elements": []
+            "progress": 1,
+            "label": "of the layout done for you",
+            "background": { "base": "$bg", "dots": { "size": 48, "color": "$text/6" } },
+            "elements": [
+                { "id": "number-tag", "style": "tag", "content": "\"template\": \"stat\"   3/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.6 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 4.1 } ] }
+            ]
         },
         {
             "id": "photo",
             "template": "split",
-            "duration": 5,
-            "transition": {
-                "type": "wipe-right",
-                "duration": 0.7
-            },
+            "duration": 5.5,
+            "transition": { "type": "wipe-right", "duration": 0.7 },
             "side": "left",
             "image": "https://picsum.photos/id/1043/1200/1400",
             "title": "Media beside words",
-            "text": "Images or video on one side, text on the other — stacked in portrait.",
-            "elements": []
+            "text": "A photo or a video on one side, your text on the other — stacked in portrait.",
+            "elements": [
+                { "id": "photo-tag", "style": "tag", "content": "\"template\": \"split\"   4/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.8 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 5.1 } ] }
+            ]
         },
         {
             "id": "words",
             "template": "quote",
-            "duration": 5,
-            "transition": {
-                "type": "dip",
-                "duration": 0.6
-            },
+            "duration": 5.5,
+            "transition": { "type": "dip", "duration": 0.6 },
             "text": "Simplicity is the ultimate sophistication.",
             "author": "Leonardo da Vinci",
-            "background": {
-                "gradient": [
-                    "#0b0f1e",
-                    "#141a3a"
-                ],
-                "angle": 160
-            },
-            "elements": []
+            "background": { "gradient": ["#0b0f1e", "#141a3a"], "angle": 160 },
+            "elements": [
+                { "id": "words-tag", "style": "tag", "content": "\"template\": \"quote\"   5/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.6 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 5.1 } ] }
+            ]
         },
         {
             "id": "host",
             "template": "lower-third",
-            "duration": 4,
-            "transition": {
-                "type": "fade",
-                "duration": 0.5
-            },
+            "duration": 4.5,
+            "transition": { "type": "fade", "duration": 0.5 },
             "title": "Anwar Achilles",
             "subtitle": "Creator of Orphic",
             "elements": [
-                {
-                    "type": "video",
-                    "src": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-                    "x": "50%",
-                    "y": "50%",
-                    "width": "100%",
-                    "height": "100%",
-                    "fit": "cover",
-                    "loop": true,
-                    "id": "host-video-1",
-                    "start": 0,
-                    "animation": []
-                }
+                { "id": "host-video", "type": "video", "src": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+                  "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fit": "cover", "loop": true },
+                { "id": "host-tag", "style": "tag", "content": "\"template\": \"lower-third\"   6/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.6 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 4.1 } ] }
+            ]
+        },
+        {
+            "id": "cap",
+            "template": "caption",
+            "duration": 4,
+            "transition": { "type": "slide-up", "duration": 0.5 },
+            "text": "Captions carry what is said.",
+            "background": { "image": "https://picsum.photos/id/1015/1920/1080", "fit": "cover" },
+            "camera": { "zoom": [1.06, 1] },
+            "elements": [
+                { "id": "cap-tag", "style": "tag", "content": "\"template\": \"caption\"   7/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.5 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 3.6 } ] }
             ]
         },
         {
             "id": "go",
             "template": "cta",
-            "duration": 4,
-            "transition": {
-                "type": "zoom",
-                "duration": 0.7
-            },
+            "duration": 4.5,
+            "transition": { "type": "zoom", "duration": 0.7 },
             "title": "Make your first video",
             "subtitle": "php cast start",
             "button": "Open the Studio",
-            "background": {
-                "base": "$bg",
-                "blobs": [
-                    "$accent/45",
-                    "$primary/45"
-                ]
-            },
-            "elements": []
+            "background": { "base": "$bg", "blobs": ["$primary/45", "$accent/35"], "speed": 0.6 },
+            "elements": [
+                { "id": "go-tag", "style": "tag", "content": "\"template\": \"cta\"   8/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.6 }, { "to": { "opacity": 0 }, "duration": 0.3, "at": 4.1 } ] }
+            ]
         },
         {
             "id": "end",
             "template": "credits",
             "duration": 6,
-            "transition": {
-                "type": "fade",
-                "duration": 0.8
-            },
-            "title": "Credits",
-            "lines": [
-                "Engine — Orphic",
-                "Look — ExuraCSS",
-                "API — ExuraPHP",
-                "CLI — Rune",
-                "Photo — picsum.photos",
-                "Video — MDN (CC0)"
-            ],
-            "elements": []
+            "transition": { "type": "fade", "duration": 0.6 },
+            "title": "ORPHIC ― Templates",
+            "lines": ["title · list · stat", "split · quote · lower-third", "caption · cta · credits", "", "every scene: one template + its words", "made with orphic"],
+            "background": { "base": "$bg", "blobs": ["$primary/30", "$surface"], "speed": 0.3 },
+            "elements": [
+                { "id": "end-tag", "style": "tag", "content": "\"template\": \"credits\"   9/9",
+                  "gsap": [ { "from": { "opacity": 0, "y": "-=20" }, "duration": 0.4, "ease": "power2.out", "at": 0.5 } ] }
+            ]
         }
     ],
-    "width": 1920,
-    "height": 1080,
-    "audio": [],
-    "narrator": {
-        "engine": "edge",
-        "lang": "id-ID",
-        "voice": "",
-        "rate": 1,
-        "pitch": 1,
-        "volume": 1,
-        "delay": 0.3
-    }
+    "audio": [
+        { "src": "openverse:031b2262-fb12-4742-b412-6d1c0cc63d0c", "music": true, "start": 0, "volume": 0.35, "fadeIn": 1.2, "fadeOut": 2.5, "loop": true, "duck": 0.35 }
+    ],
+    "voices": [
+        { "id": "open", "text": "Nine templates. You bring the words.", "scene": "open", "start": 1.1 },
+        { "id": "how", "text": "Pick one, fill it in, render it anywhere.", "scene": "how", "start": 0.6 },
+        { "id": "number", "text": "Numbers count up on their own.", "scene": "number", "start": 0.5 },
+        { "id": "photo", "text": "Split puts your media beside your words.", "scene": "photo", "start": 0.7 },
+        { "id": "quote", "text": "Simplicity is the ultimate sophistication.", "scene": "words", "start": 0.8, "lang": "en-GB", "voice": "en-GB-RyanNeural", "rate": 0.9 },
+        { "id": "host", "text": "Lower thirds name who is speaking.", "scene": "host", "start": 0.8 },
+        { "id": "cap", "text": "Captions carry what is said.", "scene": "cap", "start": 0.3 },
+        { "id": "go", "text": "Your turn. Open the Studio.", "scene": "go", "start": 0.4 }
+    ],
+    "sounds": [
+        { "id": "whoosh-title", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "open", "start": 0.35, "volume": 0.7 },
+        { "id": "swoosh-rule", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "open", "start": 0.8, "volume": 0.5 },
+
+        { "id": "whoosh-how", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "how", "start": 0, "volume": 0.7 },
+        { "id": "pop-item-1", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "how", "start": 0.5, "volume": 0.5, "duration": 0.5 },
+        { "id": "pop-item-2", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "how", "start": 0.75, "volume": 0.5, "duration": 0.5 },
+        { "id": "pop-item-3", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "how", "start": 1.0, "volume": 0.5, "duration": 0.5 },
+
+        { "id": "whoosh-number", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "number", "start": 0, "volume": 0.7 },
+        { "id": "swoosh-ring", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "number", "start": 0.3, "volume": 0.5 },
+        { "id": "chime-count", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "number", "start": 2.1, "volume": 0.7 },
+
+        { "id": "whoosh-photo", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "photo", "start": 0, "volume": 0.6 },
+        { "id": "shutter-photo", "src": "openverse:3290f0e3-a217-48c9-bafb-06401b961c21", "scene": "photo", "start": 0.15, "volume": 0.7 },
+
+        { "id": "whoosh-quote", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "words", "start": 0, "volume": 0.5 },
+        { "id": "pop-quote-mark", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "words", "start": 0.1, "volume": 0.5, "duration": 0.5 },
+
+        { "id": "whoosh-lower-third", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "host", "start": 0.2, "volume": 0.6 },
+
+        { "id": "whoosh-caption", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "cap", "start": 0, "volume": 0.6 },
+
+        { "id": "whoosh-cta", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "go", "start": 0, "volume": 0.7 },
+        { "id": "pop-button", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "go", "start": 0.9, "volume": 0.6, "duration": 0.6 },
+        { "id": "chime-button", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "go", "start": 1.0, "volume": 0.6 },
+
+        { "id": "whoosh-credits", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "end", "start": 0, "volume": 0.5 }
+    ]
 }

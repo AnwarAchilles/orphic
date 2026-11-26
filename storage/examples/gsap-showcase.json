@@ -288,7 +288,18 @@
     "width": 1920,
     "height": 1080,
     "fonts": [],
-    "audio": [],
+    "audio": [
+        {
+            "src": "openverse:3b4580e1-1454-4b4c-a03a-e03bf4af0849",
+            "music": true,
+            "start": 0,
+            "volume": 0.3,
+            "fadeIn": 1.2,
+            "fadeOut": 2,
+            "loop": true,
+            "duck": 0.35
+        }
+    ],
     "narrator": {
         "engine": "edge",
         "lang": "id-ID",
@@ -298,6 +309,90 @@
         "volume": 1,
         "delay": 0.3
     },
-    "voices": [],
-    "sounds": []
+    "voices": [
+        {
+            "id": "gsap-line",
+            "text": "Every move here is a GSAP timeline, frame-exact.",
+            "start": 0.6,
+            "lang": "en-US"
+        }
+    ],
+    "sounds": [
+        {
+            "id": "whoosh-1",
+            "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2",
+            "scene": "box",
+            "start": 0.35,
+            "volume": 0.8
+        },
+        {
+            "id": "swoosh-2",
+            "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778",
+            "scene": "box",
+            "start": 1.4,
+            "volume": 0.6
+        },
+        {
+            "id": "click-3",
+            "src": "openverse:efcb9f41-94a3-4563-910b-9b87b5e0b4a9",
+            "scene": "box",
+            "start": 2
+        },
+        {
+            "id": "click-4",
+            "src": "openverse:efcb9f41-94a3-4563-910b-9b87b5e0b4a9",
+            "scene": "box",
+            "start": 2.3
+        },
+        {
+            "id": "click-5",
+            "src": "openverse:efcb9f41-94a3-4563-910b-9b87b5e0b4a9",
+            "scene": "box",
+            "start": 2.6
+        },
+        {
+            "id": "whoosh-6",
+            "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2",
+            "scene": "box",
+            "start": 4.2,
+            "volume": 0.7
+        },
+        {
+            "id": "whoosh-7",
+            "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2",
+            "scene": "gift",
+            "start": 0,
+            "volume": 0.6
+        },
+        {
+            "id": "pop-8",
+            "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9",
+            "scene": "gift",
+            "start": 0.6,
+            "volume": 0.7,
+            "duration": 0.6
+        },
+        {
+            "id": "chime-9",
+            "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2",
+            "scene": "gift",
+            "start": 0.8,
+            "volume": 0.7
+        },
+        {
+            "id": "pop-10",
+            "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9",
+            "scene": "gift",
+            "start": 2.85,
+            "volume": 0.7,
+            "duration": 0.6
+        },
+        {
+            "id": "chime-11",
+            "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2",
+            "scene": "gift",
+            "start": 3,
+            "volume": 0.7
+        }
+    ]
 }
