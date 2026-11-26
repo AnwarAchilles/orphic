@@ -594,7 +594,9 @@ function bootStudio() {
     function field(name, path, value, { type = 'text', options = null, wide = false, area = false, hint = '' } = {}) {
       const cls = `ff${wide || area ? ' wide' : ''}`;
       if (!plain(value) && !['preset', 'transition', 'narration'].includes(type)) {
-        return `<div class="${cls}"><span>${esc(name)}</span><button type="button" class="ff-json" data-jump="${esc(path)}"><i class='bx bx-code-curly'></i> ${Array.isArray(value) ? 'animated' : 'object'} — edit in JSON</button></div>`;
+        // an empty list (e.g. "animation": [] that normalize writes) is nothing yet, not "animated"
+        const what = Array.isArray(value) ? (value.length ? `${value.length} step${value.length > 1 ? 's' : ''}` : 'none') : 'object';
+        return `<div class="${cls}"><span>${esc(name)}</span><button type="button" class="ff-json" data-jump="${esc(path)}"><i class='bx bx-code-curly'></i> ${what} — edit in JSON</button></div>`;
       }
       const v = value ?? '';
       let input;
