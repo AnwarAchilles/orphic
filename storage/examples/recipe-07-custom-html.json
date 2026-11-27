@@ -1,0 +1,55 @@
+{
+  "id": "recipe-07-custom-html",
+  "title": "ORPHIC ― Recipe 07 · Custom HTML",
+  "recipe": {
+    "level": 7,
+    "teaches": "Your own HTML + CSS (+ JS) as an element: a UI card with a number that counts, a bar chart that grows — animated with CSS @keyframes and orphic.onFrame(t), still frame-exact.",
+    "use_when": "UI mock-ups, dashboards, charts, tables, code blocks, pricing cards, chat bubbles, magazine typography — whatever the built-in elements cannot draw.",
+    "steps": [
+      "1. {\"type\": \"html\", \"x\": \"50%\", \"y\": \"50%\", \"width\": 900, \"height\": 500, \"html\": \"<div class='card'>…</div>\", \"css\": \"…\"}. width and height are required: the code lives in a box of that size.",
+      "2. Style it with plain CSS: fonts from Google by name in \"fonts\": [\"Space Grotesk\"]; any selector, flexbox, grid, gradients, shadows, border-radius.",
+      "3. Animate with CSS: @keyframes + animation (time 0 = the element start), e.g. \"h1 { animation: pop .7s cubic-bezier(.2,.8,.2,1) both .3s }\". Stagger with animation-delay per child.",
+      "4. For numbers or anything computed: \"js\": \"orphic.onFrame(t => { document.getElementById('n').textContent = Math.round(Math.min(t / 1.5, 1) * 2400) })\" — t is seconds since the element start.",
+      "5. Never use setTimeout, setInterval, requestAnimationFrame or Date in the code: the export renders frame N on its own and must get the same picture.",
+      "6. The whole box still moves like any element: \"in\": \"fade-up\", \"gsap\", \"clip\", \"radius\".",
+      "7. Images inside the code work (<img src='assets/media/…'>); ::before / ::after content and CSS background-image URLs do not."
+    ]
+  },
+  "format": "landscape",
+  "fps": 30,
+  "theme": "midnight",
+  "background": "$bg",
+  "overlay": { "grain": 0.03, "vignette": 0.35 },
+  "scenes": [
+    {
+      "id": "card",
+      "duration": 5,
+      "background": { "base": "$bg", "blobs": ["$primary/40", "$accent/25"] },
+      "elements": [
+        { "id": "price-card", "type": "html", "x": "50%", "y": "50%", "width": 760, "height": 460, "radius": 28, "in": { "preset": "fade-up", "duration": 0.7 },
+          "fonts": ["Space Grotesk"],
+          "html": "<div class='card'><span class='tag'>PRO PLAN</span><div class='price'><span id='n'>0</span><small>/ month</small></div><ul><li>Unlimited renders</li><li>Neural voices</li><li>MCP for your AI</li></ul></div>",
+          "css": ".card{height:100%;padding:44px 52px;border-radius:28px;background:linear-gradient(135deg,#1b2340,#0b0f1e);border:1px solid #ffffff22;color:#fff;font-family:'Space Grotesk',sans-serif} .tag{display:inline-block;padding:6px 14px;border-radius:999px;background:#5DA6E033;color:#5DA6E0;font-weight:700;letter-spacing:4px;font-size:18px;animation:fade .5s both .2s} .price{margin:18px 0 10px;font-size:120px;font-weight:700;line-height:1;animation:pop .7s cubic-bezier(.2,.8,.2,1) both .35s} .price small{font-size:30px;color:#9aa4b7;margin-left:10px} ul{margin:0;padding:0;list-style:none;font-size:28px;color:#c9d2e3} li{padding:6px 0;animation:slide .5s both} li:nth-child(1){animation-delay:.9s} li:nth-child(2){animation-delay:1.05s} li:nth-child(3){animation-delay:1.2s} li::marker{content:''} @keyframes pop{from{transform:scale(.6);opacity:0}} @keyframes fade{from{opacity:0}} @keyframes slide{from{transform:translateX(-30px);opacity:0}}",
+          "js": "const n = document.getElementById('n'); orphic.onFrame(t => { n.textContent = '$' + Math.round(Math.min(Math.max(t - .35, 0) / 1.2, 1) * 29); });" }
+      ]
+    },
+    {
+      "id": "chart",
+      "duration": 5,
+      "transition": { "type": "slide-left", "duration": 0.6 },
+      "background": { "radial": ["$surface", "$bg"], "at": ["50%", "40%"] },
+      "elements": [
+        { "id": "bar-chart", "type": "html", "x": "50%", "y": "52%", "width": 1200, "height": 600,
+          "fonts": ["Inter"],
+          "html": "<div class='chart'><h2>Videos made per month</h2><div class='bars'><div style='--h:30%;--d:.3s'><b>Jan</b></div><div style='--h:46%;--d:.45s'><b>Feb</b></div><div style='--h:58%;--d:.6s'><b>Mar</b></div><div style='--h:72%;--d:.75s'><b>Apr</b></div><div class='top' style='--h:94%;--d:.9s'><b>May</b></div></div></div>",
+          "css": ".chart{height:100%;display:flex;flex-direction:column;font-family:Inter,sans-serif;color:#fff} h2{margin:0 0 28px;font-size:44px;font-weight:800;animation:in .6s both .1s} .bars{flex:1;display:flex;align-items:flex-end;gap:36px;border-bottom:2px solid #ffffff33;padding:0 20px} .bars div{flex:1;height:var(--h);border-radius:14px 14px 0 0;background:linear-gradient(180deg,#5DA6E0,#2b4f7a);position:relative;transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.8,.2,1) both var(--d)} .bars div.top{background:linear-gradient(180deg,#9b8cff,#5DA6E0)} .bars b{position:absolute;bottom:-44px;left:0;right:0;text-align:center;font-size:24px;color:#9aa4b7;font-weight:600} @keyframes grow{from{transform:scaleY(0)}} @keyframes in{from{opacity:0;transform:translateY(16px)}}" }
+      ]
+    }
+  ],
+  "sounds": [
+    { "id": "whoosh-card", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "card", "start": 0.05, "volume": 0.6 },
+    { "id": "pop-price", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "card", "start": 0.35, "volume": 0.6, "duration": 0.6 },
+    { "id": "whoosh-chart", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "chart", "start": 0, "volume": 0.6 },
+    { "id": "chime-top", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "chart", "start": 1.6, "volume": 0.6 }
+  ]
+}

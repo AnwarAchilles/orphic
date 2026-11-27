@@ -723,7 +723,7 @@
     'segoe ui', 'arial', 'helvetica', 'helvetica neue', 'georgia', 'times', 'times new roman', 'courier', 'courier new', 'verdana',
     'tahoma', 'trebuchet ms', 'impact', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'inherit']);
 
-  const NO_TOKENS = new Set(['content', 'narration', 'narrator', 'title', 'id', 'src', 'd', 'audio', 'voices', 'sounds']);
+  const NO_TOKENS = new Set(['content', 'narration', 'narrator', 'title', 'id', 'src', 'd', 'audio', 'voices', 'sounds', 'html', 'css', 'js']);
 
   /** Replace "$token" strings with theme values, everywhere except text content. */
   function applyTokens(value, theme, key) {
@@ -1030,9 +1030,75 @@
    *   load(engine, c)                async, once per load (after prepare)
    *   scene(engine, scene, local)    before the elements of a scene are drawn
    *   element(engine, el, props, local)  after `animation`, may overwrite props
+   *   draw(engine, el, props, t)     an element type the engine does not know ("html"): draw it, return true
+   *   exact(engine, time)            async, before an exact frame (export, paused preview): get it ready
    * Everything must be a pure function of time: frame N is always the same picture.
    */
   const PLUGINS = [];
+
+  /** Element types that take a `clip`. */
+  const CLIPPABLE = new Set(['image', 'video', 'html', 'svg', 'three', 'rect', 'particles']);
+  const CLIP_SHAPES = ['circle', 'ellipse', 'rounded', 'polygon', 'star', 'path', 'text'];
+
+  /**
+   * The clip of an element's box b = {x, y, w, h} as a Path2D, scaled by `size` around the centre (0 = nothing, 1 = full):
+   *   "circle" · "ellipse" · "rounded" ({radius}) · {shape: "polygon", sides} or {points: [[0..1, 0..1], …]}
+   *   {shape: "star", points, inner} · {shape: "path", d, viewBox: [w, h]}  (the path is fitted to the box)
+   */
+  function clipPath(spec, b, size = 1) {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const path = new Path2D();
+    const r = (Math.min(b.w, b.h) / 2) * size;
+    switch (spec.shape) {
+      case 'circle':
+        path.arc(cx, cy, r, 0, Math.PI * 2);
+        return path;
+      case 'ellipse':
+        path.ellipse(cx, cy, (b.w / 2) * size, (b.h / 2) * size, 0, 0, Math.PI * 2);
+        return path;
+      case 'rounded': {
+        const w = b.w * size, h = b.h * size;
+        if (path.roundRect) path.roundRect(cx - w / 2, cy - h / 2, w, h, Number(spec.radius ?? 32) * size);
+        else path.rect(cx - w / 2, cy - h / 2, w, h);
+        return path;
+      }
+      case 'polygon': {
+        if (Array.isArray(spec.points) && spec.points.length > 2) {
+          spec.points.forEach(([px, py], i) => {
+            const x = cx + (b.x + Number(px) * b.w - cx) * size, y = cy + (b.y + Number(py) * b.h - cy) * size;
+            i ? path.lineTo(x, y) : path.moveTo(x, y);
+          });
+        } else {
+          const n = Math.max(3, Number(spec.sides ?? 6));
+          for (let i = 0; i < n; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
+            i ? path.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)) : path.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+          }
+        }
+        path.closePath();
+        return path;
+      }
+      case 'star': {
+        const n = Math.max(3, Number(spec.points ?? 5)) * 2, inner = Number(spec.inner ?? 0.45);
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI) / (n / 2), rr = i % 2 ? r * inner : r;
+          i ? path.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)) : path.moveTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a));
+        }
+        path.closePath();
+        return path;
+      }
+      case 'path': {
+        if (!spec.d) return null;
+        const [vw, vh] = Array.isArray(spec.viewBox) ? spec.viewBox.map(Number) : [100, 100];
+        const k = Math.min(b.w / vw, b.h / vh) * size;
+        const m = new DOMMatrix().translate(cx - (vw * k) / 2, cy - (vh * k) / 2).scale(k);
+        path.addPath(new Path2D(String(spec.d)), m);
+        return path;
+      }
+      default:
+        return null;
+    }
+  }
 
   class Engine {
     constructor(canvas) {
@@ -1302,6 +1368,9 @@
     /** Draw frame N exactly: videos seeked first. Use it for export and snapshots. */
     async renderExact(frame) {
       if (this.videos.size) await this.seekVideos(frame / this.fps);
+      // plugins that draw asynchronously (vessel/html.js snapshots) get the exact frame ready first
+      const exact = PLUGINS.filter((p) => p.exact);
+      if (exact.length) await Promise.all(exact.map((p) => p.exact(this, frame / this.fps)));
       this.renderFrame(frame);
     }
 
@@ -1893,6 +1962,20 @@
       if (!split && (fx && fx.mask || d.reveal < 1)) this.clipBox(boxOf(), fx && fx.mask ? 1 : d.reveal, d.dir, !!(fx && fx.mask));
       this.applyDelta(d);
 
+      // clip: the element seen through a shape (circle, polygon, star, path, rounded box) or inside the letters of a text
+      if (p.clip && CLIPPABLE.has(el.type)) {
+        const b = this.bounds(el, p, t);
+        const spec = typeof p.clip === 'string' ? { shape: p.clip } : p.clip;
+        const size = Math.max(0, Number(p.clipSize ?? spec.size ?? 1));
+        if (b && spec.shape === 'text') return this.drawThroughText(el, p, t, d, spec, b, size);
+        const path = b && clipPath(spec, b, size);
+        if (path) ctx.clip(path);
+      }
+      return this.drawShape(el, p, t, d);
+    }
+
+    /** The element itself, at the origin of its box (transforms, effects and clip already set). */
+    drawShape(el, p, t, d) {
       switch (el.type) {
         case 'text': return this.drawText(el, p, t, d);
         case 'rect': return this.drawRect(p);
@@ -1902,7 +1985,44 @@
         case 'path': return this.drawPath(p);
         case 'image': return this.drawImage(p);
         case 'video': return this.drawVideo(el, p);
+        default:
+          // element types that live in a plugin (vessel/html.js "html", svg.js "svg", three.js "three"): the first one that draws it wins
+          for (const plugin of PLUGINS) if (plugin.draw && plugin.draw(this, el, p, t)) return undefined;
       }
+      return undefined;
+    }
+
+    /**
+     * clip: { shape: "text", text, fontSize, fontWeight, fontFamily } — the element is drawn into a buffer of its box,
+     * kept only where the letters are (destination-in), then put on the frame.
+     */
+    drawThroughText(el, p, t, d, spec, b, size) {
+      const sc = this.scale;
+      const W = Math.max(1, Math.ceil(b.w * sc)), H = Math.max(1, Math.ceil(b.h * sc));
+      const off = this.textClip || (this.textClip = document.createElement('canvas'));
+      if (off.width !== W || off.height !== H) { off.width = W; off.height = H; } else off.getContext('2d').clearRect(0, 0, W, H);
+      const octx = off.getContext('2d');
+      octx.setTransform(sc, 0, 0, sc, -b.x * sc, -b.y * sc);
+      const main = this.ctx;
+      this.ctx = octx;
+      try { this.drawShape(el, p, t, d); } finally { this.ctx = main; }
+      octx.setTransform(sc, 0, 0, sc, -b.x * sc, -b.y * sc);
+      octx.globalCompositeOperation = 'destination-in';
+      octx.globalAlpha = 1;
+      octx.filter = 'none';
+      octx.shadowColor = 'transparent';
+      const family = spec.fontFamily ? `"${String(spec.fontFamily).replace(/"/g, '')}", sans-serif` : this.theme.fonts.display;
+      const fs = Number(spec.fontSize ?? b.h * 0.8) * size;
+      octx.font = `${spec.fontWeight ?? 900} ${fs}px ${family}`;
+      octx.textAlign = 'center';
+      octx.textBaseline = 'middle';
+      octx.fillStyle = '#000';
+      if (spec.letterSpacing != null && 'letterSpacing' in octx) octx.letterSpacing = `${Number(spec.letterSpacing)}px`;
+      octx.fillText(String(spec.text ?? ''), b.x + b.w / 2, b.y + b.h / 2, b.w);
+      octx.globalCompositeOperation = 'source-over';
+      if ('letterSpacing' in octx) octx.letterSpacing = '0px';
+      main.drawImage(off, b.x, b.y, b.w, b.h);
+      return undefined;
     }
 
     /** Move a text back inside the safe area when its box crosses the margin (not while x/y are animated). */
@@ -1952,7 +2072,7 @@
     /** The local box of an element (after its own x/y/rotation/scale), for masks, wipes and gradients. */
     bounds(el, p, t) {
       switch (el.type) {
-        case 'rect': case 'image': case 'video': {
+        case 'rect': case 'image': case 'video': case 'html': case 'svg': case 'three': {
           const img = el.type === 'image' ? this.images.get(p.src) : null;
           const v = el.type === 'video' ? this.videos.get(el.id) : null;
           const w = Number(p.width ?? (img ? img.naturalWidth : v ? v.videoWidth : 100)), h = Number(p.height ?? (img ? img.naturalHeight : v ? v.videoHeight : 100));

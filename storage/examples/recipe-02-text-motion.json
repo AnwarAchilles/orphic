@@ -1,0 +1,56 @@
+{
+  "id": "recipe-02-text-motion",
+  "title": "ORPHIC ― Recipe 02 · Text motion",
+  "recipe": {
+    "level": 2,
+    "teaches": "Moving type: split text by letter / word / line with a stagger, mask reveals, typewriter, counting numbers, pill labels, gradient text, looping motion, transitions between scenes.",
+    "use_when": "Titles, hooks, quotes, statistics, captions — any video where words carry the message.",
+    "steps": [
+      "1. Headline: \"in\": {\"preset\": \"mask-up\", \"split\": \"word\", \"stagger\": 0.12} — each word rises out of a mask. \"split\": \"letter\" for short words, \"line\" for long text.",
+      "2. Other entrances worth knowing: fade-up, blur-in, pop, typewriter (letters appear one by one), wipe, rise, drop, spin-in.",
+      "3. A label in a pill: add \"box\": {\"fill\": \"$primary/20\", \"padding\": [24, 10], \"radius\": 999} to a text.",
+      "4. Gradient text: \"color\": {\"gradient\": [\"$primary\", \"$accent\"]}.",
+      "5. A number that counts: no content, \"counter\": {\"from\": 0, \"to\": 1250, \"duration\": 1.6, \"suffix\": \"+\", \"separator\": \",\"}.",
+      "6. Keep something alive after it arrives: \"loop\": \"float\" (also pulse, breathe, wave with a split + stagger, sway, bounce).",
+      "7. Change scenes with \"transition\": {\"type\": \"slide-left\", \"duration\": 0.6} on the scene that comes in (fade, zoom, circle, wipe-*, slide-*, blur, flash, dip)."
+    ]
+  },
+  "format": "landscape",
+  "fps": 30,
+  "theme": "sunset",
+  "background": "$bg",
+  "overlay": { "grain": 0.05, "vignette": 0.42 },
+  "styles": {
+    "headline": { "type": "text", "fontSize": 140, "fontWeight": 800, "letterSpacing": -2, "lineHeight": 1.02 },
+    "pill": { "type": "text", "fontSize": 28, "fontWeight": 700, "color": "$primary", "letterSpacing": 4, "transform": "uppercase",
+              "box": { "fill": "$primary/18", "padding": [26, 12], "radius": 999 } }
+  },
+  "scenes": [
+    {
+      "id": "words",
+      "duration": 5,
+      "background": { "gradient": ["$bg", "$surface"], "angle": 160, "spin": 4 },
+      "elements": [
+        { "id": "pill", "style": "pill", "content": "split · stagger", "x": "50%", "y": "28%", "in": { "preset": "pop", "delay": 0.1 }, "loop": { "preset": "float", "duration": 2.4 } },
+        { "id": "headline", "style": "headline", "content": "Words that\nmove on cue", "x": "50%", "y": "48%",
+          "in": { "preset": "mask-up", "split": "word", "stagger": 0.12, "delay": 0.4 } },
+        { "id": "typed", "type": "text", "content": "typewriter: one letter at a time…", "x": "50%", "y": "72%", "fontSize": 34, "color": "$muted",
+          "in": { "preset": "typewriter", "delay": 1.4, "duration": 1.4 } }
+      ]
+    },
+    {
+      "id": "numbers",
+      "duration": 5,
+      "transition": { "type": "slide-left", "duration": 0.6 },
+      "background": { "radial": ["$surface", "$bg"], "at": ["50%", "45%"], "dots": { "size": 44, "color": "$text/6" } },
+      "elements": [
+        { "id": "count", "type": "text", "x": "50%", "y": "44%", "fontSize": 220, "fontWeight": 800,
+          "color": { "gradient": ["$primary", "$accent"] },
+          "counter": { "from": 0, "to": 1250, "duration": 1.8, "delay": 0.3, "suffix": "+", "separator": ",", "easing": "easeOutCubic" },
+          "in": "zoom-in" },
+        { "id": "caption", "type": "text", "content": "videos made from JSON", "x": "50%", "y": "64%", "fontSize": 44, "fontWeight": 600,
+          "in": { "preset": "fade-up", "split": "word", "stagger": 0.08, "delay": 0.9 }, "loop": { "preset": "wave", "split": "word", "stagger": 0.12, "delay": 0.6 } }
+      ]
+    }
+  ]
+}

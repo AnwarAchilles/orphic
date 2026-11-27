@@ -49,6 +49,14 @@ class Tools
 
 
     return [
+      self::tool('orphic_recipes', 'Recipes (start here)',
+        'The cookbook: working compositions that each teach one technique, step by step — 01 basics, 02 text motion, 03 layout & templates, '
+        . '04 voice & sound, 05 GSAP choreography, 06 media & clip, 07 custom HTML, 08 SVG & clip, 09 3D, 10 a full video. '
+        . 'Without arguments: the list with every recipe\'s steps. With id: that recipe\'s whole composition to copy from. '
+        . 'With topic (e.g. "voice", "3d", "clip", "chart"): the matching recipes. Read one before writing a composition.',
+        ['id' => ['type' => 'string', 'description' => 'A recipe id, e.g. recipe-01-basics'],
+          'topic' => ['type' => 'string', 'description' => 'What you want to make or learn, in a few words']],
+        [], true),
       self::tool('orphic_schema', 'Composition schema',
         'Describe the Orphic composition format (themes, styles, motion presets, elements, backgrounds, camera, overlays, animations) with a style guide and an example. Call this before writing a composition.',
         [], [], true),
@@ -129,6 +137,25 @@ class Tools
   public static function call(string $name, array $args): array
   {
     return match ($name) {
+      'orphic_recipes' => (function () use ($args) {
+        if (!empty($args['id'])) {
+          $r = \Orphic\Recipes::get((string) $args['id']);
+          if (!$r) {
+            return self::fail("Recipe \"{$args['id']}\" not found. Call orphic_recipes without arguments for the list.");
+          }
+          $steps = implode("\n", (array) ($r['recipe']['steps'] ?? []));
+          return self::ok("{$r['title']}\nTeaches: {$r['recipe']['teaches']}\n\nSteps:\n$steps\n\nThe whole working composition:\n"
+            . json_encode($r, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ['recipe' => $r]);
+        }
+        $list = !empty($args['topic']) ? \Orphic\Recipes::find((string) $args['topic']) : \Orphic\Recipes::all();
+        if (!$list) {
+          return self::ok('No recipe matches — here is the whole cookbook.' . "\n" . implode("\n", array_map(fn($r) => "- {$r['id']}: {$r['teaches']}", \Orphic\Recipes::all())));
+        }
+        $text = implode("\n\n", array_map(fn($r) => "## {$r['id']} — {$r['title']}\nTeaches: {$r['teaches']}\nUse when: {$r['use_when']}\n"
+          . implode("\n", $r['steps']), $list));
+        return self::ok($text . "\n\nOpen one with orphic_recipes {\"id\": \"…\"} for its whole composition.", ['recipes' => $list]);
+      })(),
+
       'orphic_schema' => self::ok('Orphic composition schema ' . Composition::SCHEMA, Composition::describe()),
 
       'orphic_list_stories' => (function () {

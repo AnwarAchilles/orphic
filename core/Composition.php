@@ -14,7 +14,7 @@ class Composition
 {
   public const SCHEMA = 'orphic/composition@1';
 
-  public const ELEMENT_TYPES = ['text', 'rect', 'circle', 'polygon', 'star', 'line', 'path', 'image', 'video', 'particles'];
+  public const ELEMENT_TYPES = ['text', 'rect', 'circle', 'polygon', 'star', 'line', 'path', 'image', 'video', 'particles', 'html', 'svg', 'three'];
 
   public const TRANSITIONS = [
     'none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom', 'zoom-out',
@@ -38,6 +38,9 @@ class Composition
   public const LOOPS = ['float', 'bounce', 'pulse', 'breathe', 'spin', 'wobble', 'sway', 'wave', 'shake', 'flicker'];
 
   public const SPLITS = ['letter', 'word', 'line'];
+
+  /** `clip` shapes (mirror clipPath() in orphic.js; "text" draws the element inside the letters). */
+  public const CLIP_SHAPES = ['circle', 'ellipse', 'rounded', 'polygon', 'star', 'path', 'text'];
 
   /**
    * Scene templates (mirror TEMPLATES in orphic.js): template => [required field, other fields].
@@ -99,7 +102,7 @@ class Composition
   public const ANIMATABLE = [
     'x', 'y', 'width', 'height', 'opacity', 'rotation', 'scale', 'scaleX', 'scaleY',
     'radius', 'blur', 'fill', 'stroke', 'strokeWidth', 'color', 'fontSize',
-    'x2', 'y2', 'progress', 'letterSpacing', 'innerRadius', 'glow',
+    'x2', 'y2', 'progress', 'letterSpacing', 'innerRadius', 'glow', 'clipSize',
   ];
 
   /**
@@ -470,6 +473,47 @@ class Composition
             || count(array_filter($el['cell'], 'is_numeric')) === count($el['cell'])))) {
           $errors[] = "$q.cell must be [colStart, colEnd, rowStart, rowEnd] on the 12×12 grid, e.g. [1, 12, 5, 6]";
         }
+        if ($type === 'html') {
+          if (!isset($el['html']) || !is_string($el['html']) || trim($el['html']) === '') {
+            $errors[] = "$q.html is required for an html element (your markup, e.g. \"<div class='card'>Hello</div>\")";
+          }
+          foreach (['width', 'height'] as $side) {
+            if (!isset($el[$side]) || (!is_numeric($el[$side]) && !preg_match('/^\d+(\.\d+)?%$/', (string) $el[$side]))) {
+              $errors[] = "$q.$side is required for an html element (pixels, or a percent of the frame)";
+            }
+          }
+          foreach (['css', 'js'] as $code) {
+            if (isset($el[$code]) && !is_string($el[$code])) {
+              $errors[] = "$q.$code must be a string";
+            }
+          }
+          if (isset($el['js']) && preg_match('/\b(setTimeout|setInterval|requestAnimationFrame|Date\.now|new Date)\b/', (string) $el['js'])) {
+            $errors[] = "$q.js uses a clock (setTimeout / setInterval / requestAnimationFrame / Date): animate with CSS or element.animate(), or orphic.onFrame(t => …)";
+          }
+        }
+        if ($type === 'svg' && empty($el['src']) && empty($el['svg'])) {
+          $errors[] = "$q needs src (an .svg file: URL or assets/… path) or svg (the markup itself)";
+        }
+        if ($type === 'svg' && isset($el['colors']) && (!is_array($el['colors']) || !self::isAssoc($el['colors']))) {
+          $errors[] = "$q.colors must be an object: {\"<color in the file>\": \"<new color or \$token>\"}";
+        }
+        if ($type === 'three') {
+          if (!isset($el['setup']) || !is_string($el['setup']) || trim($el['setup']) === '') {
+            $errors[] = "$q.setup is required for a three element: JS that builds the scene and returns t => { … }";
+          } elseif (preg_match('/\b(setTimeout|setInterval|requestAnimationFrame|Date\.now|new Date|performance\.now|Math\.random)\b/', $el['setup'])) {
+            $errors[] = "$q.setup uses a clock or Math.random: move things from t only (return t => { … }) so every render is the same";
+          }
+        }
+        if (isset($el['clip'])) {
+          $shape = is_string($el['clip']) ? $el['clip'] : ($el['clip']['shape'] ?? null);
+          if (!in_array($shape, self::CLIP_SHAPES, true)) {
+            $errors[] = "$q.clip must be one of: " . implode(', ', self::CLIP_SHAPES) . ' (or {shape, …})';
+          } elseif ($shape === 'path' && empty($el['clip']['d'])) {
+            $errors[] = "$q.clip.d (SVG path data) is required for a path clip";
+          } elseif ($shape === 'text' && trim((string) ($el['clip']['text'] ?? '')) === '') {
+            $errors[] = "$q.clip.text is required for a text clip";
+          }
+        }
         if (in_array($type, ['image', 'video'], true) && empty($el['src'])) {
           $errors[] = "$q.src is required for an $type element (a URL, or a path under dist/, e.g. assets/media/clip.mp4)";
         }
@@ -836,6 +880,22 @@ class Composition
         'image' => 'src (URL or a path under dist/, e.g. assets/media/photo.jpg), width, height, fit (cover|contain|fill), radius',
         'video' => 'src (URL or path), width, height (default the frame), fit (cover|contain|fill), radius, trim (seconds into the file), '
           . 'speed (0.5 = slow motion), loop, volume (0 = muted, default; >0 mixes its sound). Frame-exact in the export',
+        'html' => 'your own code, drawn frame-exact: html (markup, required), css, js, width + height (required: the box, px or %), fonts '
+          . '(Google Fonts names used by the code), radius. Animate with CSS @keyframes / transitions (time 0 = the element start) or '
+          . 'element.animate(), or compute from t in js: orphic.onFrame(t => …) — never setTimeout / setInterval / requestAnimationFrame / Date. '
+          . 'Use it for what the built-in elements cannot draw: UI cards, charts, tables, code blocks, magazine layouts, CSS effects. '
+          . 'in / out / loop / gsap still apply to the whole box. <img> sources are inlined; no ::before/::after content, no CSS background-image URLs',
+        'svg' => 'vector art (illustration, icon, logo): src (.svg URL or assets/… path) or svg (the markup), width and/or height '
+          . '(the other follows the art), color (replaces currentColor), colors {"#000000": "$text", …} (recolor), fill (one color: a silhouette), '
+          . 'fit (contain|cover|fill). Sharp at any size; moves like any element',
+        'three' => '3D with Three.js (r160, frame-exact): setup = JS run once with THREE, scene, camera (perspective at z 6), renderer, width, '
+          . 'height, theme (colors); it must return t => { … } (t = seconds since the element start) that moves things from t only — '
+          . 'no clocks, no Math.random. width/height (default the frame), fov, lights: false (else an ambient + a key light), background '
+          . '(default transparent). Example setup: "const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 1), new THREE.MeshStandardMaterial({color: theme.primary, flatShading: true})); scene.add(m); return t => { m.rotation.y = t * .6; };"',
+        'clip' => 'see an image / video / html / svg / three / rect through a shape: "circle" | "ellipse" | "rounded" ({radius}) | '
+          . '{shape: "polygon", sides} or {points: [[0..1, 0..1], …]} | {shape: "star", points, inner} | {shape: "path", d, viewBox: [w, h]} | '
+          . '{shape: "text", text, fontSize, fontWeight, fontFamily, letterSpacing} (the media inside the letters). '
+          . 'Animate "clipSize" (0 = closed, 1 = full) for iris / reveal effects, e.g. animation {clipSize: [0, 1], duration: 1}',
         'particles' => 'mode (' . implode('|', self::PARTICLE_MODES) . '), count, colors [..] or fill, size [min, max], speed, seed, blend, '
           . 'width / height (region around x, y; default the whole frame) — deterministic',
       ],

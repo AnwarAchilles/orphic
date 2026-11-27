@@ -1,0 +1,42 @@
+{
+  "id": "recipe-01-basics",
+  "title": "ORPHIC ― Recipe 01 · Basics",
+  "recipe": {
+    "level": 1,
+    "teaches": "The skeleton of every video: format, theme and tokens, scenes, elements placed with x / y, an entrance for each, shared styles.",
+    "use_when": "Always — start here. Every other recipe builds on this one.",
+    "steps": [
+      "1. Ask where the video goes and set \"format\": landscape (YouTube, web), portrait (Reels, TikTok, Shorts), square or instagram (feed). It fills width and height — design for that one size.",
+      "2. Set a \"theme\" (midnight, sunset, neon, paper, ocean, mono) and color with its tokens: \"$bg\", \"$surface\", \"$text\", \"$muted\", \"$primary\", \"$accent\". \"$primary/40\" = the color at 40 % alpha.",
+      "3. Write \"scenes\": each has an id, a \"duration\" in seconds, a \"background\" and \"elements\". Scenes play one after another.",
+      "4. Every element is centred on its x / y. Write them in percent (\"50%\") so they follow the frame.",
+      "5. Give every element an entrance: \"in\": \"fade-up\", or {\"preset\": \"fade-up\", \"delay\": 0.5}. Stagger the delays (0.2, 0.5, 0.9 …) so the eye reads one thing at a time.",
+      "6. Put repeated looks in \"styles\" and reuse them with \"style\": \"title\". Big type: 110–150 px at 1080p, fontWeight 700+.",
+      "7. End a scene with ~1 s of calm; \"out\": \"fade\" lets an element leave before the scene ends."
+    ]
+  },
+  "format": "landscape",
+  "fps": 30,
+  "theme": "midnight",
+  "background": "$bg",
+  "overlay": { "grain": 0.04, "vignette": 0.4 },
+  "styles": {
+    "title": { "type": "text", "fontSize": 130, "fontWeight": 800, "letterSpacing": -2 },
+    "label": { "type": "text", "fontSize": 30, "fontWeight": 600, "color": "$primary", "letterSpacing": 8, "transform": "uppercase" },
+    "note": { "type": "text", "fontSize": 30, "fontWeight": 500, "color": "$muted" }
+  },
+  "scenes": [
+    {
+      "id": "hello",
+      "duration": 6,
+      "background": { "base": "$bg", "blobs": ["$primary/50", "$accent/35", "$surface"] },
+      "camera": { "zoom": [1, 1.04] },
+      "elements": [
+        { "id": "label", "style": "label", "content": "Recipe 01 · basics", "x": "50%", "y": "36%", "in": { "preset": "fade-up", "delay": 0.2 } },
+        { "id": "title", "style": "title", "content": "Hello, Orphic", "x": "50%", "y": "50%", "in": { "preset": "fade-up", "delay": 0.5 }, "out": "fade" },
+        { "id": "bar", "type": "rect", "x": "50%", "y": "61%", "width": 220, "height": 8, "radius": 4, "fill": "$accent", "in": { "preset": "stretch", "delay": 0.9 } },
+        { "id": "note", "style": "note", "content": "format · theme · scenes · elements · in", "x": "50%", "y": "70%", "in": { "preset": "fade", "delay": 1.3 } }
+      ]
+    }
+  ]
+}

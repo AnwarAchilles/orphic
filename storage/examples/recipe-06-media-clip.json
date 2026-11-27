@@ -1,0 +1,86 @@
+{
+  "id": "recipe-06-media-clip",
+  "title": "ORPHIC ― Recipe 06 · Media, clip & finish",
+  "recipe": {
+    "level": 6,
+    "teaches": "Photos and footage: full-frame images with a moving camera, video with trim and slow motion, media seen through shapes and letters (clip, clipSize), and the cinematic finish (grade, lens, overlay).",
+    "use_when": "Travel, product, documentary, trailer — any video built on real pictures.",
+    "steps": [
+      "1. Full-frame photo: {\"type\": \"image\", \"src\": \"<URL or assets/media/…>\", \"x\": \"50%\", \"y\": \"50%\", \"width\": \"100%\", \"height\": \"100%\", \"fit\": \"cover\"}. Add a scene \"camera\": {\"zoom\": [1, 1.08], \"x\": [0, -30]} for a slow Ken Burns move.",
+      "2. Text over a picture needs a shade: a full-frame rect with \"fill\": \"#000000/45\" (or a gradient) between the photo and the words.",
+      "3. Footage: {\"type\": \"video\", \"src\": \"…\", \"trim\": 2 (seconds into the file), \"speed\": 0.6 (slow motion), \"loop\": true, \"volume\": 0 (muted; >0 mixes its sound)}.",
+      "4. Clip: \"clip\": \"circle\" | \"ellipse\" | \"rounded\" | {\"shape\": \"star\"} | {\"shape\": \"polygon\", \"sides\": 6} | {\"shape\": \"path\", \"d\": \"…\"} on image, video, html, svg, three or rect.",
+      "5. Media inside letters: \"clip\": {\"shape\": \"text\", \"text\": \"OCEAN\", \"fontSize\": 340, \"fontWeight\": 900}.",
+      "6. Iris reveal: animate \"clipSize\" from 0 to 1: \"animation\": {\"clipSize\": [0, 1], \"duration\": 1.2, \"easing\": \"easeOutBack\"}.",
+      "7. Finish: \"grade\": \"teal-orange\" | \"cinema\" | \"noir\" | \"warm\" | \"vintage\" …, \"lens\": {\"bloom\": 0.3, \"leak\": 0.3}, \"overlay\": {\"grain\": 0.06, \"vignette\": 0.5, \"letterbox\": 0.1}. Per scene or for the whole video."
+    ]
+  },
+  "format": "landscape",
+  "fps": 30,
+  "theme": "midnight",
+  "background": "#000000",
+  "grade": { "preset": "teal-orange", "amount": 0.6 },
+  "lens": { "bloom": 0.25, "leak": 0.2 },
+  "overlay": { "grain": 0.06, "vignette": 0.5, "letterbox": 0.08 },
+  "scenes": [
+    {
+      "id": "photo",
+      "duration": 4.5,
+      "camera": { "zoom": [1, 1.1], "x": [0, -40], "easing": "easeInOutSine" },
+      "elements": [
+        { "id": "photo-img", "type": "image", "src": "https://picsum.photos/id/1018/1920/1080", "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fit": "cover" },
+        { "id": "photo-shade", "type": "rect", "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fill": { "gradient": ["#00000000", "#000000b0"], "angle": 180 } },
+        { "id": "photo-title", "type": "text", "content": "Photo + camera", "x": "50%", "y": "76%", "fontSize": 110, "fontWeight": 800, "in": { "preset": "mask-up", "split": "word", "delay": 0.4 } }
+      ]
+    },
+    {
+      "id": "footage",
+      "duration": 4.5,
+      "transition": { "type": "blur", "duration": 0.6 },
+      "elements": [
+        { "id": "footage-video", "type": "video", "src": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_1MB.mp4",
+          "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fit": "cover", "trim": 2, "speed": 0.6, "loop": true },
+        { "id": "footage-label", "type": "text", "content": "trim 2 s · speed 0.6", "x": "50%", "y": "82%", "fontSize": 40, "fontWeight": 700,
+          "box": { "fill": "#000000/60", "padding": [26, 12], "radius": 12 }, "in": { "preset": "fade-up", "delay": 0.5 } }
+      ]
+    },
+    {
+      "id": "shapes",
+      "duration": 5,
+      "transition": { "type": "circle", "duration": 0.7 },
+      "background": { "base": "$bg", "dots": { "size": 48, "color": "$text/6" } },
+      "elements": [
+        { "id": "in-circle", "type": "image", "src": "https://picsum.photos/id/1015/800/800", "x": "24%", "y": "50%", "width": 440, "height": 440, "fit": "cover",
+          "clip": "circle", "animation": { "clipSize": [0, 1], "duration": 1.1, "easing": "easeOutBack", "delay": 0.2 } },
+        { "id": "in-star", "type": "image", "src": "https://picsum.photos/id/1016/800/800", "x": "50%", "y": "50%", "width": 460, "height": 460, "fit": "cover",
+          "clip": { "shape": "star", "points": 5, "inner": 0.5 }, "animation": { "clipSize": [0, 1], "duration": 1.1, "easing": "easeOutBack", "delay": 0.5 } },
+        { "id": "in-hexagon", "type": "image", "src": "https://picsum.photos/id/1036/800/800", "x": "76%", "y": "50%", "width": 440, "height": 440, "fit": "cover",
+          "clip": { "shape": "polygon", "sides": 6 }, "animation": { "clipSize": [0, 1], "duration": 1.1, "easing": "easeOutBack", "delay": 0.8 } },
+        { "id": "shapes-label", "type": "text", "content": "clip + clipSize", "x": "50%", "y": "86%", "fontSize": 38, "fontWeight": 700, "color": "$muted", "in": { "preset": "fade", "delay": 1.4 } }
+      ]
+    },
+    {
+      "id": "letters",
+      "duration": 4.5,
+      "transition": { "type": "fade", "duration": 0.5 },
+      "background": { "base": "#000000" },
+      "elements": [
+        { "id": "letters-video", "type": "video", "src": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_1MB.mp4",
+          "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fit": "cover", "trim": 5, "loop": true,
+          "clip": { "shape": "text", "text": "BUNNY", "fontSize": 420, "fontWeight": 900, "letterSpacing": 10 }, "in": { "preset": "zoom-out", "duration": 1 } },
+        { "id": "letters-label", "type": "text", "content": "video inside the letters", "x": "50%", "y": "84%", "fontSize": 36, "fontWeight": 600, "color": "#ffffffaa", "in": { "preset": "fade", "delay": 1 } }
+      ]
+    }
+  ],
+  "audio": [
+    { "src": "openverse:b8d9b313-2d4f-410c-a9d8-bd57d7cb4e1d", "music": true, "start": 0, "volume": 0.35, "fadeIn": 1, "fadeOut": 2, "loop": true }
+  ],
+  "sounds": [
+    { "id": "shutter", "src": "openverse:3290f0e3-a217-48c9-bafb-06401b961c21", "scene": "photo", "start": 0.2, "volume": 0.7 },
+    { "id": "deep", "src": "openverse:eab8a6e2-0ac8-4615-9e0d-ebde30523783", "scene": "footage", "start": 0, "volume": 0.5 },
+    { "id": "pop-1", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "shapes", "start": 0.2, "volume": 0.5, "duration": 0.5 },
+    { "id": "pop-2", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "shapes", "start": 0.5, "volume": 0.5, "duration": 0.5 },
+    { "id": "pop-3", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "shapes", "start": 0.8, "volume": 0.5, "duration": 0.5 },
+    { "id": "impact", "src": "openverse:210a2965-2408-40d4-a1fc-97caed05f251", "scene": "letters", "start": 0.1, "volume": 0.8 }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "recipe-04-voice-sound",
+  "title": "ORPHIC ― Recipe 04 · Voice & sound",
+  "recipe": {
+    "level": 4,
+    "teaches": "The audio of a video: voice-over per scene (narration) and on the timeline (voices), background music from a link that ducks under the voice, sound effects placed on the moments that need them.",
+    "use_when": "Every video — sound is half of it. Add music and effects without being asked; a voice-over when it explains.",
+    "steps": [
+      "1. Pick the voice once in \"narrator\": {\"engine\": \"edge\", \"lang\": \"en-US\", \"voice\": \"en-US-AriaNeural\"} (Indonesian: id-ID-GadisNeural, id-ID-ArdiNeural).",
+      "2. Per scene: \"narration\": {\"text\": \"…\", \"delay\": 0.4}. Keep it to ~2.5 words per second of the scene.",
+      "3. At an exact time, or across a scene change: \"voices\": [{\"id\": \"line-1\", \"text\": \"…\", \"scene\": \"two\", \"start\": 0.5}] — with \"scene\", start counts from that scene and the voice moves with it.",
+      "4. Make the voice files with orphic_generate_narration (or Generate on the Voice page). Until then the preview speaks them live.",
+      "5. Music: \"audio\": [{\"src\": \"openverse:<id>\" or a direct .mp3 link, \"loop\": true, \"volume\": 0.3, \"duck\": 0.35, \"fadeIn\": 1, \"fadeOut\": 2}] — duck lowers it while a voice speaks. Links are downloaded on save.",
+      "6. Effects: \"sounds\": [{\"src\": \"openverse:<id>\", \"scene\": \"two\", \"start\": 0, \"volume\": 0.7}] — a whoosh on each transition, a pop or click when something appears, a hit on the key moment. Find them with orphic_search_sounds.",
+      "7. Time sounds to the motion: an element with \"in\": {\"delay\": 0.6} gets its pop at start 0.6 of that scene."
+    ]
+  },
+  "format": "landscape",
+  "fps": 30,
+  "theme": "neon",
+  "background": "$bg",
+  "overlay": { "grain": 0.05, "vignette": 0.45 },
+  "narrator": { "engine": "edge", "lang": "en-US", "voice": "en-US-AriaNeural", "rate": 1, "pitch": 1, "volume": 1, "delay": 0.4 },
+  "styles": {
+    "title": { "type": "text", "fontSize": 120, "fontWeight": 800 },
+    "label": { "type": "text", "fontSize": 28, "fontWeight": 700, "color": "$accent", "letterSpacing": 8, "transform": "uppercase" }
+  },
+  "scenes": [
+    {
+      "id": "one",
+      "duration": 5,
+      "background": { "base": "$bg", "blobs": ["$primary/45", "$accent/30"] },
+      "narration": { "text": "Every scene can speak its own line.", "delay": 0.5 },
+      "elements": [
+        { "id": "one-label", "style": "label", "content": "narration · per scene", "x": "50%", "y": "36%", "in": { "preset": "fade-up", "delay": 0.2 } },
+        { "id": "one-title", "style": "title", "content": "Voice", "x": "50%", "y": "52%", "in": { "preset": "pop", "delay": 0.6 } }
+      ]
+    },
+    {
+      "id": "two",
+      "duration": 6,
+      "transition": { "type": "zoom", "duration": 0.5 },
+      "background": { "radial": ["$surface", "$bg"], "at": ["50%", "50%"] },
+      "elements": [
+        { "id": "two-label", "style": "label", "content": "voices · sounds · music", "x": "50%", "y": "34%", "in": { "preset": "fade-up", "delay": 0.2 } },
+        { "id": "two-title", "style": "title", "content": "Sound", "x": "50%", "y": "50%", "in": { "preset": "pop", "delay": 0.6 } },
+        { "id": "dot-a", "type": "circle", "x": "35%", "y": "70%", "radius": 18, "fill": "$primary", "glow": 20, "in": { "preset": "pop", "delay": 1.4 } },
+        { "id": "dot-b", "type": "circle", "x": "50%", "y": "70%", "radius": 18, "fill": "$accent", "glow": 20, "in": { "preset": "pop", "delay": 1.7 } },
+        { "id": "dot-c", "type": "circle", "x": "65%", "y": "70%", "radius": 18, "fill": "$primary", "glow": 20, "in": { "preset": "pop", "delay": 2.0 } }
+      ]
+    }
+  ],
+  "voices": [
+    { "id": "timeline-line", "text": "Or place a voice at an exact time — even across a scene change.", "scene": "one", "start": 3.4 }
+  ],
+  "audio": [
+    { "src": "openverse:3b4580e1-1454-4b4c-a03a-e03bf4af0849", "music": true, "start": 0, "volume": 0.3, "fadeIn": 1, "fadeOut": 2, "loop": true, "duck": 0.35 }
+  ],
+  "sounds": [
+    { "id": "pop-voice", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "one", "start": 0.6, "volume": 0.6, "duration": 0.6 },
+    { "id": "whoosh-two", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "two", "start": 0, "volume": 0.7 },
+    { "id": "pop-sound", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "two", "start": 0.6, "volume": 0.6, "duration": 0.6 },
+    { "id": "click-a", "src": "openverse:efcb9f41-94a3-4563-910b-9b87b5e0b4a9", "scene": "two", "start": 1.4, "volume": 0.6 },
+    { "id": "click-b", "src": "openverse:efcb9f41-94a3-4563-910b-9b87b5e0b4a9", "scene": "two", "start": 1.7, "volume": 0.6 },
+    { "id": "chime-c", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "two", "start": 2.0, "volume": 0.6 }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "id": "recipe-10-full-video",
+  "title": "ORPHIC ― Recipe 10 · A full video",
+  "recipe": {
+    "level": 10,
+    "teaches": "Everything together in one portrait reel: a hook over footage, a custom HTML stat card, an SVG icon row, a 3D product moment, a template list, a CTA — with narration, a timeline voice, music and timed sound effects.",
+    "use_when": "When the user asks for a whole video (an ad, a launch, an explainer reel). Copy its structure and swap the content.",
+    "steps": [
+      "1. Plan first: purpose → format (here portrait for Reels / TikTok / Shorts) → 5–6 scenes, one idea each, 3–6 s each.",
+      "2. Scene 1 is the hook: footage or a strong image, a big 2–4 word line (mask-up by word), a voice line in the first second.",
+      "3. Vary the scenes on purpose — each one uses a different technique (footage, html card, svg icons, 3D, template) and a different transition, so the video does not repeat itself.",
+      "4. Narration per scene for the main story (~2.5 words / s); a timeline voice for a line that runs across a cut.",
+      "5. Music under everything (loop, volume ~0.3, duck ~0.35); a sound effect on every transition and every entrance that matters.",
+      "6. Portrait rules: stack vertically, at most ~3 words per line, keep 10 % free at top and bottom for the app's buttons.",
+      "7. End with a CTA template scene and a clear action. Save, generate the voices (orphic_generate_narration), then the user renders it in the Studio."
+    ]
+  },
+  "format": "portrait",
+  "fps": 30,
+  "theme": "midnight",
+  "background": "$bg",
+  "fonts": ["Space Grotesk"],
+  "grade": { "preset": "cinema", "amount": 0.3 },
+  "overlay": { "grain": 0.05, "vignette": 0.45 },
+  "narrator": { "engine": "edge", "lang": "en-US", "voice": "en-US-AriaNeural", "rate": 1.05, "pitch": 1, "volume": 1, "delay": 0.3 },
+  "styles": {
+    "hook": { "type": "text", "fontSize": 150, "fontWeight": 800, "lineHeight": 1.0, "fontFamily": "Space Grotesk" },
+    "kicker": { "type": "text", "fontSize": 34, "fontWeight": 700, "color": "$accent", "letterSpacing": 8, "transform": "uppercase" },
+    "icon": { "type": "svg", "width": 170, "color": "$primary", "loop": { "preset": "float", "duration": 2.4 } }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "duration": 4,
+      "camera": { "zoom": [1.1, 1] },
+      "narration": { "text": "Stop editing videos by hand.", "delay": 0.3 },
+      "elements": [
+        { "id": "hook-video", "type": "video", "src": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_1MB.mp4",
+          "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fit": "cover", "trim": 1, "speed": 0.7, "loop": true },
+        { "id": "hook-shade", "type": "rect", "x": "50%", "y": "50%", "width": "100%", "height": "100%", "fill": { "gradient": ["#00000033", "#000000cc"], "angle": 180 } },
+        { "id": "hook-kicker", "style": "kicker", "content": "new", "x": "50%", "y": "36%", "in": { "preset": "fade-up", "delay": 0.1 } },
+        { "id": "hook-line", "style": "hook", "content": "Stop\nediting\nby hand", "x": "50%", "y": "52%", "in": { "preset": "mask-up", "split": "word", "stagger": 0.12, "delay": 0.25 } }
+      ]
+    },
+    {
+      "id": "stat",
+      "duration": 4.5,
+      "transition": { "type": "slide-up", "duration": 0.6 },
+      "background": { "base": "$bg", "blobs": ["$primary/40", "$accent/25"] },
+      "narration": { "text": "Write it once as JSON — render it a thousand times.", "delay": 0.3 },
+      "elements": [
+        { "id": "stat-card", "type": "html", "x": "50%", "y": "48%", "width": 860, "height": 620, "radius": 32, "in": { "preset": "fade-up", "duration": 0.7 },
+          "fonts": ["Space Grotesk"],
+          "html": "<div class='c'><span>renders</span><b id='n'>0</b><p>from one file</p><div class='bar'><i></i></div></div>",
+          "css": ".c{height:100%;padding:60px;border-radius:32px;background:linear-gradient(160deg,#1b2340,#0b0f1e);border:1px solid #ffffff22;color:#fff;font-family:'Space Grotesk',sans-serif;display:flex;flex-direction:column;justify-content:center} span{font-size:34px;letter-spacing:8px;text-transform:uppercase;color:#5DA6E0} b{font-size:220px;line-height:1;margin:10px 0} p{margin:0 0 40px;font-size:40px;color:#9aa4b7} .bar{height:18px;border-radius:9px;background:#ffffff14;overflow:hidden} .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5DA6E0,#9b8cff);transform-origin:left;animation:fill 1.6s cubic-bezier(.2,.8,.2,1) both .3s} @keyframes fill{from{transform:scaleX(0)}}",
+          "js": "const n = document.getElementById('n'); orphic.onFrame(t => { n.textContent = Math.round(Math.min(Math.max(t - .3, 0) / 1.6, 1) * 1000).toLocaleString('en-US'); });" }
+      ]
+    },
+    {
+      "id": "features",
+      "duration": 4.5,
+      "transition": { "type": "wipe-left", "duration": 0.6 },
+      "background": { "radial": ["$surface", "$bg"], "at": ["50%", "40%"] },
+      "narration": { "text": "Voice, sound and motion are built in.", "delay": 0.3 },
+      "elements": [
+        { "id": "f-title", "type": "text", "content": "Built in", "x": "50%", "y": "24%", "fontSize": 120, "fontWeight": 800, "fontFamily": "Space Grotesk", "in": "fade-up" },
+        { "id": "f-voice", "style": "icon", "x": "50%", "y": "42%", "in": { "preset": "pop", "delay": 0.4 },
+          "svg": "<svg viewBox='0 0 24 24'><rect x='9' y='2' width='6' height='12' rx='3' fill='currentColor'/><path d='M5 11a7 7 0 0 0 14 0M12 18v4' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'/></svg>" },
+        { "id": "f-voice-t", "type": "text", "content": "voice", "x": "50%", "y": "50%", "fontSize": 44, "color": "$muted", "in": { "preset": "fade", "delay": 0.5 } },
+        { "id": "f-sound", "style": "icon", "x": "50%", "y": "60%", "color": "$accent", "in": { "preset": "pop", "delay": 0.7 },
+          "svg": "<svg viewBox='0 0 24 24'><path d='M4 9v6h4l5 4V5L8 9z' fill='currentColor'/><path d='M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'/></svg>" },
+        { "id": "f-sound-t", "type": "text", "content": "sound", "x": "50%", "y": "68%", "fontSize": 44, "color": "$muted", "in": { "preset": "fade", "delay": 0.8 } },
+        { "id": "f-motion", "style": "icon", "x": "50%", "y": "78%", "in": { "preset": "pop", "delay": 1.0 },
+          "svg": "<svg viewBox='0 0 24 24'><path d='M13 2 4 14h7l-1 8 9-12h-7z' fill='currentColor'/></svg>" },
+        { "id": "f-motion-t", "type": "text", "content": "motion", "x": "50%", "y": "86%", "fontSize": 44, "color": "$muted", "in": { "preset": "fade", "delay": 1.1 } }
+      ]
+    },
+    {
+      "id": "product",
+      "duration": 4.5,
+      "transition": { "type": "zoom", "duration": 0.6 },
+      "background": { "radial": ["$surface", "$bg"], "at": ["50%", "45%"] },
+      "narration": { "text": "Even 3D — frame by frame, exactly.", "delay": 0.3 },
+      "elements": [
+        { "id": "gem", "type": "three", "x": "50%", "y": "44%", "width": 1080, "height": 1080,
+          "setup": "const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), new THREE.MeshStandardMaterial({ color: theme.primary, flatShading: true, metalness: .4, roughness: .3 })); scene.add(m); const l = new THREE.PointLight(theme.accent, 40, 20); l.position.set(-3, 2, 3); scene.add(l); return t => { m.rotation.y = t * .9; m.rotation.x = Math.sin(t) * .3; m.scale.setScalar(.5 + Math.min(t / 1, 1) * .5); };" },
+        { "id": "product-line", "type": "text", "content": "3D, exact", "x": "50%", "y": "80%", "fontSize": 110, "fontWeight": 800, "fontFamily": "Space Grotesk", "in": { "preset": "mask-up", "delay": 0.6 } }
+      ]
+    },
+    {
+      "id": "how",
+      "template": "list",
+      "duration": 4.5,
+      "transition": { "type": "slide-left", "duration": 0.6 },
+      "title": "How",
+      "items": ["Ask your AI", "Preview it", "Render it"],
+      "background": { "base": "$bg", "blobs": ["$primary/30", "$surface"] }
+    },
+    {
+      "id": "cta",
+      "template": "cta",
+      "duration": 4,
+      "transition": { "type": "circle", "duration": 0.7 },
+      "title": "Make your first video",
+      "subtitle": "php cast start",
+      "button": "Open the Studio",
+      "background": { "base": "$bg", "blobs": ["$primary/45", "$accent/35"] }
+    }
+  ],
+  "voices": [
+    { "id": "how-line", "text": "Ask your AI, preview it, render it.", "scene": "how", "start": 0.6 },
+    { "id": "cta-line", "text": "Your turn.", "scene": "cta", "start": 0.6 }
+  ],
+  "audio": [
+    { "src": "openverse:031b2262-fb12-4742-b412-6d1c0cc63d0c", "music": true, "start": 0, "volume": 0.3, "fadeIn": 0.8, "fadeOut": 2, "loop": true, "duck": 0.35 }
+  ],
+  "sounds": [
+    { "id": "impact-hook", "src": "openverse:210a2965-2408-40d4-a1fc-97caed05f251", "scene": "hook", "start": 0.25, "volume": 0.7 },
+    { "id": "whoosh-stat", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "stat", "start": 0, "volume": 0.7 },
+    { "id": "chime-stat", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "stat", "start": 1.9, "volume": 0.6 },
+    { "id": "whoosh-features", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "features", "start": 0, "volume": 0.6 },
+    { "id": "pop-voice", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "features", "start": 0.4, "volume": 0.5, "duration": 0.5 },
+    { "id": "pop-sound", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "features", "start": 0.7, "volume": 0.5, "duration": 0.5 },
+    { "id": "pop-motion", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "features", "start": 1.0, "volume": 0.5, "duration": 0.5 },
+    { "id": "deep-product", "src": "openverse:eab8a6e2-0ac8-4615-9e0d-ebde30523783", "scene": "product", "start": 0, "volume": 0.5 },
+    { "id": "whoosh-how", "src": "openverse:f1dc6045-7965-41de-87f8-4731d2583fd2", "scene": "how", "start": 0, "volume": 0.6 },
+    { "id": "pop-cta", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "cta", "start": 0.9, "volume": 0.6, "duration": 0.6 },
+    { "id": "chime-cta", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "cta", "start": 1.0, "volume": 0.6 }
+  ]
+}

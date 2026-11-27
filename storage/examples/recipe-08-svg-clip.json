@@ -1,0 +1,67 @@
+{
+  "id": "recipe-08-svg-clip",
+  "title": "ORPHIC ― Recipe 08 · SVG art",
+  "recipe": {
+    "level": 8,
+    "teaches": "Vector art: icons written inline and colored with the theme (color → currentColor), an illustration recolored with a colors map, a silhouette with fill, and SVG art clipped into a shape.",
+    "use_when": "Icons next to words, logos, flat illustrations, explainer diagrams — sharp at any size and always in the video's colors.",
+    "steps": [
+      "1. From a file: {\"type\": \"svg\", \"src\": \"assets/media/logo.svg\" (or a URL), \"x\": \"50%\", \"y\": \"50%\", \"width\": 400}. One of width / height is enough.",
+      "2. Inline: \"svg\": \"<svg viewBox='0 0 24 24'><path d='…' fill='currentColor'/></svg>\" — write attributes with single quotes inside the JSON string.",
+      "3. Icon color: \"color\": \"$accent\" replaces currentColor (icon sets like Lucide, Feather, Heroicons use it).",
+      "4. Recolor an illustration: \"colors\": {\"#2b6cb0\": \"$primary\", \"#ffd166\": \"$accent\"} — every color in the file that matches is replaced.",
+      "5. A silhouette: \"fill\": \"$text\" paints every shape one color.",
+      "6. SVG moves and clips like any element: \"in\", \"loop\", \"gsap\", \"clip\": \"circle\".",
+      "7. Icons in a row: same width, x at 30 % / 50 % / 70 %, entrances 0.25 s apart — and a pop sound on each (recipe 04)."
+    ]
+  },
+  "format": "landscape",
+  "fps": 30,
+  "theme": "ocean",
+  "background": "$bg",
+  "overlay": { "grain": 0.04, "vignette": 0.38 },
+  "styles": {
+    "icon": { "type": "svg", "width": 150, "color": "$accent", "in": { "preset": "pop" }, "loop": { "preset": "float", "duration": 2.6 } },
+    "caption": { "type": "text", "fontSize": 30, "fontWeight": 600, "color": "$muted" }
+  },
+  "scenes": [
+    {
+      "id": "icons",
+      "duration": 5,
+      "background": { "base": "$bg", "blobs": ["$primary/35", "$surface"] },
+      "elements": [
+        { "id": "icons-title", "type": "text", "content": "Inline icons, theme colors", "x": "50%", "y": "22%", "fontSize": 64, "fontWeight": 800, "in": "fade-up" },
+        { "id": "icon-play", "style": "icon", "x": "30%", "y": "52%", "in": { "preset": "pop", "delay": 0.4 },
+          "svg": "<svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='10' fill='none' stroke='currentColor' stroke-width='2'/><path d='M10 8l6 4-6 4z' fill='currentColor'/></svg>" },
+        { "id": "icon-heart", "style": "icon", "x": "50%", "y": "52%", "color": "$primary", "in": { "preset": "pop", "delay": 0.65 },
+          "svg": "<svg viewBox='0 0 24 24'><path d='M12 21s-7-4.4-9.5-9A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.5 6C19 16.6 12 21 12 21z' fill='currentColor'/></svg>" },
+        { "id": "icon-bolt", "style": "icon", "x": "70%", "y": "52%", "in": { "preset": "pop", "delay": 0.9 },
+          "svg": "<svg viewBox='0 0 24 24'><path d='M13 2 4 14h7l-1 8 9-12h-7z' fill='currentColor'/></svg>" },
+        { "id": "icons-caption", "style": "caption", "content": "color: \"$accent\" → currentColor", "x": "50%", "y": "78%", "in": { "preset": "fade", "delay": 1.3 } }
+      ]
+    },
+    {
+      "id": "illustration",
+      "duration": 5.5,
+      "transition": { "type": "wipe-right", "duration": 0.6 },
+      "background": { "base": "$bg" },
+      "elements": [
+        { "id": "landscape-art", "type": "svg", "x": "32%", "y": "52%", "width": 760, "in": { "preset": "fade-up", "duration": 0.8 },
+          "svg": "<svg viewBox='0 0 200 120'><rect width='200' height='120' rx='10' fill='#0b1020'/><circle cx='150' cy='34' r='15' fill='#ffd166'/><path d='M0 120 60 42 100 92 132 60 200 120z' fill='#2b6cb0'/><path d='M0 120 38 80 84 120z' fill='#1a365d'/></svg>",
+          "colors": { "#0b1020": "$surface", "#ffd166": "$accent", "#2b6cb0": "$primary", "#1a365d": "$bg" } },
+        { "id": "silhouette", "type": "svg", "x": "76%", "y": "40%", "width": 300, "fill": "$text", "in": { "preset": "pop", "delay": 0.6 },
+          "svg": "<svg viewBox='0 0 24 24'><path d='M12 2c3 0 5 2.4 5 5.3 0 3-2.2 5.2-5 5.2S7 10.3 7 7.3C7 4.4 9 2 12 2zm-8 20c0-4.3 3.6-7.5 8-7.5s8 3.2 8 7.5z' fill='#333'/></svg>" },
+        { "id": "clipped-art", "type": "svg", "x": "76%", "y": "74%", "width": 260, "height": 260, "fit": "cover", "clip": "circle", "in": { "preset": "zoom-in", "delay": 0.9 },
+          "svg": "<svg viewBox='0 0 200 120'><rect width='200' height='120' fill='#0b1020'/><circle cx='150' cy='34' r='15' fill='#ffd166'/><path d='M0 120 60 42 100 92 132 60 200 120z' fill='#2b6cb0'/></svg>",
+          "colors": { "#0b1020": "$surface", "#ffd166": "$accent", "#2b6cb0": "$primary" } }
+      ]
+    }
+  ],
+  "sounds": [
+    { "id": "pop-play", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "icons", "start": 0.4, "volume": 0.5, "duration": 0.5 },
+    { "id": "pop-heart", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "icons", "start": 0.65, "volume": 0.5, "duration": 0.5 },
+    { "id": "pop-bolt", "src": "openverse:2ca2ac61-9ab4-4189-92d9-a369776ccfd9", "scene": "icons", "start": 0.9, "volume": 0.5, "duration": 0.5 },
+    { "id": "swoosh-art", "src": "openverse:7941e04f-2922-460b-845c-260ffe1d6778", "scene": "illustration", "start": 0, "volume": 0.6 },
+    { "id": "chime-clip", "src": "openverse:adb6e260-e493-43fd-a56e-8ceb4f477fe2", "scene": "illustration", "start": 0.9, "volume": 0.6 }
+  ]
+}

@@ -426,6 +426,23 @@ Syntax check of every PHP and JS file of the project (`php -l`, `node --check` w
 
 A video is a list of **scenes** played one after another; each scene draws **elements**. Style comes from four layers: pick a **theme**, give elements **motion presets**, dress the scene (**background**, **camera**, **particles**, **overlay**), and use raw **keyframe animation** for anything else.
 
+### Recipes — learn it step by step
+
+`storage/examples/recipe-*.json` is a cookbook: working videos that each teach one technique, with a `"recipe"` block of numbered steps (the engine ignores it). `php cast seed` puts them in the Studio; an AI reads them with `orphic_recipes`.
+
+| Recipe | Teaches |
+|---|---|
+| 01 · Basics | format, theme tokens, scenes, x / y, entrances, styles |
+| 02 · Text motion | split letter / word / line, stagger, typewriter, counters, pills, gradient text, loops, transitions |
+| 03 · Layout & templates | the nine templates, the 12 × 12 grid (`cell`), `place`, the safe area |
+| 04 · Voice & sound | narration, timeline voices, music from a link with ducking, timed sound effects |
+| 05 · GSAP choreography | multi-step moves on one element, a scene script with targets, labels, staggers |
+| 06 · Media, clip & finish | photo + camera, video trim / speed, `clip` shapes, video inside letters, `clipSize` iris, grade / lens / overlay |
+| 07 · Custom HTML | the `html` element: a UI card with a counting number, a growing bar chart |
+| 08 · SVG art | inline icons in theme colors, recolored illustrations, silhouettes, clipped art |
+| 09 · 3D | the `three` element: a lit object, a ring with an orbiting camera |
+| 10 · A full video | all of it in one portrait reel |
+
 | Level | Keys |
 |---|---|
 | Composition | `id`, `title`, `format` (`landscape` `portrait` `instagram` `square` `pinterest` `ultrawide` `landscape-4k` `landscape-hd`), `width`, `height`, `fps`, `theme` (`midnight` `sunset` `neon` `paper` `ocean` `mono`), `background`, `styles` (named looks), `overlay` (`grain`, `vignette`, `scanlines`, `letterbox`, `tint`), `fonts`, `scenes`, `audio`, `narrator`, `voices`, `sounds` |
@@ -467,6 +484,7 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | `orphic_generate_narration` | Makes the narration voices with edge-tts neural voices |
 | `orphic_search_music` | Searches free music on Openverse (CC0 / Public Domain / CC BY) and lists the library |
 | `orphic_add_music` | Downloads a track and sets it as a composition's background music (looped, faded, ducked) |
+| `orphic_recipes` | The cookbook (start here): step-by-step working recipes 01–10, by id or by topic |
 | `orphic_search_sounds` | Searches free sound effects on Openverse and lists the sound library |
 | `orphic_add_sound` | Downloads a sound effect and places it on a composition's timeline (optionally anchored to a scene) |
 | `orphic_list_renders` | Recent render jobs |

@@ -9,6 +9,8 @@ use Orphic\Store;
  * Resources
  *
  *   orphic://schema                 the composition schema
+ *   orphic://recipes                the cookbook: every recipe with its steps
+ *   orphic://recipes/{id}           one recipe: a working composition + its steps
  *   orphic://compositions/{id}      a saved composition
  */
 class Resources
@@ -20,7 +22,21 @@ class Resources
       'name' => 'schema',
       'title' => 'Orphic composition schema',
       'mimeType' => 'application/json',
+    ], [
+      'uri' => 'orphic://recipes',
+      'name' => 'recipes',
+      'title' => 'Orphic recipes — step-by-step working compositions, from the basics to a full video',
+      'mimeType' => 'application/json',
     ]];
+    foreach (\Orphic\Recipes::all() as $r) {
+      $list[] = [
+        'uri' => 'orphic://recipes/' . $r['id'],
+        'name' => $r['id'],
+        'title' => $r['title'],
+        'description' => $r['teaches'],
+        'mimeType' => 'application/json',
+      ];
+    }
     foreach (Store::all() as $c) {
       $list[] = [
         'uri' => 'orphic://compositions/' . $c['id'],
@@ -36,6 +52,11 @@ class Resources
   public static function templates(): array
   {
     return [[
+      'uriTemplate' => 'orphic://recipes/{id}',
+      'name' => 'recipe',
+      'title' => 'Orphic recipe',
+      'mimeType' => 'application/json',
+    ], [
       'uriTemplate' => 'orphic://compositions/{id}',
       'name' => 'composition',
       'title' => 'Orphic composition',
@@ -47,6 +68,10 @@ class Resources
   {
     if ($uri === 'orphic://schema') {
       $data = Composition::describe();
+    } elseif ($uri === 'orphic://recipes') {
+      $data = \Orphic\Recipes::all();
+    } elseif (preg_match('#^orphic://recipes/([a-z0-9-]+)$#', $uri, $m) && ($r = \Orphic\Recipes::get($m[1]))) {
+      $data = $r;
     } elseif (preg_match('#^orphic://compositions/([a-z0-9-]+)$#', $uri, $m) && ($c = Store::get($m[1]))) {
       $data = $c;
     } else {

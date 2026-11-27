@@ -331,6 +331,92 @@ Fine control, an object or a list of objects:
 
 Properties: any element property — numbers, `"60%"` (like the element), relative `"+=100"`, colors for `fill` / `stroke` / `color` (tokens like `"$accent"` work). Start values are the element's own; GSAP wins over `animation` for the same property. Elements made by a scene `template` have ids such as `<scene>-<template>-1`, but only your own elements can be checked by the server — target those.
 
+## Custom code (`html`)
+
+When the built-in elements are not enough — a UI card, a chart, a table, a code block, magazine typography, CSS effects — write the element yourself in HTML, CSS and JS. It stays **frame-exact**: the code runs in a hidden frame of `width` × `height`; for each frame every CSS animation is set to that moment, and the result is drawn on the canvas (the export waits for each exact frame).
+
+```json
+{ "type": "html", "id": "price", "x": "50%", "y": "50%", "width": 900, "height": 420, "radius": 24, "in": "fade-up",
+  "fonts": ["Space Grotesk"],
+  "html": "<div class='card'><small>PRO PLAN</small><h1><span id='n'>0</span>$</h1><p>per month</p></div>",
+  "css": ".card{height:100%;padding:48px;border-radius:24px;background:linear-gradient(135deg,#1b2340,#0b0f1e);color:#fff;font-family:'Space Grotesk'} h1{font-size:120px;margin:0;animation:pop .7s cubic-bezier(.2,.8,.2,1) both .3s} @keyframes pop{from{transform:scale(.6);opacity:0}}",
+  "js": "orphic.onFrame(t => document.getElementById('n').textContent = Math.min(29, Math.round(t * 20)))" }
+```
+
+| Key | Notes |
+|---|---|
+| `html` | the markup (required) |
+| `css` | styles; `@keyframes` / `animation` / `transition` play from the element `start` (time 0) |
+| `js` | runs once when the video loads; `orphic.onFrame(t => …)` is called for every frame with `t` = seconds since the element start |
+| `width`, `height` | the box (required) — px or `"%"` of the frame |
+| `fonts` | Google Fonts used by the code, e.g. `["Space Grotesk"]` (composition `fonts` are added too) |
+| `radius` | rounded corners of the box |
+
+Everything else of an element still works on the whole box: `x`, `y`, `cell` / `place`, `in`, `out`, `loop`, `animation`, `gsap`.
+
+Rules: animate with CSS or `element.animate()`, or compute from `t` in `orphic.onFrame` — **never** `setTimeout`, `setInterval`, `requestAnimationFrame` or `Date` (they are not seekable; the server refuses them). `<img>` sources are inlined (URLs and `assets/…` paths work); not supported: `::before` / `::after` content, CSS `background-image` URLs, `<video>` inside the code (put a `video` element under the box instead). The code runs inside the Studio page — treat it like code you paste.
+
+## SVG art (`svg`)
+
+Illustrations, icons and logos as vectors — sharp at any size, recoloured with the theme:
+
+```json
+{ "type": "svg", "src": "assets/media/rocket.svg", "x": "50%", "y": "52%", "width": 420, "in": "pop" },
+{ "type": "svg", "svg": "<svg viewBox='0 0 24 24'><path d='M12 2 2 22h20z' fill='currentColor'/></svg>", "x": "20%", "y": "30%", "width": 120, "color": "$accent" },
+{ "type": "svg", "src": "https://example.com/art.svg", "width": 600, "colors": { "#000000": "$text", "#ff5a5f": "$primary" } }
+```
+
+| Key | Notes |
+|---|---|
+| `src` / `svg` | an `.svg` file (URL or `assets/…`), or the markup itself |
+| `width`, `height` | one is enough — the other follows the art |
+| `color` | replaces `currentColor` (most icon sets use it) |
+| `colors` | `{ "<color in the file>": "<new color or $token>" }` |
+| `fill` | one color for everything — a silhouette |
+| `fit` | `contain` (default) · `cover` · `fill` |
+
+It moves like any element (`in`, `out`, `loop`, `animation`, `gsap`, `clip`). Animation inside the file (SMIL / CSS) is not played — use the `html` element for animated vectors.
+
+## Clip (`clip`)
+
+See an `image`, `video`, `html`, `svg`, `three` or `rect` through a shape — or inside the letters of a word:
+
+```json
+{ "type": "image", "src": "assets/media/face.jpg", "x": "50%", "y": "50%", "width": 600, "height": 600, "clip": "circle" },
+{ "type": "video", "src": "…", "width": "100%", "height": "100%", "clip": { "shape": "text", "text": "OCEAN", "fontSize": 360, "fontWeight": 900 } },
+{ "type": "image", "src": "…", "width": 800, "height": 800, "clip": { "shape": "star", "points": 5 }, "animation": { "clipSize": [0, 1], "duration": 1.2, "easing": "easeOutBack" } }
+```
+
+| Shape | Options |
+|---|---|
+| `circle` · `ellipse` | — |
+| `rounded` | `radius` (default 32) |
+| `polygon` | `sides` (regular), or `points: [[x, y], …]` with x / y from 0 to 1 of the box |
+| `star` | `points` (default 5), `inner` (0–1, default 0.45) |
+| `path` | `d` (SVG path data), `viewBox: [w, h]` (default `[100, 100]`) — fitted into the box |
+| `text` | `text`, `fontSize` (default 80 % of the box height), `fontWeight` (900), `fontFamily` (theme display font), `letterSpacing` |
+
+`clipSize` (0 = closed, 1 = full, >1 larger) scales the shape around the centre and can be animated (`animation`, `gsap`) for iris openings and reveals.
+
+## 3D (`three`)
+
+A [Three.js](https://threejs.org) scene drawn frame-exact (r160, loaded from the jsDelivr CDN the first time it is used — needs internet). `setup` is JavaScript that builds the scene once and **returns `t => { … }`**, which places everything for `t` seconds since the element start:
+
+```json
+{ "type": "three", "x": "50%", "y": "50%", "width": 1920, "height": 1080, "in": "fade",
+  "setup": "const m = new THREE.Mesh(new THREE.TorusKnotGeometry(1, .32, 220, 32), new THREE.MeshStandardMaterial({ color: theme.primary, metalness: .6, roughness: .25 })); scene.add(m); return t => { m.rotation.y = t * .8; m.rotation.x = t * .3; camera.position.z = 6 - t * .2; };" }
+```
+
+| Key | Notes |
+|---|---|
+| `setup` | JS with `THREE`, `scene`, `camera` (perspective, at z = 6), `renderer`, `width`, `height`, `theme` (the theme colors) — returns `t => { … }` (required) |
+| `width`, `height` | the 3D canvas (default the whole frame) |
+| `fov` | camera field of view (default 45) |
+| `lights` | `false` = none; otherwise an ambient and a key light are added |
+| `background` | a color, or nothing (transparent: the scene background shows) |
+
+The update must depend on `t` only — no clocks, no `Math.random` (the server refuses them): the export draws frame N again and must get the same picture. The code runs inside the Studio page — treat it like code you paste.
+
 ## Tips for a good-looking video
 
 - One theme, tokens everywhere; repeated looks in `styles`.
