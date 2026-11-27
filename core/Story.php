@@ -5,7 +5,7 @@ namespace Orphic;
 /**
  * Story
  *
- * A script, not a composition: storage/stories/<id>.json holds what the writer wants — title, format, hook (the opening line),
+ * A script, not a composition: storage/stories/<id>.json holds what the writer wants — title, format,
  * voice (male|female), the script, notes for the AI, assets for the whole video, and scenes
  * (title, duration, narration, visual, assets). Nothing here is built automatically: an agent reads it
  * and writes the composition itself (following the recipes). `composition` only links the video made from it.
@@ -69,7 +69,6 @@ class Story
       'title' => (string) ($s['title'] ?? $id),
       'format' => (string) ($s['format'] ?? 'landscape'),
       'voice' => $voice,
-      'hook' => Composition::newlines(trim((string) ($s['hook'] ?? ''))),
       'script' => Composition::newlines((string) ($s['script'] ?? '')),
       'notes' => Composition::newlines((string) ($s['notes'] ?? '')),
       'assets' => self::assets($s['assets'] ?? [], $s['music'] ?? ''),
@@ -83,6 +82,7 @@ class Story
         'id' => Composition::slug($scene['id'] ?? ('scene-' . ($i + 1))),
         'title' => (string) ($scene['title'] ?? ''),
         'duration' => max(1, (float) ($scene['duration'] ?? 0) ?: self::guess($scene['narration'] ?? '')),
+        'hook' => Composition::newlines((string) ($scene['hook'] ?? '')),
         'narration' => Composition::newlines((string) ($scene['narration'] ?? '')),
         'visual' => Composition::newlines((string) ($scene['visual'] ?? '')),
         'assets' => self::assets($scene['assets'] ?? [], $scene['media'] ?? ''),

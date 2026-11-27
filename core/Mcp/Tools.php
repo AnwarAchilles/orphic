@@ -4,6 +4,7 @@ namespace Orphic\Mcp;
 
 use Orphic\Orphic;
 use Orphic\Composition;
+use Orphic\Media;
 use Orphic\Music;
 use Orphic\Render;
 use Orphic\Store;
@@ -38,12 +39,12 @@ class Tools
     $id = ['type' => 'string', 'description' => 'Composition id (slug)'];
     $storySchema = [
       'type' => 'object',
-      'description' => 'A story = a script, not a composition: {id, title, format, voice ("male"|"female"|""), hook (the opening line of the first 1–3 s), script, notes (for the AI), '
+      'description' => 'A story = a script, not a composition: {id, title, format, voice ("male"|"female"|""), script, notes (for the AI), '
         . 'assets: [paths / URLs for the whole video], composition (optional: id of the video you made from it), '
-        . 'scenes: [{id, title, duration, narration (what is said), visual (what is seen), assets: [image / video / audio paths or URLs]}]}',
+        . 'scenes: [{id, title, duration, hook (an attention line for this scene), narration (what is said), visual (what is seen), assets: [image / video / audio paths or URLs]}]}',
       'properties' => [
         'id' => ['type' => 'string'], 'title' => ['type' => 'string'], 'format' => ['type' => 'string', 'enum' => array_keys(Composition::FORMATS)],
-        'voice' => ['type' => 'string', 'enum' => Story::VOICES], 'hook' => ['type' => 'string'], 'script' => ['type' => 'string'], 'notes' => ['type' => 'string'],
+        'voice' => ['type' => 'string', 'enum' => Story::VOICES], 'script' => ['type' => 'string'], 'notes' => ['type' => 'string'],
         'assets' => ['type' => 'array', 'items' => ['type' => 'string']], 'composition' => ['type' => 'string'],
         'scenes' => ['type' => 'array', 'items' => ['type' => 'object']],
       ],
@@ -69,7 +70,7 @@ class Tools
       self::tool('orphic_get_story', 'Get story',
         'Read one story — a script, not a composition. It tells you the intent: format, voice gender, the script, notes for you, '
         . 'assets for the whole video and per scene (title, duration, narration, visual, assets). Nothing is built from it automatically: '
-        . 'read it, pick a recipe (orphic_recipes), then write the composition yourself — open with the hook (on screen and in the voice, within the first 1–3 s), narration from the scenes, a real voice of the asked gender, '
+        . 'read it, pick a recipe (orphic_recipes), then write the composition yourself — narration from the scenes, a real voice of the asked gender, '
         . 'the assets where the writer put them (scene assets in that scene, story assets anywhere fitting: music, logo, b-roll). '
         . 'Save it with orphic_create_composition, then set the story\'s composition to its id (orphic_save_story).',
         ['id' => ['type' => 'string', 'description' => 'Story id']], ['id'], true),
@@ -131,6 +132,20 @@ class Tools
           'duration' => ['type' => 'number', 'description' => 'Cut the sound after this many seconds'],
           'fadeIn' => ['type' => 'number'], 'fadeOut' => ['type' => 'number']],
         ['id', 'sound']),
+      self::tool('orphic_list_assets', 'List assets',
+        'List the files already in Orphic: the user\'s uploads and cached links (assets/media, assets/media/remote), the music library '
+        . '(assets/music) and the sound library (assets/sounds) — each with the src to put in a composition. Check it when the user says '
+        . 'they prepared files, or before uploading something that may already be there.',
+        ['kind' => ['type' => 'string', 'enum' => ['image', 'video', 'audio'], 'description' => 'Only this kind']], [], true),
+      self::tool('orphic_add_asset', 'Add an asset',
+        'Put a file into Orphic and get its src. Either "url" (a direct file link, downloaded now — so a broken link shows at once) or '
+        . '"data" (base64, max 10 MB) with "name" (e.g. "chart.png") for a file you made yourself (an image you generated, a WAV…). '
+        . '"to": media (images, videos, audio — default) | music | sound (the audio libraries). SVG markup needs no upload: use the '
+        . 'svg element with inline "svg".',
+        ['url' => ['type' => 'string', 'description' => 'Direct link to the file'],
+          'data' => ['type' => 'string', 'description' => 'The file as base64 (no data: prefix needed)'],
+          'name' => ['type' => 'string', 'description' => 'File name with extension, for data'],
+          'to' => ['type' => 'string', 'enum' => ['media', 'music', 'sound'], 'default' => 'media']], []),
       self::tool('orphic_list_renders', 'List renders',
         'List recent render jobs and their output files.',
         ['limit' => ['type' => 'integer', 'default' => 10]], [], true),
@@ -314,6 +329,55 @@ class Tools
         $credit = !empty($s['credit']) ? "\nCredit required (CC BY) — put it in the video description or an end card:\n{$s['credit']}" : '';
         return self::ok("Sound \"{$s['id']}\" (" . ($s['title'] ?? $file) . ") placed on \"$id\" at $at.$credit\nStudio: " . self::studio($id),
           ['sound' => $s, 'studio' => self::studio($id)]);
+      })(),
+
+      'orphic_list_assets' => (function () use ($args) {
+        $kind = (string) ($args['kind'] ?? '');
+        $list = array_values(array_filter(Media::library(), fn($a) => $a['folder'] !== 'proxy'));
+        foreach (['music', 'sound'] as $lib) {
+          foreach (Music::library($lib) as $m) {
+            $list[] = ['file' => $m['file'], 'src' => $m['src'], 'kind' => 'audio', 'bytes' => $m['bytes'] ?? null, 'folder' => $lib,
+              'title' => $m['title'] ?? null, 'license' => $m['license'] ?? null, 'credit' => $m['credit'] ?? null];
+          }
+        }
+        $list = array_values(array_filter($list, fn($a) => $kind === '' || $a['kind'] === $kind));
+        $text = $list ? implode("\n", array_map(fn($a) => "- [{$a['folder']}] {$a['kind']} {$a['src']}" . (!empty($a['bytes']) ? ' (' . round($a['bytes'] / 1024) . ' KB)' : ''), $list))
+          : 'No assets yet.';
+        return self::ok($text, ['assets' => $list]);
+      })(),
+
+      'orphic_add_asset' => (function () use ($args) {
+        $to = (string) ($args['to'] ?? 'media') ?: 'media';
+        if (!in_array($to, ['media', 'music', 'sound'], true)) {
+          throw new RpcException(-32602, '"to" must be media, music or sound');
+        }
+        try {
+          if (!empty($args['url'])) {
+            $entry = $to === 'media' ? Media::fetch((string) $args['url']) : Music::import((string) $args['url'], $to);
+          } elseif (!empty($args['data'])) {
+            $name = trim((string) ($args['name'] ?? ''));
+            if ($name === '' || !str_contains($name, '.')) {
+              throw new \InvalidArgumentException('"name" with an extension is needed with "data", e.g. "chart.png"');
+            }
+            $b64 = preg_replace('#^data:[^,]*,#', '', (string) $args['data']);
+            $bytes = base64_decode(preg_replace('/\s+/', '', $b64), true);
+            if ($bytes === false) {
+              throw new \InvalidArgumentException('"data" is not valid base64');
+            }
+            if (strlen($bytes) > 10 * 1048576) {
+              throw new \InvalidArgumentException('The file is larger than 10 MB — put it somewhere online and pass "url"');
+            }
+            $entry = $to === 'media' ? Media::upload($name, $bytes) : Music::upload($name, $bytes, $to);
+          } else {
+            throw new \InvalidArgumentException('Give "url" or "data" + "name"');
+          }
+        } catch (\Throwable $e) {
+          return self::fail('Not added: ' . $e->getMessage());
+        }
+        if (!$entry) {
+          return self::fail('Not added: give a direct http(s) link to the file');
+        }
+        return self::ok("Added: {$entry['src']}" . (isset($entry['kind']) ? " ({$entry['kind']})" : '') . ' — use it as "src" in the composition.', ['asset' => $entry]);
       })(),
 
       'orphic_list_renders' => (function () use ($args) {

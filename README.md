@@ -126,7 +126,7 @@ Open <http://127.0.0.1:8000> (or your public address) — the landing page; the 
 
 ### 4b. Start from a story
 
-The **Story** tab (`/story`) is where a video begins — as a **script**, not a composition. The header holds the title, the format it is for, the voice (male / female — the AI picks the actual voice), the **hook** (the opening line of the first 1–3 seconds, the AI opens the video with it), the script (one paragraph per scene works best), notes for the AI and assets for the whole video (music, logo, footage; local or URL, as many as you like). Each scene has a title, a duration, the narration (what is said), the visual (what is seen) and its own assets. **Script → scenes** splits the script into scenes.
+The **Story** tab (`/story`) is where a video begins — as a **script**, not a composition. The header holds the title, the format it is for, the voice (male / female — the AI picks the actual voice), the script (one paragraph per scene works best), notes for the AI and assets for the whole video (music, logo, footage; local or URL, as many as you like). Each scene has a title, a duration, a **hook** (an attention line), the narration (what is said), the visual (what is seen) and its own assets. **Script → scenes** splits the script into scenes.
 
 Nothing is built from a story automatically. Ask your AI — *“make my story into a video”*: it reads the story through MCP as the brief, picks a recipe, writes the composition itself (using your assets where you put them) and links it back to the story — **Studio →** then opens it. Render it there, and find every result on the **Movies** tab (`/movies`: open, download, delete).
 
@@ -292,8 +292,8 @@ Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, local server) a
  ✓ Local server http://127.0.0.1:8000
 
  MCP endpoint
- ✓ API          Orphic 0.1.0 · 84 ms · FFmpeg on
- ✓ initialize   protocol 2025-06-18 · orphic 0.1.0
+ ✓ API          Orphic 1.0.0 · 84 ms · FFmpeg on
+ ✓ initialize   protocol 2025-06-18 · orphic 1.0.0
  ✓ tools/list   8 tools — schema, list_compositions, …
  ✓ tools/call   orphic_list_compositions → 3 composition(s)
  ✓ resources    4 resource(s)
@@ -486,6 +486,8 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | `orphic_recipes` | The cookbook (start here): step-by-step working recipes 01–10, by id or by topic |
 | `orphic_search_sounds` | Searches free sound effects on Openverse and lists the sound library |
 | `orphic_add_sound` | Downloads a sound effect and places it on a composition's timeline (optionally anchored to a scene) |
+| `orphic_list_assets` | Files already in Orphic (uploads, cached links, music and sound libraries) with their `src` |
+| `orphic_add_asset` | Puts a file into Orphic: a `url` (downloaded now) or base64 `data` + `name` (max 10 MB) — for files the AI made itself; `to` = media / music / sound |
 | `orphic_list_renders` | Recent render jobs |
 
 Resources: `orphic://schema`, `orphic://compositions/{id}`. Prompt: `orphic_storyboard` (topic, duration, format).
@@ -954,7 +956,7 @@ These integrations are not part of the initial core scope.
 
 ### Project Status
 
-**Status: Ready to use (v0.1.0)**
+**Status: Ready to use (v1.0.0) — see [CHANGELOG.md](CHANGELOG.md)**
 
 The foundation is in place: the Studio, the deterministic canvas engine, export through FFmpeg, and the MCP server. The engine draws on a canvas today; DOM/SVG elements are next.
 

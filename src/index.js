@@ -3141,7 +3141,7 @@ function bootStory() {
   const guess = (t) => (words(t) ? Math.max(3, Math.round((words(t) / 2.5 + 1.2) * 10) / 10) : 4);
 
   function blank() {
-    return { id: '', title: '', format: 'landscape', voice: '', hook: '', script: '', notes: '', assets: [], scenes: [] };
+    return { id: '', title: '', format: 'landscape', voice: '', script: '', notes: '', assets: [], scenes: [] };
   }
 
   /** An editable list of assets (local path or URL), for the story or one scene. */
@@ -3183,7 +3183,6 @@ function bootStory() {
     $('#story-id').value = s.id;
     $('#story-format').innerHTML = options(Object.entries(Orphic.FORMATS).map(([k, f]) => [k, `${k} — ${f[0]}×${f[1]} · ${f[3]}`]), s.format);
     $('#story-voice').value = s.voice || '';
-    $('#story-hook').value = s.hook || '';
     $('#story-script').value = s.script || '';
     $('#story-notes').value = s.notes || '';
     paintAssets();
@@ -3228,6 +3227,7 @@ function bootStory() {
           </span>
         </header>
         <div class="story-scene-body">
+          <label class="field"><span class="muted">Hook — what grabs attention</span><textarea data-k="hook" rows="2">${esc(x.hook || '')}</textarea></label>
           <label class="field"><span class="muted">Narration — what is said</span><textarea data-k="narration" rows="2">${esc(x.narration || '')}</textarea></label>
           <label class="field"><span class="muted">Visual — what is seen</span><textarea data-k="visual" rows="2">${esc(x.visual || '')}</textarea></label>
           <div class="field wide-field"><span class="muted">Assets for this scene (local or URL)</span><div class="story-assets">${assetRows(x.assets)}</div></div>
@@ -3243,7 +3243,6 @@ function bootStory() {
     s.id = Orphic.slug($('#story-id').value.trim() || s.title || 'story');
     s.format = $('#story-format').value;
     s.voice = $('#story-voice').value;
-    s.hook = $('#story-hook').value.trim();
     s.script = $('#story-script').value;
     s.notes = $('#story-notes').value;
     s.assets = readAssets($('#story-assets'));
@@ -3320,7 +3319,7 @@ function bootStory() {
   $('#story-add').addEventListener('click', () => {
     if (!S.story) return;
     read();
-    S.story.scenes.push({ id: `scene-${S.story.scenes.length + 1}`, title: '', narration: '', visual: '', assets: [], duration: '' });
+    S.story.scenes.push({ id: `scene-${S.story.scenes.length + 1}`, title: '', hook: '', narration: '', visual: '', assets: [], duration: '' });
     paintScenes();
     dirty();
   });
@@ -3330,7 +3329,7 @@ function bootStory() {
     const parts = S.story.script.split(/\n\s*\n|\n(?=\S)/).map((p) => p.trim()).filter(Boolean);
     if (!parts.length) return say('Write the script first — one paragraph per scene.', 'warn');
     if (S.story.scenes.length && !(await UI.confirm(`The ${S.story.scenes.length} scene(s) are replaced with ${parts.length} from the script.`, { title: 'Replace the scenes?', ok: 'Replace' }))) return;
-    S.story.scenes = parts.map((p, i) => ({ id: `scene-${i + 1}`, title: '', narration: p, visual: '', assets: [], duration: '' }));
+    S.story.scenes = parts.map((p, i) => ({ id: `scene-${i + 1}`, title: '', hook: '', narration: p, visual: '', assets: [], duration: '' }));
     paintScenes();
     dirty();
     say(`${parts.length} scene(s) from the script — add titles, visuals and assets, then <b>Save</b>.`);
