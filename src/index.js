@@ -93,7 +93,8 @@ const UI = {
   },
 
   async press(button, fn, ...args) {
-    if (!button || button.dataset.loading) return undefined;
+    if (!button) return fn(...args); // no button (e.g. e.currentTarget read after an await): still do the work
+    if (button.dataset.loading) return undefined;
     button.dataset.loading = '1';
     button.disabled = true;
     try {
@@ -331,12 +332,13 @@ const Cleanup = {
           total();
         });
         body.querySelector('[data-act="delete"]').addEventListener('click', async (e) => {
+          const button = e.currentTarget; // gone after the first await
           const p = picked();
           const bytes = p.reduce((s, x) => s + x.bytes, 0);
           if (!p.length || !(await UI.confirm(`${p.length} file(s), ${UI.size(bytes)}. This cannot be undone.`, { title: 'Delete these files?', ok: 'Delete', danger: true }))) return;
           let done = 0;
           const errors = [];
-          await UI.press(e.currentTarget, async () => {
+          await UI.press(button, async () => {
             for (const x of p) {
               try { await Cleanup.remove(x); done++; } catch (err) { errors.push(`${x.file}: ${err.message}`); }
             }
@@ -3019,8 +3021,9 @@ function bootStory() {
     location.href = 'studio';
   });
   $('#story-delete').addEventListener('click', async (e) => {
+    const button = e.currentTarget; // gone after the first await
     if (!S.story || !S.story.id || !(await UI.confirm(`"${S.story.title || S.story.id}" — its composition stays.`, { title: 'Delete this story?', ok: 'Delete', danger: true }))) return;
-    await UI.press(e.currentTarget, () => api(`story?id=${encodeURIComponent(S.story.id)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn')));
+    await UI.press(button, () => api(`story?id=${encodeURIComponent(S.story.id)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn')));
     S.story = null;
     dirty(false);
     fill();
