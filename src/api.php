@@ -198,6 +198,9 @@ Exura::module('POST', 'api/assets', function () {
 
 Exura::module('DELETE', 'api/assets', fn() => ['data' => ['removed' => Media::remove((string) ($_GET['src'] ?? Exura::method('src', '')))]]);
 
+// add from a link: {url} → downloaded once into dist/assets/media/remote/
+Exura::module('POST', 'api/assets/url', fn() => ['data' => Media::fetch((string) Exura::method('url', ''))]);
+
 /*
  * M U S I C  &  S O U N D  —  free background music and sound effects (Openverse: CC0 / Public Domain / CC BY)
  * and their local libraries; `kind` = music (default, dist/assets/music) | sound (dist/assets/sounds)
@@ -210,6 +213,21 @@ Exura::module('GET', 'api/music/search', fn() => ['data' => Music::search(
 Exura::module('GET', 'api/music', fn() => ['data' => Music::library($kind())]);
 
 Exura::module('POST', 'api/music/download', fn() => ['data' => Music::download((string) Exura::method('id', ''), $kind())]);
+
+// your own file into the library: raw body, ?name=&kind=
+Exura::module('POST', 'api/music/upload', function () {
+  Exura::configure(['mode' => 'production']); // never echo the uploaded bytes back
+  return ['data' => Music::upload((string) ($_GET['name'] ?? 'audio'), (string) file_get_contents('php://input'), (string) ($_GET['kind'] ?? 'music') ?: 'music')];
+});
+
+// add from a link: {src: "https://…/x.mp3" | "openverse:<id>", kind} → the library
+Exura::module('POST', 'api/music/import', function () use ($kind) {
+  $entry = Music::import((string) Exura::method('src', ''), $kind());
+  if (!$entry) {
+    Exura::return(['error' => ['message' => 'Paste a direct audio link (https://…mp3) or openverse:<id>']], 422);
+  }
+  return ['data' => $entry];
+});
 
 // put a library track on a composition as its background music: {composition, file, volume, duck, fadeIn, fadeOut, loop}
 Exura::module('POST', 'api/music/use', function () {

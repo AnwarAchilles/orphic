@@ -192,6 +192,22 @@ class Media
       'format' => $ext, 'folder' => 'uploads', 'remote' => false];
   }
 
+  /** Fetch a URL into the library (dist/assets/media/remote/, once) — the same copy a composition src uses. */
+  public static function fetch(string $url): array
+  {
+    $url = trim($url);
+    if (!preg_match('#^https?://#i', $url)) {
+      throw new \InvalidArgumentException('Paste a link that starts with http:// or https://');
+    }
+    $file = self::local($url);
+    if (!$file || !self::kind($file)) {
+      throw new \RuntimeException("$url is not a downloadable image, video or audio file (use a direct link, not a web page)");
+    }
+    return ['file' => basename($file), 'src' => 'assets/media/remote/' . basename($file), 'url' => $url, 'kind' => self::kind($file),
+      'bytes' => filesize($file), 'time' => filemtime($file), 'format' => strtolower(pathinfo($file, PATHINFO_EXTENSION)),
+      'folder' => 'remote', 'remote' => true];
+  }
+
   /** Delete a library file (src relative to dist/, inside assets/media/). */
   public static function remove(string $src): bool
   {

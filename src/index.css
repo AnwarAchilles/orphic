@@ -137,6 +137,8 @@ exura-story-page, exura-movies-page { display: contents; }
 .bar-spacer { flex: 1; }
 /* a page's composition picker: the top of its left (or right) panel */
 .side-pick { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.side-save { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.side-save > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-pick > span { display: flex; align-items: center; gap: 8px; }
 .side-pick .chip { margin-left: 0; }
 .side-pick .library select { width: 100%; flex: 1; }
@@ -331,6 +333,13 @@ main { animation: rise .25s var(--ease); }
 .search-box > .bx { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .music-search input[type="search"] { width: 100%; height: 32px; padding-left: 32px; }
 .music-search select { width: auto; height: 32px; }
+.add-bar { display: flex; gap: 8px; align-items: center; padding: 10px 14px 0; }
+.add-bar input { width: 100%; height: 32px; padding-left: 32px; box-sizing: border-box; }
+.preview-box { display: grid; place-items: center; background: #000; border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 10px; }
+.preview-media { display: block; max-width: 100%; max-height: 62vh; }
+audio.preview-media { width: 100%; background: transparent; }
+.preview-src { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal.wide:has(.preview-box) { width: min(900px, 100%); }
 .moods { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; }
 .moods button { height: 26px; padding: 0 11px; background: transparent; color: var(--muted); font-size: .76rem; }
 .moods button:hover { color: var(--primary); border-color: var(--primary-line); background: transparent; }
@@ -460,7 +469,7 @@ main { animation: rise .25s var(--ease); }
 
 /* ── Studio editor: Form | JSON ── */
 .editor .panel-head .segmented button { height: 28px; padding: 0 12px; gap: 6px; }
-.editor[data-mode="form"] #source, .editor[data-mode="form"] .json-only { display: none; }
+.editor[data-mode="form"] #source, .editor[data-mode="form"] .json-only, .editor[data-mode="form"] .ace-host { display: none; }
 .editor[data-mode="json"] .form-view { display: none; }
 .form-view { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .fsec { padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -643,3 +652,29 @@ body[data-page="home"] #app-bar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .home-title span, .rise, .home-feat.rise { opacity: 1; transform: none; filter: none; animation: none; }
 }
+
+/* Voice page: the timeline strip (scenes as blocks, every voice as a clip where it is heard) */
+.voice-strip { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.vs-scenes, .vs-lane { position: relative; height: 26px; }
+.vs-scene { position: absolute; top: 0; bottom: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--surface-3); box-sizing: border-box; overflow: hidden; }
+.vs-scene span { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .7rem; color: var(--muted); }
+.vs-clip { position: absolute; top: 2px; bottom: 2px; min-width: 6px; height: auto; padding: 0 6px; border: 1px solid var(--primary); border-radius: 4px; background: var(--primary-soft); color: var(--text); font-size: .68rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.vs-clip.scene { border-style: dashed; background: transparent; color: var(--muted); }
+.vs-clip:hover { background: var(--primary); color: #fff; }
+.vs-scale { display: flex; justify-content: space-between; }
+.scene-voices > summary { cursor: pointer; list-style: none; margin-top: 12px; }
+.scene-voices > summary::before { content: '▸ '; }
+.scene-voices[open] > summary::before { content: '▾ '; }
+.scene-voices[open] > .scene-card { margin-top: 10px; }
+#scene-list .list-title button { margin-left: 8px; vertical-align: middle; }
+
+/* Studio JSON editor (Ace over #source): the Orphic dark ladder */
+.ace-host { flex: 1; min-height: 0; width: 100%; }
+.ace-host.ace_editor, .ace-host .ace_gutter { background: transparent; }
+.ace-host .ace_gutter { color: #4a4f5a; }
+.ace-host .ace_gutter-active-line, .ace-host .ace_marker-layer .ace_active-line { background: #ffffff08; }
+.ace-host .ace_cursor { color: var(--primary); }
+.ace-host .ace_marker-layer .ace_selection { background: #5DA6E033; }
+.ace-host .ace_variable { color: #8fc3ee; }
+.ace-host .ace_string { color: #b5d99c; }
+.ace-host .ace_constant.ace_numeric, .ace-host .ace_constant.ace_language { color: #f0b37e; }

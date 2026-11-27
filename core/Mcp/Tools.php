@@ -38,12 +38,12 @@ class Tools
     $id = ['type' => 'string', 'description' => 'Composition id (slug)'];
     $storySchema = [
       'type' => 'object',
-      'description' => 'A story = a script, not a composition: {id, title, format, voice ("male"|"female"|""), script, notes (for the AI), '
+      'description' => 'A story = a script, not a composition: {id, title, format, voice ("male"|"female"|""), hook (the opening line of the first 1–3 s), script, notes (for the AI), '
         . 'assets: [paths / URLs for the whole video], composition (optional: id of the video you made from it), '
         . 'scenes: [{id, title, duration, narration (what is said), visual (what is seen), assets: [image / video / audio paths or URLs]}]}',
       'properties' => [
         'id' => ['type' => 'string'], 'title' => ['type' => 'string'], 'format' => ['type' => 'string', 'enum' => array_keys(Composition::FORMATS)],
-        'voice' => ['type' => 'string', 'enum' => Story::VOICES], 'script' => ['type' => 'string'], 'notes' => ['type' => 'string'],
+        'voice' => ['type' => 'string', 'enum' => Story::VOICES], 'hook' => ['type' => 'string'], 'script' => ['type' => 'string'], 'notes' => ['type' => 'string'],
         'assets' => ['type' => 'array', 'items' => ['type' => 'string']], 'composition' => ['type' => 'string'],
         'scenes' => ['type' => 'array', 'items' => ['type' => 'object']],
       ],
@@ -69,7 +69,7 @@ class Tools
       self::tool('orphic_get_story', 'Get story',
         'Read one story — a script, not a composition. It tells you the intent: format, voice gender, the script, notes for you, '
         . 'assets for the whole video and per scene (title, duration, narration, visual, assets). Nothing is built from it automatically: '
-        . 'read it, pick a recipe (orphic_recipes), then write the composition yourself — narration from the scenes, a real voice of the asked gender, '
+        . 'read it, pick a recipe (orphic_recipes), then write the composition yourself — open with the hook (on screen and in the voice, within the first 1–3 s), narration from the scenes, a real voice of the asked gender, '
         . 'the assets where the writer put them (scene assets in that scene, story assets anywhere fitting: music, logo, b-roll). '
         . 'Save it with orphic_create_composition, then set the story\'s composition to its id (orphic_save_story).',
         ['id' => ['type' => 'string', 'description' => 'Story id']], ['id'], true),
@@ -103,8 +103,8 @@ class Tools
         ['id' => $id, 'all' => ['type' => 'boolean', 'default' => false, 'description' => 'Also regenerate voices that are up to date']],
         ['id']),
       self::tool('orphic_search_music', 'Search free music',
-        'Search free background music on Openverse (CC0, Public Domain or CC BY — usable in videos). Query with a mood or genre in English, '
-        . 'e.g. "calm piano", "upbeat corporate", "lofi", "cinematic". Also lists the local music library.',
+        'Fallback when you have no direct link: search free background music on Openverse (CC0, Public Domain or CC BY). Prefer putting a direct audio URL in "audio" yourself. Query with a mood or genre in English, '
+        . 'e.g. "calm piano", "upbeat corporate", "lofi", "cinematic". Also lists the local music library (incl. files the user uploaded for you).',
         ['query' => ['type' => 'string'], 'page' => ['type' => 'integer', 'default' => 1],
           'length' => ['type' => 'string', 'enum' => ['short', 'medium', 'long'], 'description' => 'short < 30 s, medium, long > 10 min']],
         [], true),
@@ -116,8 +116,8 @@ class Tools
           'fadeIn' => ['type' => 'number', 'default' => 1.5], 'fadeOut' => ['type' => 'number', 'default' => 2.5], 'loop' => ['type' => 'boolean', 'default' => true]],
         ['id', 'track']),
       self::tool('orphic_search_sounds', 'Search free sound effects',
-        'Search free sound effects on Openverse (CC0, Public Domain or CC BY): whoosh, click, pop, swoosh, ding, impact, typing, applause… '
-        . 'Query in English. Also lists the local sound library (dist/assets/sounds).',
+        'Fallback when you have no direct link: search free sound effects on Openverse (CC0, Public Domain or CC BY): whoosh, click, pop, swoosh, ding, impact, typing, applause… '
+        . 'Query in English. Also lists the local sound library (dist/assets/sounds, incl. uploads by the user). A direct URL in "sounds" works without this.',
         ['query' => ['type' => 'string'], 'page' => ['type' => 'integer', 'default' => 1],
           'length' => ['type' => 'string', 'enum' => ['short', 'medium', 'long'], 'description' => 'short < 30 s (most effects)']],
         [], true),

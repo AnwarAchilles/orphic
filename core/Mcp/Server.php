@@ -128,11 +128,14 @@ class Server
         . '(orphic_recipes with its id) and follow its steps and patterns. Mix techniques from several recipes so videos do not all look alike. '
         . 'Call orphic_schema for the full format, then orphic_create_composition to save one. Preview it in the Studio at the '
         . 'returned URL; the user exports it there with the Render video button (MP4, WebM, MOV, GIF or PNG frames). '
-        . 'Finish every video with sound, without being asked: background music in "audio" (orphic_search_music → orphic_add_music), '
-        . 'sound effects in "sounds" at the moments that need them — whooshes on transitions, pops and clicks on entrances, a hit on the key line '
-        . '(orphic_search_sounds → orphic_add_sound) — and a voice-over when it helps ("narration" per scene or "voices" at exact times, then '
-        . 'orphic_generate_narration). A src may simply be a link: a direct audio URL from anywhere (NCS, a CDN, the user\'s server…) or '
-        . '"openverse:<id>"; on save it is downloaded into the Music / Sound library. Images and videos also take URLs. '
+        . 'Media: fetch it yourself by URL first. Every src (image, video, audio, sound) may simply be a direct link to a file you found '
+        . '(a CDN, Pexels/Pixabay/Wikimedia file URLs, NCS, the user\'s server…): images and videos are cached on first use, audio links '
+        . 'are downloaded into the Music / Sound library on save. "openverse:<id>" also works. Use the local libraries (assets/media, '
+        . 'assets/music, assets/sounds — listed by orphic_search_music / orphic_search_sounds, uploaded by the user on the Assets / Music / '
+        . 'Sound pages) only when the user put something there for you, or when you cannot get a file by URL. '
+        . 'Finish every video with sound, without being asked: background music in "audio", sound effects in "sounds" at the moments that '
+        . 'need them — whooshes on transitions, pops and clicks on entrances, a hit on the key line — and a voice-over when it helps: '
+        . '"voices" on the timeline at exact times (free across scenes; preferred) or "narration" per scene, then orphic_generate_narration. '
         . 'Which media may be used is the user\'s responsibility, not Orphic\'s.',
     ];
   }

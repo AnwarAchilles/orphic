@@ -176,6 +176,32 @@ class Music
     return @unlink($path) || !is_file($path);
   }
 
+  /** Save an uploaded audio file (raw bytes) into a library (dist/assets/music or sounds), never overwriting. */
+  public static function upload(string $name, string $bytes, string $kind = 'music'): array
+  {
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if (!in_array($ext, self::EXTENSIONS, true)) {
+      throw new \InvalidArgumentException("Unsupported file type .$ext (audio only: " . implode(', ', self::EXTENSIONS) . ')');
+    }
+    if (strlen($bytes) < 256) {
+      throw new \InvalidArgumentException('The file arrived empty (too large for the server?)');
+    }
+    $dir = self::dir($kind);
+    $base = substr(Composition::slug(pathinfo($name, PATHINFO_FILENAME)) ?: 'audio', 0, 56);
+    $file = "$base.$ext";
+    for ($n = 2; is_file("$dir/$file"); $n++) {
+      $file = "$base-$n.$ext";
+    }
+    file_put_contents("$dir/$file", $bytes);
+    $folder = self::kind($kind)['folder'];
+    $entry = ['file' => $file, 'src' => "$folder/$file", 'bytes' => strlen($bytes), 'added' => date('c'),
+      'id' => null, 'title' => pathinfo($name, PATHINFO_FILENAME), 'creator' => '', 'license' => 'your own file', 'credit' => null];
+    $meta = self::meta($kind);
+    $meta[$file] = $entry;
+    self::saveMeta($meta, $kind);
+    return $entry;
+  }
+
   /**
    * Bring an outside audio `src` into a library, so a composition can just name a link:
    *   "openverse:<id>"   downloaded from Openverse (title, creator, license kept)

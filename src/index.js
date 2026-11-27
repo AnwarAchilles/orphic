@@ -41,7 +41,7 @@ const Keep = {
     }
     return linked || this.read('composition', localStorage);
   },
-  use(id) { if (id) this.write('composition', id, localStorage); },
+  use(id) { if (id) this.write('composition', id, localStorage); if (typeof UI !== 'undefined') setTimeout(() => UI.pickers()); },
 
   /** An API answer kept for `ms` in this tab; drop(key) after a change forces a fresh one. */
   async fresh(key, fetch, ms = 15000) {
@@ -192,6 +192,154 @@ const UI = {
   },
   choose(title, choices, current) {
     return UI.modal({ title, choices, current });
+  },
+
+  /* P R E V I E W — any asset (path under dist/ or URL) in a modal player, with a link to open it in a new tab */
+  preview(src, title = '') {
+    const ext = String(src).split(/[?#]/)[0].split('.').pop().toLowerCase();
+    const type = (['mp3', 'ogg', 'oga', 'opus', 'wav', 'm4a', 'aac', 'flac'].includes(ext) ? 'audio'
+      : ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv'].includes(ext) ? 'video' : 'image');
+    const url = UI.esc(src);
+    const player = type === 'audio' ? `<audio class="preview-media" src="${url}" controls autoplay></audio>`
+      : type === 'video' ? `<video class="preview-media" src="${url}" controls autoplay playsinline></video>`
+        : `<img class="preview-media" src="${url}" alt="">`;
+    return UI.modal({
+      title: title || String(src).split('/').pop(), wide: type !== 'audio', ok: '', cancel: 'Close',
+      html: `<div class="preview-box">${player}</div>
+        <div class="row small"><code class="preview-src">${url}</code>
+        <a href="${url}" target="_blank" rel="noopener">Open in a new tab <i class='bx bx-link-external'></i></a></div>`,
+    }).then((r) => { document.querySelectorAll('.preview-media').forEach((m) => m.pause && m.pause()); return r; });
+  },
+
+  /* P I C K E R — every page's composition <select aria-label="Composition"> (inside .side-pick) gets the Studio
+   * look: the select stays (hidden) and keeps each page's own logic; the card shows the open composition and a
+   * search modal picks another (sets the value + fires "change"). Labels follow the select and Keep.use(). */
+  pickMeta(id) {
+    const cached = Keep.read('cache.compositions');
+    const c = cached && Array.isArray(cached.data) ? cached.data.find((x) => x.id === id) : null;
+    return c ? [c.width && c.height ? `${c.width}×${c.height}` : '', c.fps ? `${c.fps} fps` : '',
+      c.duration ? `${Math.round(c.duration * 10) / 10}s` : '', c.scenes != null ? `${c.scenes} scenes` : ''].filter(Boolean).join(' · ') : '';
+  },
+  pickers() {
+    document.querySelectorAll('.side-pick select[aria-label="Composition"]').forEach((select) => {
+      let card = select.nextElementSibling;
+      if (!card || !card.classList.contains('comp-pick')) {
+        select.hidden = true;
+        card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'comp-pick';
+        card.title = 'Switch composition';
+        card.addEventListener('click', () => UI.pickFrom(select));
+        select.after(card);
+      }
+      const option = select.selectedOptions[0];
+      const title = option && option.value ? option.textContent : (option ? option.textContent : '…');
+      const html = `<span class="comp-pick-text"><span class="muted small">Composition</span><b>${UI.esc(title)}</b><span class="faint small">${UI.esc(UI.pickMeta(select.value))}</span></span><i class='bx bx-chevron-down'></i>`;
+      if (card.innerHTML !== html) card.innerHTML = html;
+      card.disabled = select.disabled || !select.options.length || !select.value;
+    });
+  },
+  pickFrom(select) {
+    const rows = [...select.options].filter((o) => o.value);
+    return UI.modal({
+      title: 'Compositions', wide: true, cancel: 'Close', ok: null,
+      render: (body, close) => {
+        body.innerHTML = `<div class="comp-tools"><div class="search-box"><i class='bx bx-search'></i><input type="search" placeholder="Search by title or id…" aria-label="Search"></div></div><div class="comp-list"></div>`;
+        const list = body.querySelector('.comp-list');
+        const search = body.querySelector('input');
+        const paint = () => {
+          const q = search.value.trim().toLowerCase();
+          const shown = rows.filter((o) => !q || `${o.textContent} ${o.value}`.toLowerCase().includes(q));
+          list.innerHTML = shown.length ? shown.map((o) => `
+            <div class="comp-row${o.value === select.value ? ' on' : ''}">
+              <button type="button" class="comp-open" data-open="${UI.esc(o.value)}"><b>${UI.esc(o.textContent)}</b>
+                <span class="faint small">${UI.esc(o.value)}${UI.pickMeta(o.value) ? ` · ${UI.esc(UI.pickMeta(o.value))}` : ''}</span></button>
+              ${o.value === select.value ? '<span class="chip ready">open</span>' : ''}
+            </div>`).join('') : UI.empty(q ? 'Nothing matches.' : 'No compositions yet — make one in the Studio.', 'bx-movie');
+        };
+        search.addEventListener('input', paint);
+        list.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-open]');
+          if (!b) return;
+          close();
+          if (b.dataset.open === select.value) return;
+          select.value = b.dataset.open;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        paint();
+      },
+    });
+  },
+
+  /* C O D E — the JSON editor: Ace (ace-builds 1.32.6, jsDelivr, version locked) over a <textarea>, loaded on first
+   * use. The textarea stays the source: Ace writes into it on every change, and code that sets textarea.value /
+   * focus() / setSelectionRange() reaches Ace. Without the CDN (offline) the plain textarea keeps working. */
+  ACE: 'https://cdn.jsdelivr.net/npm/ace-builds@1.32.6/src-min-noconflict/',
+  code(area, { onApply } = {}) {
+    if (area.ace || area.aceLoading) return area.aceLoading || Promise.resolve(area.ace);
+    const load = () => new Promise((resolve, reject) => {
+      if (window.ace) return resolve(window.ace);
+      const s = document.createElement('script');
+      s.src = `${UI.ACE}ace.js`;
+      s.onload = () => resolve(window.ace);
+      s.onerror = () => reject(new Error('Ace did not load'));
+      document.head.appendChild(s);
+    });
+    area.aceLoading = load().then((ace) => {
+      ace.config.set('basePath', UI.ACE);
+      const host = document.createElement('div');
+      host.className = 'ace-host';
+      area.after(host);
+      const ed = ace.edit(host, {
+        mode: 'ace/mode/json', theme: 'ace/theme/tomorrow_night', tabSize: 2, useSoftTabs: true, showPrintMargin: false,
+        fontSize: '12.5px', fontFamily: 'var(--font-code), monospace', wrap: false, foldStyle: 'markbeginend',
+        highlightActiveLine: true, scrollPastEnd: 0.3,
+      });
+      const proto = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+      let syncing = false;
+      ed.session.setValue(proto.get.call(area));
+      ed.session.on('change', () => {
+        if (syncing) return;
+        proto.set.call(area, ed.getValue());
+        area.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      // code that writes the textarea updates Ace (keeping the cursor line when it can)
+      Object.defineProperty(area, 'value', {
+        configurable: true,
+        get: () => proto.get.call(area),
+        set: (v) => {
+          proto.set.call(area, v);
+          if (ed.getValue() === v) return;
+          syncing = true;
+          const at = ed.getCursorPosition();
+          ed.session.setValue(v);
+          ed.moveCursorToPosition(at);
+          syncing = false;
+        },
+      });
+      area.focus = () => ed.focus();
+      area.setSelectionRange = (a) => {
+        const p = ed.session.doc.indexToPosition(a, 0);
+        ed.gotoLine(p.row + 1, p.column, false);
+        ed.scrollToLine(Math.max(0, p.row - 4), false, false, () => {});
+      };
+      ed.commands.addCommand({ name: 'apply', bindKey: { win: 'Ctrl-Enter', mac: 'Cmd-Enter' }, exec: () => onApply && onApply() });
+      ed.commands.removeCommand('gotoline'); // Ctrl+L stays the browser's
+      area.hidden = true;
+      area.ace = ed;
+      return ed;
+    }).catch((e) => { area.aceLoading = null; console.warn(e.message); return null; });
+    return area.aceLoading;
+  },
+
+  /* U P L O A D — send one File as a raw body to an api route (…?name= added); returns the data */
+  async upload(route, file) {
+    const res = await fetch(`api/${route}${route.includes('?') ? '&' : '?'}name=${encodeURIComponent(file.name)}`, {
+      method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.error) throw new Error((json.error && json.error.message) || `HTTP ${res.status}`);
+    return json.data;
   },
 
   loading: 0,
@@ -1019,6 +1167,7 @@ function bootStudio() {
       panel.dataset.mode = mode;
       document.querySelectorAll('#editor-mode [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
       if (mode === 'form') paint();
+      else UI.code($('#source'), { onApply: () => editor.apply() }).then((ed) => ed && ed.resize());
     }
 
     async function commit(change, message, focus) {
@@ -1736,6 +1885,7 @@ function bootNarrator() {
     N.vstatus = await Promise.all(c.voices.map(status));
     c.scenes.forEach((_, i) => paintCard(i));
     c.voices.forEach((_, k) => paintVoice(k));
+    paintStrip();
     summary.paint();
   }
 
@@ -1745,9 +1895,43 @@ function bootNarrator() {
   const anchorOptions = (current) => UI.options([['', 'start of the video'],
     ...N.raw.scenes.map((s, i) => [String(s.id ?? `scene-${i + 1}`), `scene ${i + 1} · ${s.id ?? `scene-${i + 1}`}`])], current ?? '');
 
+  /** Where a voice sits and how long it is (s): file length when made, else an estimate from its words. */
+  function spanOf(n, c, at) {
+    const text = String((n && n.text) || '').trim();
+    const v = Orphic.voiceOf(n || { text: '' }, c.narrator);
+    const seconds = n && n.src && n.length ? Number(n.length) : (text ? text.split(/\s+/).length : 0) / WORDS_PER_SECOND / (v.rate || 1);
+    return { at, seconds };
+  }
+
+  /** The strip on top: scenes as blocks, every voice (scene and timeline) as a clip at the time it is heard. */
+  function paintStrip() {
+    const box = $('#voice-strip');
+    if (!box || !N.raw) return;
+    const c = normalized();
+    const total = Math.max(c.duration, 0.1);
+    const starts = Orphic.sceneStarts(c);
+    const pct = (t) => `${Math.max(0, Math.min(t / total, 1)) * 100}%`;
+    const blocks = c.scenes.map((s, i) => `<div class="vs-scene" style="left:${pct(starts[s.id] || 0)};width:${pct(s.duration)}" title="${esc(s.id)}"><span>${i + 1}</span></div>`).join('');
+    const clips = [
+      ...c.scenes.map((s, i) => (s.narration && String(s.narration.text || '').trim()
+        ? { kind: 'scene', key: i, label: s.id, ...spanOf(s.narration, c, (starts[s.id] || 0) + Orphic.voiceOf(s.narration, c.narrator).delay) } : null)),
+      ...c.voices.map((v, k) => ({ kind: 'voice', key: k, label: v.id, ...spanOf(v, c, Orphic.timeAt(v, starts)) })),
+    ].filter(Boolean);
+    box.innerHTML = `<div class="vs-scenes">${blocks}</div>
+      <div class="vs-lane">${clips.map((x) => `<button class="vs-clip ${x.kind}" data-go="${x.kind}:${x.key}" style="left:${pct(x.at)};width:${pct(Math.max(x.seconds, 0.4))}"
+        title="${esc(x.label)} · ${x.at.toFixed(1)}s → ${(x.at + x.seconds).toFixed(1)}s">${esc(x.label)}</button>`).join('')}</div>
+      <div class="vs-scale small faint"><span>0s</span><span>${total.toFixed(1)}s</span></div>`;
+  }
+
   function cards() {
     const list = $('#scene-list');
-    const voices = (N.raw.voices || []).map((v, k) => `
+    const c = normalized();
+    const starts = Orphic.sceneStarts(c);
+    // timeline voices first, in the order they are heard (data-voice keeps the index in N.raw.voices)
+    const order = (N.raw.voices || []).map((v, k) => [k, Orphic.timeAt(c.voices[k] || v, starts)]).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+    const voices = order.map((k) => {
+      const v = N.raw.voices[k];
+      return `
       <article class="scene-card voice-card" data-voice="${k}">
         <header>
           <span class="scene-no"><i class='bx bx-microphone'></i></span>
@@ -1765,16 +1949,19 @@ function bootNarrator() {
             <button button="sm" data-generate title="Make this voice">Generate</button>
           </div>
         </footer>
-      </article>`).join('');
-    list.innerHTML = `<div class="list-title">Per scene · starts ${esc(narratorOf().delay)} s after its scene</div>` + (N.raw.scenes.map((s, i) => `
+      </article>`;
+    }).join('');
+    const sceneText = (s) => (s.narration ? (typeof s.narration === 'string' ? s.narration : s.narration.text || '') : '');
+    const scenes = N.raw.scenes.map((s, i) => `
       <article class="scene-card" data-index="${i}">
         <header>
           <span class="scene-no">${i + 1}</span>
           <b>${esc(s.id || `scene-${i + 1}`)}</b>
           <span class="muted small">${Number(s.duration ?? 3)} s</span>
           <span class="chip" data-chip></span>
+          <button button="sm" data-detach title="Move this line to the timeline: same time, then free to move across scenes">→ Timeline</button>
         </header>
-        <textarea rows="3" placeholder="What the narrator says in this scene…" data-text>${esc(s.narration ? s.narration.text || '' : '')}</textarea>
+        <textarea rows="2" placeholder="Optional — a line bound to this scene (starts ${esc(narratorOf().delay)} s after it begins)…" data-text>${esc(sceneText(s))}</textarea>
         <footer>
           <div class="fit"><div class="fit-bar" data-bar></div></div>
           <span class="muted small" data-fit></span>
@@ -1783,16 +1970,22 @@ function bootNarrator() {
             <button button="sm" data-generate title="Make the voice of this scene">Generate</button>
           </div>
         </footer>
-      </article>`).join('') || UI.empty('This composition has no scenes.'))
-      + `<div class="list-title">On the timeline · at any time, across scenes</div>${voices
-        || '<div class="note small empty-line">No timeline voices. Add one for a line that starts at an exact time or runs over a scene change.</div>'}
-      <button button="sm" class="wide" data-add-voice><i class='bx bx-plus'></i> Voice on the timeline</button>`;
+      </article>`).join('');
+
+    list.innerHTML = `<div class="voice-strip" id="voice-strip"></div>
+      <div class="list-title">Timeline voices · at any time, across scenes <button button="sm" data-add-voice><i class='bx bx-plus'></i> Voice</button></div>
+      ${voices || '<div class="note small empty-line">No timeline voices yet — press <b>+ Voice</b>, or move a scene line here with <b>→ Timeline</b>.</div>'}
+      <details class="scene-voices"${N.raw.scenes.some((s) => sceneText(s).trim()) ? ' open' : ''}>
+        <summary class="list-title">Per scene (optional) · a line locked to its scene</summary>
+        ${scenes || UI.empty('This composition has no scenes.')}
+      </details>`;
 
     list.querySelectorAll('.scene-card[data-index]').forEach((card) => {
       const i = Number(card.dataset.index);
       $('[data-text]', card).addEventListener('input', (e) => setText(i, e.target.value));
       $('[data-play]', card).addEventListener('click', () => play(i));
       $('[data-generate]', card).addEventListener('click', (e) => UI.press(e.currentTarget, generate, [i]));
+      $('[data-detach]', card).addEventListener('click', () => detach(i));
     });
     list.querySelectorAll('.voice-card').forEach((card) => {
       const k = Number(card.dataset.voice);
@@ -1804,6 +1997,40 @@ function bootNarrator() {
       $('[data-remove]', card).addEventListener('click', () => removeVoice(k));
     });
     $('[data-add-voice]', list).addEventListener('click', addVoice);
+    $('#voice-strip').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-go]');
+      if (!b) return;
+      const [kind, key] = b.dataset.go.split(':');
+      const card = $(kind === 'voice' ? `.voice-card[data-voice="${key}"]` : `.scene-card[data-index="${key}"]`);
+      if (!card) return;
+      const fold = card.closest('details');
+      if (fold) fold.open = true;
+      card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      $('[data-text]', card).focus({ preventScroll: true });
+    });
+    paintStrip();
+  }
+
+  /** Move a scene's line to the timeline: same text, voice settings and time (anchored to that scene), file kept. */
+  function detach(i) {
+    const s = N.raw.scenes[i];
+    if (!s.narration) return;
+    const n = typeof s.narration === 'string' ? { text: s.narration } : { ...s.narration };
+    if (!String(n.text || '').trim()) return;
+    const c = normalized();
+    const delay = Orphic.voiceOf(c.scenes[i].narration, c.narrator).delay;
+    delete n.delay;
+    const list = (N.raw.voices = N.raw.voices || []);
+    const ids = new Set(list.map((v) => v.id));
+    const base = `${s.id || `scene-${i + 1}`}-voice`;
+    let id = base;
+    for (let m = 2; ids.has(id); m++) id = `${base}-${m}`;
+    list.push({ id, ...n, scene: String(s.id ?? `scene-${i + 1}`), start: delay });
+    delete s.narration;
+    setDirty(true);
+    cards();
+    refresh();
+    summary.say(`Moved to the timeline as <b>${esc(id)}</b> — change "at" here or drag it in the Studio. Save; generate it again if the file was dropped.`);
   }
 
   function setVoiceText(k, text) {
@@ -1832,6 +2059,7 @@ function bootNarrator() {
     }
     setDirty(true);
     paintVoice(k);
+    paintStrip();
   }
 
   function addVoice() {
@@ -1839,8 +2067,11 @@ function bootNarrator() {
     const ids = new Set(list.map((v) => v.id));
     let n = list.length + 1;
     while (ids.has(`voice-${n}`)) n++;
-    const first = N.raw.scenes[0];
-    list.push({ id: `voice-${n}`, text: '', ...(first ? { scene: String(first.id ?? 'scene-1') } : {}), start: 0 });
+    // a new voice starts where the last one ends (time from the video start: free, not tied to a scene)
+    const c = normalized();
+    const starts = Orphic.sceneStarts(c);
+    const end = c.voices.reduce((m, v) => { const x = spanOf(v, c, Orphic.timeAt(v, starts)); return Math.max(m, x.at + x.seconds); }, 0);
+    list.push({ id: `voice-${n}`, text: '', start: Math.round(Math.min(end ? end + 0.3 : 0.3, Math.max(c.duration - 1, 0)) * 10) / 10 });
     setDirty(true);
     cards();
     refresh();
@@ -2140,6 +2371,41 @@ function bootNarrator() {
 }
 
 /* bootMusic — the page as it boots (runs only on its route) */
+/** The "Add link / Upload" bar of the Music and Sound pages: into the library of `kind`, then `done()` repaints. */
+function wireAudioAdd(prefix, kind, say, done) {
+  const esc = Exura.escape;
+  const form = document.getElementById(`${prefix}-add`);
+  const input = document.getElementById(`${prefix}-url`);
+  const folder = kind === 'sound' ? 'dist/assets/sounds' : 'dist/assets/music';
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const src = input.value.trim();
+    if (!src) return input.focus();
+    UI.press(form.querySelector('[type="submit"]'), async () => {
+      say('Downloading into the library…');
+      try {
+        const entry = await Orphic.api('', 'music/import', { src, kind });
+        input.value = '';
+        await done();
+        say(`Added <b>${esc(entry.title || entry.file)}</b> to <code>${folder}</code>.`);
+      } catch (err) {
+        say(`Not added: ${esc(err.message)}`, 'warn');
+      }
+    });
+  });
+  document.getElementById(`${prefix}-file`).addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    let added = 0;
+    for (const file of files) {
+      say(`Uploading ${esc(file.name)} (${added + 1}/${files.length})…`);
+      try { await UI.upload(`music/upload?kind=${kind}`, file); added++; } catch (err) { say(`${esc(file.name)}: ${esc(err.message)}`, 'warn'); }
+    }
+    await done();
+    if (added) say(`${added} file(s) added to <code>${folder}</code>.`);
+  });
+}
+
 function bootMusic() {
 /*
  * O R P H I C — Music
@@ -2271,6 +2537,7 @@ function bootMusic() {
         </div>
         <div class="actions">
           ${isCurrent ? '<span class="chip ready">In use</span>' : `<button button="primary sm" data-use="${esc(inLibrary ? item.file : item.id)}" data-library="${inLibrary ? 1 : 0}">Use</button>`}
+          <button button="sm" data-open="${esc(src)}" data-name="${esc(item.title || '')}" title="Preview in a window (or open in a new tab)"><i class='bx bx-expand-alt'></i></button>
           ${inLibrary ? `<button button="sm" data-delete="${esc(item.file)}" title="Delete from the library"><i class='bx bx-trash'></i></button>` : ''}
         </div>
       </div>`;
@@ -2349,6 +2616,11 @@ function bootMusic() {
   /* ─────────────────────────── wiring ─────────────────────────── */
 
   $('#search').addEventListener('submit', (e) => { e.preventDefault(); UI.press(e.target.querySelector('[type="submit"]'), search, 1); });
+  wireAudioAdd('music', 'music', say, async () => {
+    Keep.drop('cache.music');
+    M.library = await Keep.fresh('music', () => api('music', null, 'GET'), 60000);
+    paintList();
+  });
   $('#moods').innerHTML = MOODS.map((m) => `<button type="button" data-mood="${esc(m)}">${esc(m)}</button>`).join('');
   $('#moods').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mood]');
@@ -2358,6 +2630,7 @@ function bootMusic() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.play) return preview(b.dataset.play, b.dataset.src);
+    if (b.dataset.open) { M.audio.pause(); M.playing = null; paintList(); return UI.preview(b.dataset.open, b.dataset.name); }
     if (b.dataset.use) return UI.press(b, use, b.dataset.use, b.dataset.library === '1');
     if (b.dataset.page) return UI.press(b, search, Number(b.dataset.page));
     if (b.dataset.delete && await UI.confirm(b.dataset.delete, { title: 'Delete from the library?', ok: 'Delete', danger: true })) {
@@ -2533,6 +2806,7 @@ function bootSound() {
         </div>
         <div class="actions">
           <button button="primary sm" data-add="${esc(inLibrary ? item.file : item.id)}" data-library="${inLibrary ? 1 : 0}" title="Put it on the timeline at the place on the left"><i class='bx bx-plus'></i> Add</button>
+          <button button="sm" data-open="${esc(src)}" data-name="${esc(item.title || '')}" title="Preview in a window (or open in a new tab)"><i class='bx bx-expand-alt'></i></button>
           ${inLibrary ? `<button button="sm" data-delete="${esc(item.file)}" title="Delete from the library"><i class='bx bx-trash'></i></button>` : ''}
         </div>
       </div>`;
@@ -2612,6 +2886,11 @@ function bootSound() {
   /* ─────────────────────────── wiring ─────────────────────────── */
 
   $('#sound-search').addEventListener('submit', (e) => { e.preventDefault(); UI.press(e.target.querySelector('[type="submit"]'), search, 1); });
+  wireAudioAdd('sound', 'sound', say, async () => {
+    Keep.drop('cache.sounds');
+    S.library = await Keep.fresh('sounds', () => api('music?kind=sound', null, 'GET'), 60000);
+    paintList();
+  });
   $('#sound-moods').innerHTML = IDEAS.map((m) => `<button type="button" data-idea="${esc(m)}">${esc(m)}</button>`).join('');
   $('#sound-moods').addEventListener('click', (e) => {
     const b = e.target.closest('[data-idea]');
@@ -2621,6 +2900,7 @@ function bootSound() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.play) return preview(b.dataset.play, b.dataset.src);
+    if (b.dataset.open) { S.audio.pause(); S.playing = null; paintList(); return UI.preview(b.dataset.open, b.dataset.name); }
     if (b.dataset.add) return UI.press(b, add, b.dataset.add, b.dataset.library === '1');
     if (b.dataset.page) return UI.press(b, search, Number(b.dataset.page));
     if (b.dataset.delete && await UI.confirm(b.dataset.delete, { title: 'Delete from the library?', ok: 'Delete', danger: true })) {
@@ -2717,6 +2997,7 @@ function bootAssets() {
       <span class="asset-format">${esc((a.format || '').toUpperCase())}</span>
       <span class="asset-size">${size(a.bytes)}</span>
       <span class="asset-actions">${use}
+        <button button="sm" data-act="preview" title="Preview in a window (or open in a new tab)"><i class='bx bx-expand-alt'></i></button>
         <button button="sm" data-act="copy" title="Copy the path for the JSON">Copy</button>
         <button button="sm" data-act="delete" title="Delete the file"><i class='bx bx-trash'></i></button>
       </span>
@@ -2796,6 +3077,22 @@ function bootAssets() {
     paint();
   });
   $('#asset-file').addEventListener('change', (e) => { upload([...e.target.files]); e.target.value = ''; });
+  $('#asset-add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = $('#asset-url').value.trim();
+    if (!url) return $('#asset-url').focus();
+    UI.press(e.target.querySelector('[type="submit"]'), async () => {
+      say('Downloading…');
+      try {
+        const a = await api('assets/url', { url });
+        $('#asset-url').value = '';
+        await refresh(true);
+        say(`Added <b>${esc(a.file)}</b> (${esc(a.kind)}) to <code>dist/assets/media/remote/</code> — a composition can also use the link itself as "src".`);
+      } catch (err) {
+        say(`Not added: ${esc(err.message)}`, 'warn');
+      }
+    });
+  });
   const drop = $('#asset-drop');
   ['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('over'); }));
@@ -2805,6 +3102,7 @@ function bootAssets() {
     if (!b) return;
     const src = b.closest('.asset-row').dataset.src;
     if (b.dataset.act === 'use') return UI.press(b, use, src);
+    if (b.dataset.act === 'preview') return UI.preview(src);
     if (b.dataset.act === 'copy') return navigator.clipboard.writeText(src).then(() => say(`Copied <code>${esc(src)}</code> — use it as "src" in the JSON.`));
     if (b.dataset.act === 'delete' && await UI.confirm(src, { title: 'Delete this file?', ok: 'Delete', danger: true })) {
       await UI.press(b, () => api(`assets?src=${encodeURIComponent(src)}`, null, 'DELETE').catch((err) => say(esc(err.message), 'warn')));
@@ -2843,7 +3141,7 @@ function bootStory() {
   const guess = (t) => (words(t) ? Math.max(3, Math.round((words(t) / 2.5 + 1.2) * 10) / 10) : 4);
 
   function blank() {
-    return { id: '', title: '', format: 'landscape', voice: '', script: '', notes: '', assets: [], scenes: [] };
+    return { id: '', title: '', format: 'landscape', voice: '', hook: '', script: '', notes: '', assets: [], scenes: [] };
   }
 
   /** An editable list of assets (local path or URL), for the story or one scene. */
@@ -2885,6 +3183,7 @@ function bootStory() {
     $('#story-id').value = s.id;
     $('#story-format').innerHTML = options(Object.entries(Orphic.FORMATS).map(([k, f]) => [k, `${k} — ${f[0]}×${f[1]} · ${f[3]}`]), s.format);
     $('#story-voice').value = s.voice || '';
+    $('#story-hook').value = s.hook || '';
     $('#story-script').value = s.script || '';
     $('#story-notes').value = s.notes || '';
     paintAssets();
@@ -2944,6 +3243,7 @@ function bootStory() {
     s.id = Orphic.slug($('#story-id').value.trim() || s.title || 'story');
     s.format = $('#story-format').value;
     s.voice = $('#story-voice').value;
+    s.hook = $('#story-hook').value.trim();
     s.script = $('#story-script').value;
     s.notes = $('#story-notes').value;
     s.assets = readAssets($('#story-assets'));
@@ -3279,6 +3579,11 @@ class Pages {
     PageAssets.start();
     PageStory.start();
     PageMovies.start();
+    // composition pickers (not on the Studio: it has its own card): the Studio look, repainted when a page fills its <select>
+    let pickTimer = null;
+    if (!location.pathname.startsWith("/studio")) new MutationObserver(() => { clearTimeout(pickTimer); pickTimer = setTimeout(() => UI.pickers(), 30); })
+      .observe(document.body, { childList: true, subtree: true });
+    UI.pickers();
   }
 }
 

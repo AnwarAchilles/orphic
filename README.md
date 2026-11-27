@@ -126,7 +126,7 @@ Open <http://127.0.0.1:8000> (or your public address) — the landing page; the 
 
 ### 4b. Start from a story
 
-The **Story** tab (`/story`) is where a video begins — as a **script**, not a composition. The header holds the title, the format it is for, the voice (male / female — the AI picks the actual voice), the script (one paragraph per scene works best), notes for the AI and assets for the whole video (music, logo, footage; local or URL, as many as you like). Each scene has a title, a duration, the narration (what is said), the visual (what is seen) and its own assets. **Script → scenes** splits the script into scenes.
+The **Story** tab (`/story`) is where a video begins — as a **script**, not a composition. The header holds the title, the format it is for, the voice (male / female — the AI picks the actual voice), the **hook** (the opening line of the first 1–3 seconds, the AI opens the video with it), the script (one paragraph per scene works best), notes for the AI and assets for the whole video (music, logo, footage; local or URL, as many as you like). Each scene has a title, a duration, the narration (what is said), the visual (what is seen) and its own assets. **Script → scenes** splits the script into scenes.
 
 Nothing is built from a story automatically. Ask your AI — *“make my story into a video”*: it reads the story through MCP as the brief, picks a recipe, writes the composition itself (using your assets where you put them) and links it back to the story — **Studio →** then opens it. Render it there, and find every result on the **Movies** tab (`/movies`: open, download, delete).
 
@@ -183,10 +183,10 @@ Then open the **Voice** tab (top bar), or <http://127.0.0.1:8000/voice> (the old
 1. **Choose the voice** (left):
    - **Neural voice (edge-tts)** — natural Microsoft voices such as *Gadis* and *Ardi* (Indonesian), also Javanese, Sundanese, Malay and English. The Orphic server makes the MP3 (needs internet).
    - **Browser voice (record)** — a voice of your browser, recorded from the tab: when asked what to share, choose **this tab** and tick **Share tab audio**. In Chrome use a *Google* voice; voices that play through the operating system are not captured.
-   - Speed, pitch, volume, and how long after the scene starts the voice begins. **Test voice** plays a sample.
-2. **Write the script** (right), two ways — use one or both:
-   - **Per scene** — one box per scene; the voice starts a moment after its scene. The bar under each box shows whether the text fits the scene (about 2.5 words per second); it turns red when it is too long.
-   - **On the timeline** — **＋ Voice on the timeline**: a line *at* an exact time, counted from the start of the video or *from* a scene (then it moves with that scene). It may run over a scene change. Also on the Studio timeline: double-click the Voice lane, drag a voice to move it.
+   - Speed, pitch, volume, and how long after its scene a per-scene line begins. **Test voice** plays a sample.
+2. **Write the voice-over on the timeline** (right). The strip on top shows the scenes and every voice where it is heard — click a clip to jump to its box.
+   - **Timeline voices** (the main way) — **＋ Voice** adds a line right after the last one. Each line sits *at* a time, counted from the start of the video or *from* a scene (then it moves with that scene), and may run over scene changes. Also on the Studio timeline: double-click the Voice lane, drag a voice to move it.
+   - **Per scene** (optional, folded) — a line locked to its scene, starting a moment after the scene begins; the bar shows whether it fits (about 2.5 words per second). **→ Timeline** moves it to the timeline at the same time, free to move from then on.
 3. **Generate missing** (neural) / **● Record missing** (browser) — makes every voice that needs one, saves it to `dist/assets/narration/` and saves the composition. The button on a card does one voice; **▶ Play** listens to it.
 4. Back in the **Studio**, **Render video** mixes the voices in. Changing a text or the voice marks it as *needs voice* again; until then the preview speaks it live.
 
@@ -202,7 +202,7 @@ In the JSON it looks like this (the Voice page writes it for you):
 
 ### Sound effects
 
-Open the **Sound** tab (`/sound`): search free sound effects on Openverse (whoosh, click, pop, ding, impact…), preview with ▶, choose where new sounds go (**At** seconds, **From** the start of the video or a scene) and press **Add**. Effects are downloaded into `dist/assets/sounds/`; each placed sound has its time, volume and cut. **Save** keeps them. In the Studio they sit on the **Sound** lane of the timeline — drag to move.
+Open the **Sound** tab (`/sound`): search free sound effects on Openverse (whoosh, click, pop, ding, impact…) — or **Add link** (a direct audio URL or `openverse:<id>`) / **Upload** your own file into `dist/assets/sounds/` — preview with ▶ or ⤢ (a window with a link to open it in a new tab), choose where new sounds go (**At** seconds, **From** the start of the video or a scene) and press **Add**. Effects are downloaded into `dist/assets/sounds/`; each placed sound has its time, volume and cut. **Save** keeps them. In the Studio they sit on the **Sound** lane of the timeline — drag to move.
 
 ```json
 "sounds": [{ "id": "sound-1", "src": "assets/sounds/whoosh-1a2b3c4d.mp3", "scene": "intro", "start": 0.2, "volume": 0.8 }]
@@ -242,12 +242,12 @@ Open the **Music** tab (`/music`): search free music on [Openverse](https://open
 
 - `loop` repeats it until the video ends, `duck` lowers it while a narration voice speaks (0.35 = 35 %), with smooth 0.3 s ramps — the same in the preview, the browser recording and the FFmpeg render.
 - **CC BY** tracks need the artist credited: the Music page shows the credit line with a **Copy** button — put it in the video description or an end card.
-- Your own files: drop MP3/OGG/WAV files into `dist/assets/music/`.
+- Your own files: **Upload** on the Music page (or drop MP3/OGG/WAV files into `dist/assets/music/`); a link: paste it into **Add link** (a direct audio URL or `openverse:<id>`). ⤢ previews a track in a window, with a link to open it in a new tab.
 - From the terminal: `php cast music --search="calm piano"`, `php cast music --use=<id> --id=<composition>`; from an AI: `orphic_search_music`, `orphic_add_music`.
 
 ### Your media (Assets)
 
-Open the **Assets** tab (`/assets`): drop images, videos or audio on the page (or press **Upload**) — they are kept in `dist/assets/media/`. Each file can be **added to a scene** (behind everything as a full-frame background, in the middle, or on the left / right half) or, for audio, **used as the music**; **Copy** gives the path to write in the JSON (`"src": "assets/media/photo.jpg"`). The list is grouped into **Uploads**, **Remote** (copies cached from URLs) and **Proxy** (light video copies for the preview), with name, format and size — nothing is loaded or played there.
+Open the **Assets** tab (`/assets`): drop images, videos or audio on the page (or press **Upload**) — they are kept in `dist/assets/media/` — or paste a direct file link into **Add link** (downloaded once into `dist/assets/media/remote/`). ⤢ previews any file in a window (or a new tab). Each file can be **added to a scene** (behind everything as a full-frame background, in the middle, or on the left / right half) or, for audio, **used as the music**; **Copy** gives the path to write in the JSON (`"src": "assets/media/photo.jpg"`). The list is grouped into **Uploads**, **Remote** (copies cached from URLs) and **Proxy** (light video copies for the preview), with name, format and size.
 
 ### 8. Connect an AI (MCP)
 
@@ -509,6 +509,8 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | GET | `/api/music/search?q=&page=&length=` | Search free music on Openverse |
 | GET | `/api/music` | The local music library |
 | POST | `/api/music/download` | Download an Openverse track into the library (`id`) |
+| POST | `/api/music/import` | Add a link to the library (`src` = direct URL or `openverse:<id>`, `kind`) |
+| POST | `/api/music/upload?name=&kind=` | Upload your own audio (raw body) into the music or sound library |
 | POST | `/api/music/use` | Set a library track as a composition's music (`composition`, `file`, `volume`, `duck`, …) |
 | DELETE | `/api/music?file=` | Delete a library file |
 | GET | `/api/stories` · `/api/story?id=` | Stories |
@@ -517,6 +519,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | DELETE | `/api/render?job=` | Delete a render (Movies) |
 | GET | `/api/assets` | Your media (dist/assets/media + cached URLs) |
 | POST | `/api/assets?name=` | Upload a file (raw body) |
+| POST | `/api/assets/url` | Download a file link into dist/assets/media/remote (`url`) |
 | DELETE | `/api/assets?src=` | Delete a media file |
 | GET | `/api/media?src=&h=` | A media file with byte ranges (URLs cached; `h` = video edit proxy) |
 | POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
