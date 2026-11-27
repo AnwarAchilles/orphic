@@ -202,6 +202,152 @@ const UI = {
   },
 };
 
+/* C L E A N U P — media no composition or story uses (only existing API calls)
+ *   reads every composition + story, collects every string in them, then compares:
+ *   uploads + music + sounds by path (music also by its source url / openverse id),
+ *   remote copies by sha1(url) (Media names them by the first 20 hex of it),
+ *   proxies cannot be matched (their name hashes the server path + mtime) — listed apart, never pre-selected:
+ *   they are re-made when a video is used again. Narration files have no list API, so they are not touched.
+ */
+const Cleanup = {
+  norm: (s) => String(s).trim().replace(/^(\.\/|\/)+/, '').replace(/^dist\//, ''),
+
+  async sha1(text) {
+    if (!(window.crypto && crypto.subtle)) return null; // http on a LAN address: no WebCrypto
+    const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  },
+
+  async scan() {
+    const get = (route) => UI.api(route, null, 'GET');
+    const [list, stories, assets, music, sounds] = await Promise.all([
+      get('compositions'), get('stories').catch(() => []), get('assets'),
+      get('music').catch(() => []), get('music?kind=sound').catch(() => []),
+    ]);
+    const failed = [];
+    const docs = await Promise.all([
+      ...list.map((c) => get(`composition?id=${encodeURIComponent(c.id)}`).catch(() => { failed.push(c.id); return null; })),
+      ...stories.map((s) => get(`story?id=${encodeURIComponent(s.id)}`).catch(() => { failed.push(`story ${s.id}`); return null; })),
+    ]);
+    // every string anywhere in a composition or story counts as a reference
+    const strings = new Set();
+    const walk = (v) => {
+      if (typeof v === 'string') { if (v) strings.add(Cleanup.norm(v)); return; }
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (v && typeof v === 'object') Object.values(v).forEach(walk);
+    };
+    docs.forEach(walk);
+    const urls = [...strings].filter((s) => /^https?:\/\//i.test(s));
+    const hashes = new Set((await Promise.all(urls.map(Cleanup.sha1))).filter(Boolean).map((h) => h.slice(0, 20)));
+    const noCrypto = urls.length > 0 && !(window.crypto && crypto.subtle);
+    const used = (src) => strings.has(Cleanup.norm(src));
+    const base = (file) => String(file).replace(/\.[^.]+$/, '');
+
+    const item = (group, x, extra = {}) => ({ group, src: x.src, file: x.file, bytes: x.bytes || 0, ...extra });
+    const out = { failed, noCrypto, groups: { uploads: [], remote: [], music: [], sounds: [], proxy: [] } };
+    assets.forEach((a) => {
+      if (a.folder === 'proxy') return out.groups.proxy.push(item('proxy', a));
+      if (a.folder === 'remote') {
+        if (!used(a.src) && !noCrypto && !hashes.has(base(a.file))) out.groups.remote.push(item('remote', a));
+        return undefined;
+      }
+      if (!used(a.src)) out.groups.uploads.push(item('uploads', a));
+      return undefined;
+    });
+    const inLibrary = (e) => used(e.src) || (e.url && strings.has(Cleanup.norm(e.url))) || (e.id && strings.has(`openverse:${e.id}`));
+    music.forEach((e) => { if (!inLibrary(e)) out.groups.music.push(item('music', e, { kind: 'music', title: e.title })); });
+    sounds.forEach((e) => { if (!inLibrary(e)) out.groups.sounds.push(item('sounds', e, { kind: 'sound', title: e.title })); });
+    return out;
+  },
+
+  async remove(x) {
+    if (x.kind) return UI.api(`music?file=${encodeURIComponent(x.file)}&kind=${x.kind}`, null, 'DELETE');
+    return UI.api(`assets?src=${encodeURIComponent(x.src)}`, null, 'DELETE');
+  },
+
+  GROUPS: [
+    ['uploads', 'Uploads', 'dist/assets/media — your files no composition uses'],
+    ['remote', 'Remote copies', 'dist/assets/media/remote — cached from URLs no composition uses'],
+    ['music', 'Music library', 'dist/assets/music'],
+    ['sounds', 'Sound library', 'dist/assets/sounds'],
+    ['proxy', 'Video proxies', 'dist/assets/media/proxy — cannot be matched; re-made when a video is used again'],
+  ],
+
+  open() {
+    return UI.modal({
+      title: 'Clean up media',
+      wide: true,
+      cancel: 'Close',
+      ok: null,
+      render: async (body, close) => {
+        body.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+        let scan;
+        try {
+          scan = await Cleanup.scan();
+        } catch (e) {
+          body.innerHTML = UI.empty(`Could not scan: ${UI.esc(e.message)}`, 'bx-error');
+          return;
+        }
+        const all = Cleanup.GROUPS.flatMap(([g]) => scan.groups[g]);
+        const safe = !scan.failed.length; // a composition that could not be read might use a file
+        const notes = [
+          scan.failed.length ? `<span class="warn">Could not read ${UI.esc(scan.failed.join(', '))} — nothing is pre-selected.</span>` : '',
+          scan.noCrypto ? '<span class="warn">This address has no WebCrypto (plain http) — remote copies are kept.</span>' : '',
+          'Narration files are not checked (no API to list them).',
+        ].filter(Boolean).join('<br>');
+        if (!all.length) {
+          body.innerHTML = UI.empty('Nothing to clean — every file is used.', 'bx-check-circle') + `<div class="note small">${notes}</div>`;
+          return;
+        }
+        body.innerHTML = `
+          <div class="note small">${notes}</div>
+          <div class="clean-list">${Cleanup.GROUPS.map(([g, label, hint]) => {
+            const rows = scan.groups[g];
+            if (!rows.length) return '';
+            const on = safe && g !== 'proxy';
+            return `<div class="clean-group" data-group="${g}">
+              <label class="clean-head"><input type="checkbox" data-all="${g}"${on ? ' checked' : ''}>
+                <b>${UI.esc(label)}</b><span class="faint small">${rows.length} · ${UI.size(rows.reduce((s, x) => s + x.bytes, 0))}</span></label>
+              <div class="faint small clean-hint">${UI.esc(hint)}</div>
+              ${rows.map((x, i) => `<label class="clean-row"><input type="checkbox" data-g="${g}" data-i="${i}"${on ? ' checked' : ''}>
+                <span class="clean-name" title="${UI.esc(x.src)}">${UI.esc(x.title && x.title !== x.file ? `${x.title} · ${x.file}` : x.file)}</span>
+                <span class="faint small">${UI.size(x.bytes)}</span></label>`).join('')}
+            </div>`;
+          }).join('')}</div>
+          <div class="clean-foot"><span class="small muted" data-total></span>
+            <button type="button" button="primary sm" class="danger" data-act="delete"><i class='bx bx-trash'></i> Delete selected</button></div>`;
+        const picked = () => [...body.querySelectorAll('input[data-g]:checked')].map((c) => scan.groups[c.dataset.g][Number(c.dataset.i)]);
+        const total = () => {
+          const p = picked();
+          body.querySelector('[data-total]').textContent = `${p.length} file(s) · ${UI.size(p.reduce((s, x) => s + x.bytes, 0)) || '0 KB'}`;
+          body.querySelector('[data-act="delete"]').disabled = !p.length;
+        };
+        body.addEventListener('change', (e) => {
+          const g = e.target.dataset.all;
+          if (g) body.querySelectorAll(`input[data-g="${g}"]`).forEach((c) => { c.checked = e.target.checked; });
+          total();
+        });
+        body.querySelector('[data-act="delete"]').addEventListener('click', async (e) => {
+          const p = picked();
+          const bytes = p.reduce((s, x) => s + x.bytes, 0);
+          if (!p.length || !(await UI.confirm(`${p.length} file(s), ${UI.size(bytes)}. This cannot be undone.`, { title: 'Delete these files?', ok: 'Delete', danger: true }))) return;
+          let done = 0;
+          const errors = [];
+          await UI.press(e.currentTarget, async () => {
+            for (const x of p) {
+              try { await Cleanup.remove(x); done++; } catch (err) { errors.push(`${x.file}: ${err.message}`); }
+            }
+          });
+          ['cache.assets', 'cache.music', 'cache.sounds'].forEach((k) => Keep.drop(k));
+          body.innerHTML = UI.empty(`Deleted ${done} file(s)${done ? ` · ${UI.size(bytes)} freed` : ''}.`, errors.length ? 'bx-error' : 'bx-check-circle')
+            + (errors.length ? `<div class="note small warn">${errors.map(UI.esc).join('<br>')}</div>` : '');
+        });
+        total();
+      },
+    });
+  },
+};
+
 /* every api/ request lights the load bar — the request itself is untouched */
 (function () {
   const fetch = window.fetch.bind(window);
@@ -3107,6 +3253,8 @@ class Pages {
   static start() {
     Exura.dom('body').attr('dark', '');
     UI.status();
+    const clean = UI.$('#app-clean');
+    if (clean) clean.addEventListener('click', () => Cleanup.open());
     const known = ['/', '/index.php', '/studio', '/studio/', '/story', '/story/', '/voice', '/voice/', '/narrator', '/narrator/', '/sound', '/sound/',
       '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/'];
     if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
