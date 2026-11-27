@@ -1,0 +1,569 @@
+{
+    "audio": [
+        {
+            "duck": 0.5,
+            "fadeIn": 1.5,
+            "fadeOut": 2.5,
+            "loop": true,
+            "music": true,
+            "src": "assets/music/hyperreal-apocalypse-1a767512.mp3",
+            "start": 0,
+            "volume": 0.45,
+            "title": "Apocalypse",
+            "creator": "Hyperreal",
+            "license": "CC BY 3.0",
+            "credit": "\"Apocalypse\" by Hyperreal is licensed under CC BY 3.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/3.0/.",
+            "url": "https://prod-1.storage.jamendo.com/?trackid=1076987&format=mp32"
+        }
+    ],
+    "background": "#000000",
+    "fonts": [
+        "Bebas Neue",
+        "Inter"
+    ],
+    "format": "portrait",
+    "fps": 30,
+    "grade": {
+        "amount": 0.6,
+        "preset": "teal-orange"
+    },
+    "id": "claude-kota-tak-pernah-tidur",
+    "lens": {
+        "bloom": 0.3,
+        "leak": 0.15
+    },
+    "narrator": {
+        "engine": "edge",
+        "lang": "id-ID",
+        "voice": "id-ID-ArdiNeural",
+        "rate": 0.9,
+        "pitch": 1,
+        "volume": 1,
+        "delay": 0.6
+    },
+    "overlay": {
+        "grain": 0.07,
+        "letterbox": 0.05,
+        "vignette": 0.55
+    },
+    "scenes": [
+        {
+            "camera": {
+                "zoom": [
+                    1.12,
+                    1.02
+                ]
+            },
+            "duration": 5,
+            "elements": [
+                {
+                    "id": "v1",
+                    "src": "https://assets.mixkit.co/videos/49878/49878-1080.mp4",
+                    "style": "full",
+                    "trim": 1,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "s1",
+                    "style": "shade",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "saat matahari\ntenggelam",
+                    "id": "t1",
+                    "in": {
+                        "delay": 0.8,
+                        "duration": 1.2,
+                        "preset": "blur-in",
+                        "split": "word",
+                        "stagger": 0.2
+                    },
+                    "out": "fade",
+                    "style": "line",
+                    "x": "50%",
+                    "y": "72%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "dusk",
+            "narration": {
+                "delay": 0.8,
+                "text": "Saat matahari tenggelam...",
+                "src": "assets/narration/claude-kota-tak-pernah-tidur/dusk-0522abeef93a128e.mp3",
+                "hash": "0522abeef93a128e",
+                "length": 2.66,
+                "lead": 0
+            }
+        },
+        {
+            "camera": {
+                "zoom": [
+                    1,
+                    1.1
+                ]
+            },
+            "duration": 5,
+            "elements": [
+                {
+                    "id": "v2",
+                    "src": "https://assets.mixkit.co/videos/40746/40746-1080.mp4",
+                    "style": "full",
+                    "trim": 2,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "s2",
+                    "style": "shade",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "kota ini\nbaru saja bangun",
+                    "id": "t2",
+                    "in": {
+                        "delay": 0.5,
+                        "duration": 1.2,
+                        "preset": "blur-in",
+                        "split": "word",
+                        "stagger": 0.2
+                    },
+                    "out": "fade",
+                    "style": "line",
+                    "x": "50%",
+                    "y": "72%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "wake",
+            "narration": {
+                "delay": 0.5,
+                "text": "kota ini baru saja bangun.",
+                "src": "assets/narration/claude-kota-tak-pernah-tidur/wake-c95acb127a45b787.mp3",
+                "hash": "c95acb127a45b787",
+                "length": 2.76,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.8,
+                "type": "dip"
+            }
+        },
+        {
+            "camera": {
+                "rotate": [
+                    -2,
+                    1
+                ],
+                "zoom": [
+                    1.15,
+                    1
+                ]
+            },
+            "duration": 4.5,
+            "elements": [
+                {
+                    "id": "v3",
+                    "src": "https://assets.mixkit.co/videos/42048/42048-1080.mp4",
+                    "style": "full",
+                    "trim": 1,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "s3",
+                    "style": "shade",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "#ffffff",
+                    "content": "JUTAAN CAHAYA",
+                    "fontFamily": "Bebas Neue",
+                    "fontSize": 130,
+                    "glow": 24,
+                    "id": "t3",
+                    "in": {
+                        "delay": 0.5,
+                        "duration": 0.9,
+                        "preset": "blur-in",
+                        "split": "letter",
+                        "stagger": 0.05
+                    },
+                    "letterSpacing": 14,
+                    "out": "fade",
+                    "type": "text",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "lights",
+            "narration": {
+                "delay": 0.5,
+                "text": "Jutaan cahaya.",
+                "src": "assets/narration/claude-kota-tak-pernah-tidur/lights-d72fe8d9b8a63403.mp3",
+                "hash": "d72fe8d9b8a63403",
+                "length": 2.38,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "blur"
+            }
+        },
+        {
+            "camera": {
+                "zoom": [
+                    1,
+                    1.12
+                ]
+            },
+            "duration": 4.5,
+            "elements": [
+                {
+                    "id": "v4",
+                    "src": "https://assets.mixkit.co/videos/42039/42039-1080.mp4",
+                    "style": "full",
+                    "trim": 1,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "id": "s4",
+                    "style": "shade",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "#ffffff",
+                    "content": "JUTAAN CERITA",
+                    "fontFamily": "Bebas Neue",
+                    "fontSize": 130,
+                    "glow": 24,
+                    "id": "t4",
+                    "in": {
+                        "delay": 0.5,
+                        "duration": 0.9,
+                        "preset": "blur-in",
+                        "split": "letter",
+                        "stagger": 0.05
+                    },
+                    "letterSpacing": 14,
+                    "out": "fade",
+                    "type": "text",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "stories",
+            "narration": {
+                "delay": 0.5,
+                "text": "Jutaan cerita.",
+                "src": "assets/narration/claude-kota-tak-pernah-tidur/stories-83d1742dc8861235.mp3",
+                "hash": "83d1742dc8861235",
+                "length": 2.3,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "blur"
+            }
+        },
+        {
+            "camera": {
+                "zoom": [
+                    1.2,
+                    1.05
+                ]
+            },
+            "duration": 6,
+            "elements": [
+                {
+                    "id": "v5",
+                    "speed": 0.7,
+                    "src": "https://assets.mixkit.co/videos/40654/40654-1080.mp4",
+                    "style": "full",
+                    "trim": 1,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "fill": {
+                        "angle": 180,
+                        "gradient": [
+                            "#00000077",
+                            "#000000dd"
+                        ]
+                    },
+                    "id": "s5",
+                    "style": "shade",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "#ffffff",
+                    "content": "KOTA\nTAK PERNAH\nTIDUR",
+                    "fontFamily": "Bebas Neue",
+                    "fontSize": 210,
+                    "glow": 30,
+                    "gsap": [
+                        {
+                            "at": 0.3,
+                            "duration": 5,
+                            "ease": "none",
+                            "to": {
+                                "scale": 1.06
+                            }
+                        }
+                    ],
+                    "id": "t5",
+                    "in": {
+                        "delay": 0.3,
+                        "duration": 0.8,
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.35
+                    },
+                    "letterSpacing": 10,
+                    "lineHeight": 0.95,
+                    "type": "text",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "title",
+            "transition": {
+                "duration": 0.5,
+                "type": "flash"
+            }
+        },
+        {
+            "duration": 5,
+            "elements": [
+                {
+                    "id": "v6",
+                    "speed": 0.6,
+                    "src": "https://assets.mixkit.co/videos/42342/42342-1080.mp4",
+                    "style": "full",
+                    "trim": 1,
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "fill": "#000000/80",
+                    "height": "100%",
+                    "id": "s6",
+                    "type": "rect",
+                    "width": "100%",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "#d9b77a",
+                    "content": "CLAUDE",
+                    "fontFamily": "Inter",
+                    "fontSize": 54,
+                    "fontWeight": 600,
+                    "id": "e-brand",
+                    "in": {
+                        "delay": 0.4,
+                        "duration": 1,
+                        "preset": "fade"
+                    },
+                    "letterSpacing": 24,
+                    "type": "text",
+                    "x": "50%",
+                    "y": "42%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "#ffffff",
+                    "content": "KOTA TAK PERNAH TIDUR",
+                    "fontFamily": "Bebas Neue",
+                    "fontSize": 96,
+                    "id": "e-title",
+                    "in": {
+                        "delay": 0.9,
+                        "duration": 1.2,
+                        "preset": "blur-in"
+                    },
+                    "letterSpacing": 8,
+                    "type": "text",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "fill": "#d9b77a",
+                    "height": 3,
+                    "id": "e-line",
+                    "in": {
+                        "delay": 1.6,
+                        "preset": "stretch"
+                    },
+                    "type": "rect",
+                    "width": 160,
+                    "x": "50%",
+                    "y": "56%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "#ffffffaa",
+                    "content": "segera",
+                    "fontFamily": "Inter",
+                    "fontSize": 40,
+                    "fontWeight": 300,
+                    "id": "e-soon",
+                    "in": {
+                        "delay": 2.2,
+                        "duration": 1,
+                        "preset": "fade"
+                    },
+                    "letterSpacing": 12,
+                    "type": "text",
+                    "x": "50%",
+                    "y": "61%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "end",
+            "narration": {
+                "delay": 0.8,
+                "text": "Kota tak pernah tidur.",
+                "src": "assets/narration/claude-kota-tak-pernah-tidur/end-30543a4fda91d0f2.mp3",
+                "hash": "30543a4fda91d0f2",
+                "length": 2.45,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.8,
+                "type": "dip"
+            }
+        }
+    ],
+    "sounds": [
+        {
+            "id": "deep-open",
+            "scene": "dusk",
+            "src": "assets/sounds/kinoton-deep-whoosh-1-eab8a6e2.mp3",
+            "start": 0.6,
+            "volume": 0.6
+        },
+        {
+            "id": "whoosh-wake",
+            "scene": "wake",
+            "src": "assets/sounds/kinoton-deep-whoosh-1-eab8a6e2.mp3",
+            "start": 0,
+            "volume": 0.5
+        },
+        {
+            "id": "boom-lights",
+            "scene": "lights",
+            "src": "assets/sounds/xhale303-boom-impact-2-4c99d7d3.mp3",
+            "start": 0.5,
+            "volume": 0.7,
+            "title": "BOOM IMPACT 2",
+            "creator": "XHALE303",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/535/535592_9015615-hq.mp3",
+            "length": 2
+        },
+        {
+            "id": "boom-stories",
+            "scene": "stories",
+            "src": "assets/sounds/xhale303-boom-impact-2-4c99d7d3.mp3",
+            "start": 0.5,
+            "volume": 0.7,
+            "title": "BOOM IMPACT 2",
+            "creator": "XHALE303",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/535/535592_9015615-hq.mp3",
+            "length": 2
+        },
+        {
+            "id": "boom-title",
+            "scene": "title",
+            "src": "assets/sounds/hykenfreak-movie-trailer-boom-82fc8cdc.mp3",
+            "start": 0,
+            "volume": 0.9,
+            "title": "Movie Trailer Boom",
+            "creator": "hykenfreak",
+            "license": "CC BY 4.0",
+            "credit": "\"Movie Trailer Boom\" by hykenfreak is licensed under CC BY 4.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/4.0/.",
+            "url": "https://cdn.freesound.org/previews/207/207755_2605156-hq.mp3",
+            "length": 7
+        },
+        {
+            "duration": 4,
+            "id": "boom-end",
+            "scene": "end",
+            "src": "assets/sounds/unfa-big-boom-a7d15298.mp3",
+            "start": 0.9,
+            "volume": 0.6,
+            "title": "Big Boom",
+            "creator": "unfa",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/189/189779_1038806-hq.mp3",
+            "length": 13
+        }
+    ],
+    "styles": {
+        "full": {
+            "fit": "cover",
+            "height": "100%",
+            "loop": true,
+            "speed": 0.8,
+            "type": "video",
+            "volume": 0,
+            "width": "100%",
+            "x": "50%",
+            "y": "50%"
+        },
+        "line": {
+            "color": "#ffffff",
+            "fontFamily": "Inter",
+            "fontSize": 64,
+            "fontWeight": 300,
+            "letterSpacing": 6,
+            "lineHeight": 1.2,
+            "type": "text"
+        },
+        "shade": {
+            "fill": {
+                "angle": 180,
+                "gradient": [
+                    "#00000055",
+                    "#000000cc"
+                ]
+            },
+            "height": "100%",
+            "type": "rect",
+            "width": "100%",
+            "x": "50%",
+            "y": "50%"
+        }
+    },
+    "theme": "mono",
+    "title": "CLAUDE — Kota Tak Pernah Tidur",
+    "width": 1080,
+    "height": 1920,
+    "voices": [],
+    "schema": "orphic/composition@1",
+    "duration": 30
+}

@@ -1,0 +1,791 @@
+{
+    "audio": [
+        {
+            "duck": 0.35,
+            "fadeIn": 0.8,
+            "fadeOut": 2,
+            "loop": true,
+            "music": true,
+            "src": "assets/music/zeropage-ambient-dance-7d573956.mp3",
+            "start": 0,
+            "volume": 0.3
+        }
+    ],
+    "background": "$bg",
+    "fonts": [
+        "Space Grotesk"
+    ],
+    "format": "portrait",
+    "fps": 30,
+    "id": "claude-gurita-tiga-jantung",
+    "narrator": {
+        "engine": "edge",
+        "lang": "id-ID",
+        "voice": "id-ID-GadisNeural",
+        "rate": 1.05,
+        "pitch": 1,
+        "volume": 1,
+        "delay": 0.3
+    },
+    "overlay": {
+        "grain": 0.05,
+        "vignette": 0.45
+    },
+    "scenes": [
+        {
+            "background": {
+                "base": "$bg",
+                "blobs": [
+                    "$primary/50",
+                    "$accent/35",
+                    "$surface"
+                ],
+                "dots": {
+                    "color": "$text/5",
+                    "size": 48
+                }
+            },
+            "camera": {
+                "zoom": [
+                    1.08,
+                    1
+                ]
+            },
+            "duration": 5.6,
+            "elements": [
+                {
+                    "content": "fakta hewan",
+                    "id": "hook-kicker",
+                    "in": {
+                        "delay": 0.1,
+                        "preset": "pop"
+                    },
+                    "loop": {
+                        "duration": 2.4,
+                        "preset": "float"
+                    },
+                    "style": "kicker",
+                    "x": "50%",
+                    "y": "30%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "Gurita\npunya\n3 jantung",
+                    "fontSize": 150,
+                    "id": "hook-line",
+                    "in": {
+                        "delay": 0.3,
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.14
+                    },
+                    "style": "head",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "fill": "$accent",
+                    "height": 10,
+                    "id": "hook-bar",
+                    "in": {
+                        "delay": 1.2,
+                        "preset": "stretch"
+                    },
+                    "radius": 5,
+                    "type": "rect",
+                    "width": 240,
+                    "x": "50%",
+                    "y": "68%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "hook",
+            "narration": {
+                "delay": 0.3,
+                "text": "Tahukah kamu? Gurita punya tiga jantung.",
+                "src": "assets/narration/claude-gurita-tiga-jantung/hook-4b92b1fed58a7fa5.mp3",
+                "hash": "4b92b1fed58a7fa5",
+                "length": 4.87,
+                "lead": 0
+            }
+        },
+        {
+            "background": {
+                "at": [
+                    "50%",
+                    "45%"
+                ],
+                "radial": [
+                    "$surface",
+                    "$bg"
+                ]
+            },
+            "duration": 6.3,
+            "elements": [
+                {
+                    "content": "3 jantung",
+                    "id": "h-title",
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.12
+                    },
+                    "style": "head",
+                    "x": "50%",
+                    "y": "24%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "$accent",
+                    "id": "h1",
+                    "in": {
+                        "delay": 0.6,
+                        "preset": "pop"
+                    },
+                    "loop": {
+                        "duration": 0.9,
+                        "preset": "pulse"
+                    },
+                    "style": "heart",
+                    "x": "26%",
+                    "y": "46%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "$accent",
+                    "id": "h2",
+                    "in": {
+                        "delay": 0.9,
+                        "preset": "pop"
+                    },
+                    "loop": {
+                        "duration": 0.9,
+                        "preset": "pulse"
+                    },
+                    "style": "heart",
+                    "x": "50%",
+                    "y": "46%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "$primary",
+                    "id": "h3",
+                    "in": {
+                        "delay": 1.8,
+                        "preset": "pop"
+                    },
+                    "loop": {
+                        "duration": 0.9,
+                        "preset": "pulse"
+                    },
+                    "style": "heart",
+                    "x": "74%",
+                    "y": "46%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "insang",
+                    "id": "l1",
+                    "in": {
+                        "delay": 1,
+                        "preset": "fade-up"
+                    },
+                    "style": "label",
+                    "x": "26%",
+                    "y": "55%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "insang",
+                    "id": "l2",
+                    "in": {
+                        "delay": 1.2,
+                        "preset": "fade-up"
+                    },
+                    "style": "label",
+                    "x": "50%",
+                    "y": "55%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "$text",
+                    "content": "tubuh",
+                    "id": "l3",
+                    "in": {
+                        "delay": 2,
+                        "preset": "fade-up"
+                    },
+                    "style": "label",
+                    "x": "74%",
+                    "y": "55%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "$muted",
+                    "content": "2 untuk bernapas · 1 untuk tubuh",
+                    "fontSize": 40,
+                    "fontWeight": 600,
+                    "id": "h-note",
+                    "in": {
+                        "delay": 2.6,
+                        "duration": 1.4,
+                        "preset": "typewriter"
+                    },
+                    "type": "text",
+                    "x": "50%",
+                    "y": "70%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "hearts",
+            "narration": {
+                "delay": 0.3,
+                "text": "Dua jantung memompa darah ke insang, satu lagi ke seluruh tubuh.",
+                "src": "assets/narration/claude-gurita-tiga-jantung/hearts-ea732d0d0c257061.mp3",
+                "hash": "ea732d0d0c257061",
+                "length": 5.4,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "slide-up"
+            }
+        },
+        {
+            "background": {
+                "at": [
+                    "50%",
+                    "50%"
+                ],
+                "radial": [
+                    "#0b3a66",
+                    "$bg"
+                ]
+            },
+            "duration": 7.4,
+            "elements": [
+                {
+                    "fill": "$primary/50",
+                    "glow": 20,
+                    "id": "drop-1",
+                    "in": {
+                        "delay": 0.2,
+                        "preset": "pop"
+                    },
+                    "loop": {
+                        "duration": 3,
+                        "preset": "float"
+                    },
+                    "radius": 22,
+                    "type": "circle",
+                    "x": "20%",
+                    "y": "30%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "fill": "$accent/50",
+                    "glow": 16,
+                    "id": "drop-2",
+                    "in": {
+                        "delay": 0.4,
+                        "preset": "pop"
+                    },
+                    "loop": {
+                        "duration": 2.6,
+                        "preset": "float"
+                    },
+                    "radius": 14,
+                    "type": "circle",
+                    "x": "82%",
+                    "y": "38%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "fill": "$primary/40",
+                    "glow": 20,
+                    "id": "drop-3",
+                    "in": {
+                        "delay": 0.6,
+                        "preset": "pop"
+                    },
+                    "loop": {
+                        "duration": 3.4,
+                        "preset": "float"
+                    },
+                    "radius": 26,
+                    "type": "circle",
+                    "x": "76%",
+                    "y": "74%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "Darahnya",
+                    "fontSize": 110,
+                    "id": "b-top",
+                    "in": {
+                        "delay": 0.2,
+                        "preset": "fade-up"
+                    },
+                    "style": "head",
+                    "x": "50%",
+                    "y": "38%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": {
+                        "gradient": [
+                            "#4fc3ff",
+                            "#2563eb"
+                        ]
+                    },
+                    "content": "BIRU",
+                    "fontFamily": "Space Grotesk",
+                    "fontSize": 280,
+                    "fontWeight": 900,
+                    "glow": 30,
+                    "id": "b-big",
+                    "in": {
+                        "delay": 0.6,
+                        "preset": "mask-up",
+                        "split": "letter",
+                        "stagger": 0.08
+                    },
+                    "type": "text",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "hemosianin · tembaga",
+                    "id": "b-pill",
+                    "in": {
+                        "delay": 1.8,
+                        "preset": "pop"
+                    },
+                    "style": "kicker",
+                    "x": "50%",
+                    "y": "64%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "blood",
+            "narration": {
+                "delay": 0.3,
+                "text": "Darahnya biru, karena mengandung hemosianin berbasis tembaga, bukan zat besi.",
+                "src": "assets/narration/claude-gurita-tiga-jantung/blood-e69fbb175b1a4f24.mp3",
+                "hash": "e69fbb175b1a4f24",
+                "length": 6.65,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "wipe-left"
+            }
+        },
+        {
+            "background": {
+                "base": "$bg",
+                "blobs": [
+                    "$primary/40",
+                    "$accent/25"
+                ],
+                "dots": {
+                    "color": "$text/6",
+                    "size": 44
+                }
+            },
+            "duration": 5.3,
+            "elements": [
+                {
+                    "content": "otak super",
+                    "id": "n-kicker",
+                    "in": {
+                        "delay": 0.1,
+                        "preset": "pop"
+                    },
+                    "style": "kicker",
+                    "x": "50%",
+                    "y": "32%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": {
+                        "gradient": [
+                            "$primary",
+                            "$accent"
+                        ]
+                    },
+                    "counter": {
+                        "delay": 0.4,
+                        "duration": 1.8,
+                        "easing": "easeOutCubic",
+                        "from": 0,
+                        "suffix": " juta",
+                        "to": 500
+                    },
+                    "fontFamily": "Space Grotesk",
+                    "fontSize": 190,
+                    "fontWeight": 900,
+                    "id": "n-count",
+                    "in": "zoom-in",
+                    "type": "text",
+                    "x": "50%",
+                    "y": "46%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "neuron",
+                    "fontSize": 60,
+                    "fontWeight": 700,
+                    "id": "n-label",
+                    "in": {
+                        "delay": 1.2,
+                        "preset": "fade-up"
+                    },
+                    "loop": {
+                        "delay": 0.4,
+                        "preset": "wave",
+                        "split": "letter",
+                        "stagger": 0.08
+                    },
+                    "type": "text",
+                    "x": "50%",
+                    "y": "58%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "neurons",
+            "narration": {
+                "delay": 0.3,
+                "text": "Gurita juga punya sekitar lima ratus juta neuron.",
+                "src": "assets/narration/claude-gurita-tiga-jantung/neurons-460561a19d522f51.mp3",
+                "hash": "460561a19d522f51",
+                "length": 4.42,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "zoom"
+            }
+        },
+        {
+            "background": {
+                "at": [
+                    "50%",
+                    "40%"
+                ],
+                "radial": [
+                    "$surface",
+                    "$bg"
+                ]
+            },
+            "duration": 6.8,
+            "elements": [
+                {
+                    "content": "Lengannya\npunya 'otak'",
+                    "fontSize": 120,
+                    "id": "a-title",
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.12
+                    },
+                    "style": "head",
+                    "x": "50%",
+                    "y": "26%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "css": ".c{height:100%;box-sizing:border-box;padding:50px 56px;border-radius:32px;background:linear-gradient(160deg,#0f2e4d,#071526);border:1px solid #ffffff22;color:#fff;font-family:'Space Grotesk',sans-serif;display:flex;flex-direction:column;justify-content:center;gap:18px} span{font-size:30px;letter-spacing:7px;text-transform:uppercase;color:#4fc3ff} .row{display:flex;align-items:baseline;gap:22px} b{font-size:110px;line-height:1} p{margin:0;font-size:40px;color:#a9bfd6} .s b{font-size:60px;color:#a9bfd6} .s p{font-size:32px} .bar{height:22px;border-radius:11px;background:#ffffff14;overflow:hidden} .bar i{display:block;height:100%;width:66.6%;border-radius:11px;background:linear-gradient(90deg,#22d3ee,#4fc3ff);transform-origin:left;animation:fill 1.4s cubic-bezier(.2,.8,.2,1) both .9s} @keyframes fill{from{transform:scaleX(0)}}",
+                    "fonts": [
+                        "Space Grotesk"
+                    ],
+                    "height": 460,
+                    "html": "<div class='c'><span>sebaran neuron</span><div class='row'><b>2/3</b><p>di 8 lengan</p></div><div class='bar'><i></i></div><div class='row s'><b>1/3</b><p>di otak pusat</p></div></div>",
+                    "id": "a-card",
+                    "in": {
+                        "delay": 0.5,
+                        "duration": 0.7,
+                        "preset": "fade-up"
+                    },
+                    "radius": 32,
+                    "type": "html",
+                    "width": 860,
+                    "x": "50%",
+                    "y": "56%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "arms",
+            "narration": {
+                "delay": 0.3,
+                "text": "Dua pertiganya ada di lengan, jadi tiap lengan bisa bergerak hampir mandiri.",
+                "src": "assets/narration/claude-gurita-tiga-jantung/arms-4c6c288c9324bf29.mp3",
+                "hash": "4c6c288c9324bf29",
+                "length": 5.9,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "slide-left"
+            }
+        },
+        {
+            "background": {
+                "base": "$bg",
+                "blobs": [
+                    "$primary/45",
+                    "$accent/35"
+                ]
+            },
+            "button": "Follow",
+            "duration": 4.5,
+            "id": "cta",
+            "narration": {
+                "delay": 0.5,
+                "text": "Ikuti untuk fakta unik berikutnya!",
+                "src": "assets/narration/claude-gurita-tiga-jantung/cta-6fa74209fcfab499.mp3",
+                "hash": "6fa74209fcfab499",
+                "length": 3.38,
+                "lead": 0
+            },
+            "subtitle": "CLAUDE · Fakta Singkat",
+            "template": "cta",
+            "title": "Ikuti untuk fakta lainnya",
+            "transition": {
+                "duration": 0.7,
+                "type": "circle"
+            },
+            "elements": []
+        }
+    ],
+    "sounds": [
+        {
+            "id": "impact-hook",
+            "scene": "hook",
+            "src": "assets/sounds/chriskalos-impact-210a2965.mp3",
+            "start": 0.3,
+            "volume": 0.7,
+            "title": "Impact",
+            "creator": "chriskalos",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/172/172779_2430808-hq.mp3",
+            "length": 2.6
+        },
+        {
+            "id": "whoosh-hearts",
+            "scene": "hearts",
+            "src": "assets/sounds/qubodup-swosh-swoosh-whoosh-air-sound-free-high--f1dc6045.mp3",
+            "start": 0,
+            "volume": 0.7,
+            "title": "Swosh swoosh whoosh air sound, free, high quality",
+            "creator": "qubodup",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/60/60026_71257-hq.mp3",
+            "length": 0.5
+        },
+        {
+            "duration": 0.5,
+            "id": "pop-h1",
+            "scene": "hearts",
+            "src": "assets/sounds/duffybro-pop-made-by-duffybro-2ca2ac61.mp3",
+            "start": 0.6,
+            "volume": 0.5,
+            "title": "Pop (made by DuffyBro)",
+            "creator": "DuffyBro",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/319/319107_5422458-hq.mp3",
+            "length": 2.2
+        },
+        {
+            "duration": 0.5,
+            "id": "pop-h2",
+            "scene": "hearts",
+            "src": "assets/sounds/duffybro-pop-made-by-duffybro-2ca2ac61.mp3",
+            "start": 0.9,
+            "volume": 0.5,
+            "title": "Pop (made by DuffyBro)",
+            "creator": "DuffyBro",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/319/319107_5422458-hq.mp3",
+            "length": 2.2
+        },
+        {
+            "duration": 0.5,
+            "id": "pop-h3",
+            "scene": "hearts",
+            "src": "assets/sounds/duffybro-pop-made-by-duffybro-2ca2ac61.mp3",
+            "start": 1.8,
+            "volume": 0.6,
+            "title": "Pop (made by DuffyBro)",
+            "creator": "DuffyBro",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/319/319107_5422458-hq.mp3",
+            "length": 2.2
+        },
+        {
+            "id": "swoosh-blood",
+            "scene": "blood",
+            "src": "assets/sounds/gameaudio-space-swoosh-brighter-7941e04f.mp3",
+            "start": 0,
+            "volume": 0.6,
+            "title": "Space Swoosh - brighter",
+            "creator": "GameAudio",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/220/220191_4100837-hq.mp3",
+            "length": 1
+        },
+        {
+            "id": "hit-blue",
+            "scene": "blood",
+            "src": "assets/sounds/chriskalos-impact-210a2965.mp3",
+            "start": 0.6,
+            "volume": 0.5,
+            "title": "Impact",
+            "creator": "chriskalos",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/172/172779_2430808-hq.mp3",
+            "length": 2.6
+        },
+        {
+            "id": "click-pill",
+            "scene": "blood",
+            "src": "assets/sounds/waveplaysfx-perc-short-click-snap-perc-efcb9f41.mp3",
+            "start": 1.8,
+            "volume": 0.6,
+            "title": "[Perc] Short Click/Snap Perc",
+            "creator": "waveplaySFX",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/399/399934_1676145-hq.mp3",
+            "length": 0.3
+        },
+        {
+            "id": "deep-neurons",
+            "scene": "neurons",
+            "src": "assets/sounds/kinoton-deep-whoosh-1-eab8a6e2.mp3",
+            "start": 0,
+            "volume": 0.5,
+            "title": "Deep Whoosh #1",
+            "creator": "Kinoton",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/351/351256_2247456-hq.mp3",
+            "length": 3.2
+        },
+        {
+            "id": "chime-count",
+            "scene": "neurons",
+            "src": "assets/sounds/jofae-chime-notification-adb6e260.mp3",
+            "start": 2.2,
+            "volume": 0.6,
+            "title": "Chime Notification",
+            "creator": "Jofae",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/380/380482_6512973-hq.mp3",
+            "length": 0.3
+        },
+        {
+            "id": "whoosh-arms",
+            "scene": "arms",
+            "src": "assets/sounds/qubodup-swosh-swoosh-whoosh-air-sound-free-high--f1dc6045.mp3",
+            "start": 0,
+            "volume": 0.6,
+            "title": "Swosh swoosh whoosh air sound, free, high quality",
+            "creator": "qubodup",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/60/60026_71257-hq.mp3",
+            "length": 0.5
+        },
+        {
+            "id": "chime-bar",
+            "scene": "arms",
+            "src": "assets/sounds/jofae-chime-notification-adb6e260.mp3",
+            "start": 2.3,
+            "volume": 0.5,
+            "title": "Chime Notification",
+            "creator": "Jofae",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/380/380482_6512973-hq.mp3",
+            "length": 0.3
+        },
+        {
+            "duration": 0.6,
+            "id": "pop-cta",
+            "scene": "cta",
+            "src": "assets/sounds/duffybro-pop-made-by-duffybro-2ca2ac61.mp3",
+            "start": 0.9,
+            "volume": 0.6,
+            "title": "Pop (made by DuffyBro)",
+            "creator": "DuffyBro",
+            "license": "CC0 (public domain)",
+            "url": "https://cdn.freesound.org/previews/319/319107_5422458-hq.mp3",
+            "length": 2.2
+        }
+    ],
+    "styles": {
+        "head": {
+            "fontFamily": "Space Grotesk",
+            "fontSize": 130,
+            "fontWeight": 800,
+            "letterSpacing": -2,
+            "lineHeight": 1.02,
+            "type": "text"
+        },
+        "heart": {
+            "svg": "<svg viewBox='0 0 24 24'><path d='M12 21s-7.5-4.6-9.6-9.2A5.4 5.4 0 0 1 12 6.3a5.4 5.4 0 0 1 9.6 5.5C19.5 16.4 12 21 12 21z' fill='currentColor'/></svg>",
+            "type": "svg",
+            "width": 190
+        },
+        "kicker": {
+            "box": {
+                "fill": "$accent/18",
+                "padding": [
+                    28,
+                    12
+                ],
+                "radius": 999
+            },
+            "color": "$accent",
+            "fontSize": 34,
+            "fontWeight": 700,
+            "letterSpacing": 8,
+            "transform": "uppercase",
+            "type": "text"
+        },
+        "label": {
+            "color": "$muted",
+            "fontSize": 44,
+            "fontWeight": 600,
+            "type": "text"
+        }
+    },
+    "theme": "ocean",
+    "title": "CLAUDE — Gurita Punya Tiga Jantung",
+    "width": 1080,
+    "height": 1920,
+    "voices": [],
+    "schema": "orphic/composition@1",
+    "duration": 35.9
+}

@@ -1,0 +1,616 @@
+{
+    "audio": [
+        {
+            "duck": 0.35,
+            "fadeIn": 1,
+            "fadeOut": 2.5,
+            "loop": true,
+            "music": true,
+            "src": "assets/music/zero-project-the-crossroads-of-change-35df4743.mp3",
+            "start": 0,
+            "volume": 0.3,
+            "title": "The crossroads of change",
+            "creator": "zero-project",
+            "license": "CC BY 3.0",
+            "credit": "\"The crossroads of change\" by zero-project is licensed under CC BY 3.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/3.0/.",
+            "url": "https://prod-1.storage.jamendo.com/?trackid=1195819&format=mp32"
+        }
+    ],
+    "background": "$bg",
+    "fonts": [
+        "Space Grotesk"
+    ],
+    "format": "portrait",
+    "fps": 30,
+    "id": "claude-menara-eiffel-tak-pernah-diam",
+    "lens": {
+        "bloom": 0.25
+    },
+    "narrator": {
+        "engine": "edge",
+        "lang": "id-ID",
+        "voice": "id-ID-GadisNeural",
+        "rate": 1.05,
+        "pitch": 1,
+        "volume": 1,
+        "delay": 0.3
+    },
+    "overlay": {
+        "grain": 0.05,
+        "vignette": 0.45
+    },
+    "scenes": [
+        {
+            "background": {
+                "at": [
+                    "50%",
+                    "60%"
+                ],
+                "radial": [
+                    "$surface",
+                    "$bg"
+                ]
+            },
+            "duration": 6,
+            "elements": [
+                {
+                    "id": "tower-build",
+                    "setup": "const g=new THREE.Group();g.position.y=-2;scene.add(g);const N=16,H=4,segs=[];const r=u=>0.1+1.0*Math.pow(1-u,2.4);for(let i=0;i<N;i++){const u0=i/N,u1=(i+1)/N;const m=new THREE.Mesh(new THREE.CylinderGeometry(r(u1),r(u0),H/N,4,2,true),new THREE.MeshBasicMaterial({color:theme.primary,wireframe:true,transparent:true,opacity:1}));m.rotation.y=Math.PI/4;const b=(i+0.5)*H/N;m.position.y=b;m.userData.b=b;if(i===3||i===7){const p=new THREE.Mesh(new THREE.BoxGeometry(r(u1)*1.6,0.05,r(u1)*1.6),new THREE.MeshStandardMaterial({color:theme.accent,emissive:theme.accent,emissiveIntensity:0.4}));p.position.y=H/N/2;m.add(p);}if(i===N-1){const a=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.03,0.5,8),new THREE.MeshStandardMaterial({color:theme.accent,emissive:theme.accent,emissiveIntensity:0.6}));a.position.y=H/N/2+0.25;m.add(a);}g.add(m);segs.push(m);}const grid=new THREE.GridHelper(8,16,theme.accent,theme.primary);grid.material.transparent=true;grid.material.opacity=0.25;grid.position.y=-2.02;scene.add(grid);camera.position.set(0,0.6,7.5);camera.lookAt(0,0.6,0);const ease=p=>1-Math.pow(1-p,3);return t=>{segs.forEach((m,i)=>{const p=Math.min(Math.max((t-0.2-i*0.12)/0.45,0),1);m.visible=p>0;m.position.y=m.userData.b+(1-ease(p))*1.2;m.material.opacity=p;});g.rotation.y=t*0.35;};",
+                    "type": "three",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "Menara Eiffel\ntak pernah diam",
+                    "id": "hook-line",
+                    "in": {
+                        "delay": 0.3,
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.12
+                    },
+                    "style": "head",
+                    "x": "50%",
+                    "y": "14%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "hook",
+            "narration": {
+                "delay": 0.3,
+                "text": "Menara Eiffel ternyata tidak pernah benar-benar diam.",
+                "src": "assets/narration/claude-menara-eiffel-tak-pernah-diam/hook-5710197a927fa84e.mp3",
+                "hash": "5710197a927fa84e",
+                "length": 4.3,
+                "lead": 0
+            }
+        },
+        {
+            "background": {
+                "at": [
+                    "50%",
+                    "40%"
+                ],
+                "radial": [
+                    "$surface",
+                    "$bg"
+                ]
+            },
+            "duration": 8,
+            "elements": [
+                {
+                    "id": "tower-climb",
+                    "setup": "const g=new THREE.Group();g.position.y=-2;scene.add(g);const N=16,H=4;const r=u=>0.1+1.0*Math.pow(1-u,2.4);for(let i=0;i<N;i++){const u0=i/N,u1=(i+1)/N;const m=new THREE.Mesh(new THREE.CylinderGeometry(r(u1),r(u0),H/N,4,3,true),new THREE.MeshBasicMaterial({color:i%2?theme.primary:theme.accent,wireframe:true}));m.rotation.y=Math.PI/4;m.position.y=(i+0.5)*H/N;g.add(m);}return t=>{const a=t*0.45;camera.position.set(Math.sin(a)*2.8,-1.9+t*0.5,Math.cos(a)*2.8);camera.lookAt(0,-1.5+t*0.5,0);};",
+                    "type": "three",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "dibangun 1889",
+                    "id": "b-kicker",
+                    "in": {
+                        "delay": 0.2,
+                        "preset": "pop"
+                    },
+                    "style": "kicker",
+                    "x": "50%",
+                    "y": "13%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": {
+                        "gradient": [
+                            "$primary",
+                            "$accent"
+                        ]
+                    },
+                    "counter": {
+                        "delay": 0.8,
+                        "duration": 2,
+                        "easing": "easeOutCubic",
+                        "from": 0,
+                        "separator": ".",
+                        "to": 7300
+                    },
+                    "fontFamily": "Space Grotesk",
+                    "fontSize": 170,
+                    "fontWeight": 800,
+                    "id": "b-count",
+                    "in": "zoom-in",
+                    "type": "text",
+                    "x": "50%",
+                    "y": "78%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "ton besi",
+                    "fontSize": 52,
+                    "fontWeight": 700,
+                    "id": "b-label",
+                    "in": {
+                        "delay": 1.4,
+                        "preset": "fade-up"
+                    },
+                    "type": "text",
+                    "x": "50%",
+                    "y": "86%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "build",
+            "narration": {
+                "delay": 0.3,
+                "text": "Ia dirakit dari tujuh ribu tiga ratus ton besi, pada tahun 1889.",
+                "src": "assets/narration/claude-menara-eiffel-tak-pernah-diam/build-438cf5211f91cf5b.mp3",
+                "hash": "438cf5211f91cf5b",
+                "length": 7.51,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "zoom"
+            }
+        },
+        {
+            "background": {
+                "at": [
+                    "50%",
+                    "50%"
+                ],
+                "radial": [
+                    "$surface",
+                    "$bg"
+                ]
+            },
+            "duration": 8.5,
+            "elements": [
+                {
+                    "id": "lattice",
+                    "setup": "const g=new THREE.Group();scene.add(g);const mat=new THREE.MeshStandardMaterial({color:theme.primary,metalness:0.3,roughness:0.4});const hot=new THREE.Color('#ff6a2b'),cold=new THREE.Color(theme.primary);const geo=new THREE.SphereGeometry(0.16,20,14);const A=[];const n=4;for(let x=0;x<n;x++)for(let y=0;y<n;y++)for(let z=0;z<n;z++){const m=new THREE.Mesh(geo,mat);m.userData.b=[x-(n-1)/2,y-(n-1)/2,z-(n-1)/2];m.userData.k=x*7+y*13+z*29;g.add(m);A.push(m);}camera.position.set(0,0,7.5);return t=>{const h=Math.min(Math.max((t-1)/4,0),1);const s=0.7*(1+0.18*h);const a=0.02+0.13*h;const w=6+14*h;A.forEach(m=>{const b=m.userData.b,k=m.userData.k;m.position.set(b[0]*s+Math.sin(t*w+k)*a,b[1]*s+Math.sin(t*w*1.13+k*1.7)*a,b[2]*s+Math.sin(t*w*0.91+k*2.3)*a);});mat.color.lerpColors(cold,hot,h);mat.emissive.copy(hot).multiplyScalar(h*0.35);g.rotation.y=t*0.3;g.rotation.x=0.4;};",
+                    "type": "three",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "Panas = atom\nbergetar",
+                    "id": "a-head",
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.12
+                    },
+                    "style": "head",
+                    "x": "50%",
+                    "y": "14%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": {
+                        "gradient": [
+                            "$primary",
+                            "#ff6a2b"
+                        ]
+                    },
+                    "counter": {
+                        "delay": 1,
+                        "duration": 4,
+                        "from": 20,
+                        "suffix": "°C",
+                        "to": 45
+                    },
+                    "fontFamily": "Space Grotesk",
+                    "fontSize": 110,
+                    "fontWeight": 800,
+                    "id": "a-temp",
+                    "in": "fade",
+                    "type": "text",
+                    "x": "50%",
+                    "y": "77%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "pemuaian termal",
+                    "id": "a-pill",
+                    "in": {
+                        "delay": 5.2,
+                        "preset": "pop"
+                    },
+                    "style": "kicker",
+                    "x": "50%",
+                    "y": "86%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "atoms",
+            "narration": {
+                "delay": 0.3,
+                "text": "Saat panas, atom besi bergetar lebih kencang dan saling menjauh. Itulah pemuaian.",
+                "src": "assets/narration/claude-menara-eiffel-tak-pernah-diam/atoms-3afa92c0fc6eba5b.mp3",
+                "hash": "3afa92c0fc6eba5b",
+                "length": 7.61,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "slide-left"
+            }
+        },
+        {
+            "background": {
+                "base": "$bg",
+                "blobs": [
+                    "$primary/35",
+                    "$accent/25"
+                ],
+                "dots": {
+                    "color": "$text/6",
+                    "size": 44
+                }
+            },
+            "duration": 8.5,
+            "elements": [
+                {
+                    "color": {
+                        "gradient": [
+                            "$primary",
+                            "$accent"
+                        ]
+                    },
+                    "content": "12 µm",
+                    "fontFamily": "Space Grotesk",
+                    "fontSize": 170,
+                    "fontWeight": 800,
+                    "id": "bar-head",
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "letter",
+                        "stagger": 0.06
+                    },
+                    "type": "text",
+                    "x": "50%",
+                    "y": "18%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "color": "$muted",
+                    "content": "per meter, per 1°C",
+                    "fontSize": 44,
+                    "fontWeight": 600,
+                    "id": "bar-sub",
+                    "in": {
+                        "delay": 0.5,
+                        "preset": "fade-up"
+                    },
+                    "type": "text",
+                    "x": "50%",
+                    "y": "26%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "css": ".c{height:100%;box-sizing:border-box;padding:50px 56px;border-radius:32px;background:linear-gradient(160deg,#2a1a2e,#120b16);border:1px solid #ffffff22;color:#fff;font-family:'Space Grotesk',sans-serif;display:flex;flex-direction:column;justify-content:center;gap:26px} span{font-size:28px;letter-spacing:6px;text-transform:uppercase;color:#ffb36b} .t{display:flex;align-items:baseline;gap:10px} .t b{font-size:120px;line-height:1} .t small{font-size:50px;color:#c9b6c9} .track{height:46px;border-radius:23px;background:#ffffff12;overflow:hidden} .track i{display:block;height:100%;width:100%;border-radius:23px;transform-origin:left;transform:scaleX(.8);background:hsl(220,90%,60%)} .g{font-size:46px;color:#e8dbe8} .g b{color:#fff} em{font-size:24px;color:#9c8a9c;font-style:normal}",
+                    "fonts": [
+                        "Space Grotesk"
+                    ],
+                    "height": 640,
+                    "html": "<div class='c'><span>1 meter besi dipanaskan</span><div class='t'><b id='T'>+0</b><small>°C</small></div><div class='track'><i id='bar'></i></div><div class='g'>bertambah <b id='G'>0</b> µm</div><em>panjang batang diperbesar agar terlihat</em></div>",
+                    "id": "bar-card",
+                    "in": {
+                        "delay": 0.4,
+                        "duration": 0.7,
+                        "preset": "fade-up"
+                    },
+                    "js": "const T=document.getElementById('T'),G=document.getElementById('G'),B=document.getElementById('bar');orphic.onFrame(t=>{const p=Math.min(Math.max((t-0.8)/3.5,0),1);const e=1-Math.pow(1-p,3);const d=Math.round(e*30);T.textContent='+'+d;G.textContent=String(d*12);B.style.transform='scaleX('+(0.8+0.2*e)+')';B.style.background='hsl('+(220-200*e)+',90%,60%)';});",
+                    "radius": 32,
+                    "type": "html",
+                    "width": 900,
+                    "x": "50%",
+                    "y": "56%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "bar",
+            "narration": {
+                "delay": 0.3,
+                "text": "Satu meter besi memanjang dua belas mikrometer, untuk tiap kenaikan satu derajat.",
+                "src": "assets/narration/claude-menara-eiffel-tak-pernah-diam/bar-dbea26b75e11182e.mp3",
+                "hash": "dbea26b75e11182e",
+                "length": 6.22,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.6,
+                "type": "wipe-up"
+            }
+        },
+        {
+            "background": {
+                "at": [
+                    "50%",
+                    "45%"
+                ],
+                "radial": [
+                    "$surface",
+                    "$bg"
+                ]
+            },
+            "duration": 10,
+            "elements": [
+                {
+                    "id": "tower-sun",
+                    "setup": "const g=new THREE.Group();g.position.y=-2;scene.add(g);const N=16,H=4;const r=u=>0.1+1.0*Math.pow(1-u,2.4);for(let i=0;i<N;i++){const u0=i/N,u1=(i+1)/N;const m=new THREE.Mesh(new THREE.CylinderGeometry(r(u1),r(u0),H/N,4,2,true),new THREE.MeshBasicMaterial({color:theme.primary,wireframe:true}));m.rotation.y=Math.PI/4;m.position.y=(i+0.5)*H/N;g.add(m);}const top=new THREE.Mesh(new THREE.SphereGeometry(0.06,16,10),new THREE.MeshBasicMaterial({color:theme.accent}));top.position.y=H+0.05;g.add(top);const pts=[];for(let k=0;k<=64;k++){const a=k/64*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*0.25,2.05,Math.sin(a)*0.25));}const ring=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:theme.accent,transparent:true,opacity:0.7}));scene.add(ring);const sun=new THREE.Mesh(new THREE.SphereGeometry(0.3,32,16),new THREE.MeshBasicMaterial({color:'#ffcf5a'}));scene.add(sun);const pl=new THREE.PointLight('#ffb347',30,20);scene.add(pl);const grid=new THREE.GridHelper(8,16,theme.accent,theme.primary);grid.material.transparent=true;grid.material.opacity=0.2;grid.position.y=-2.02;scene.add(grid);camera.position.set(0,0.8,8);camera.lookAt(0,0.6,0);return t=>{const a=t*0.7;sun.position.set(Math.cos(a)*1.7,2.6,Math.sin(a)*1.7);pl.position.copy(sun.position);const k=Math.min(t/1.5,1)*0.06;g.rotation.z=Math.cos(a)*k;g.rotation.x=-Math.sin(a)*k;};",
+                    "type": "three",
+                    "x": "50%",
+                    "y": "50%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "Puncaknya ikut\nmatahari",
+                    "id": "t-head",
+                    "in": {
+                        "preset": "mask-up",
+                        "split": "word",
+                        "stagger": 0.12
+                    },
+                    "style": "head",
+                    "x": "50%",
+                    "y": "13%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "puncak bergeser ± 15 cm",
+                    "id": "t-pill",
+                    "in": {
+                        "delay": 3,
+                        "preset": "pop"
+                    },
+                    "style": "kicker",
+                    "x": "50%",
+                    "y": "84%",
+                    "start": 0,
+                    "animation": []
+                },
+                {
+                    "content": "gerakan dilebih-lebihkan",
+                    "id": "t-note",
+                    "in": {
+                        "delay": 3.4,
+                        "preset": "fade"
+                    },
+                    "style": "note",
+                    "x": "50%",
+                    "y": "89%",
+                    "start": 0,
+                    "animation": []
+                }
+            ],
+            "id": "tilt",
+            "narration": {
+                "delay": 0.3,
+                "text": "Sisi yang tersinari memuai lebih dulu, jadi puncaknya ikut bergeser sekitar lima belas sentimeter.",
+                "src": "assets/narration/claude-menara-eiffel-tak-pernah-diam/tilt-44d989871b58b5b1.mp3",
+                "hash": "44d989871b58b5b1",
+                "length": 7.22,
+                "lead": 0
+            },
+            "transition": {
+                "duration": 0.7,
+                "type": "circle"
+            }
+        },
+        {
+            "background": {
+                "base": "$bg",
+                "blobs": [
+                    "$primary/45",
+                    "$accent/35"
+                ]
+            },
+            "button": "Follow",
+            "duration": 5,
+            "id": "cta",
+            "narration": {
+                "delay": 0.5,
+                "text": "Ikuti untuk fakta sains berikutnya!",
+                "src": "assets/narration/claude-menara-eiffel-tak-pernah-diam/cta-fb72f63b380fa154.mp3",
+                "hash": "fb72f63b380fa154",
+                "length": 3.43,
+                "lead": 0
+            },
+            "subtitle": "CLAUDE · Sains Singkat",
+            "template": "cta",
+            "title": "Ikuti untuk fakta sains lainnya",
+            "transition": {
+                "duration": 0.6,
+                "type": "dip"
+            },
+            "elements": []
+        }
+    ],
+    "sounds": [
+        {
+            "id": "deep-hook",
+            "scene": "hook",
+            "src": "assets/sounds/kinoton-deep-whoosh-1-eab8a6e2.mp3",
+            "start": 0.2,
+            "volume": 0.6
+        },
+        {
+            "id": "click-1",
+            "scene": "hook",
+            "src": "assets/sounds/waveplaysfx-perc-short-click-snap-perc-efcb9f41.mp3",
+            "start": 0.5,
+            "volume": 0.4
+        },
+        {
+            "id": "click-2",
+            "scene": "hook",
+            "src": "assets/sounds/waveplaysfx-perc-short-click-snap-perc-efcb9f41.mp3",
+            "start": 1,
+            "volume": 0.4
+        },
+        {
+            "id": "click-3",
+            "scene": "hook",
+            "src": "assets/sounds/waveplaysfx-perc-short-click-snap-perc-efcb9f41.mp3",
+            "start": 1.5,
+            "volume": 0.4
+        },
+        {
+            "id": "click-4",
+            "scene": "hook",
+            "src": "assets/sounds/waveplaysfx-perc-short-click-snap-perc-efcb9f41.mp3",
+            "start": 2,
+            "volume": 0.4
+        },
+        {
+            "id": "impact-hook",
+            "scene": "hook",
+            "src": "assets/sounds/chriskalos-impact-210a2965.mp3",
+            "start": 2.5,
+            "volume": 0.6
+        },
+        {
+            "id": "whoosh-build",
+            "scene": "build",
+            "src": "assets/sounds/qubodup-swosh-swoosh-whoosh-air-sound-free-high--f1dc6045.mp3",
+            "start": 0,
+            "volume": 0.6
+        },
+        {
+            "id": "chime-build",
+            "scene": "build",
+            "src": "assets/sounds/jofae-chime-notification-adb6e260.mp3",
+            "start": 2.8,
+            "volume": 0.5
+        },
+        {
+            "id": "swoosh-atoms",
+            "scene": "atoms",
+            "src": "assets/sounds/gameaudio-space-swoosh-brighter-7941e04f.mp3",
+            "start": 0,
+            "volume": 0.6
+        },
+        {
+            "duration": 0.5,
+            "id": "pop-atoms",
+            "scene": "atoms",
+            "src": "assets/sounds/duffybro-pop-made-by-duffybro-2ca2ac61.mp3",
+            "start": 5.2,
+            "volume": 0.5
+        },
+        {
+            "id": "whoosh-bar",
+            "scene": "bar",
+            "src": "assets/sounds/qubodup-swosh-swoosh-whoosh-air-sound-free-high--f1dc6045.mp3",
+            "start": 0,
+            "volume": 0.6
+        },
+        {
+            "id": "chime-bar",
+            "scene": "bar",
+            "src": "assets/sounds/jofae-chime-notification-adb6e260.mp3",
+            "start": 4.3,
+            "volume": 0.5
+        },
+        {
+            "id": "deep-tilt",
+            "scene": "tilt",
+            "src": "assets/sounds/kinoton-deep-whoosh-1-eab8a6e2.mp3",
+            "start": 0,
+            "volume": 0.5
+        },
+        {
+            "duration": 0.5,
+            "id": "pop-tilt",
+            "scene": "tilt",
+            "src": "assets/sounds/duffybro-pop-made-by-duffybro-2ca2ac61.mp3",
+            "start": 3,
+            "volume": 0.5
+        },
+        {
+            "duration": 0.6,
+            "id": "pop-cta",
+            "scene": "cta",
+            "src": "assets/sounds/duffybro-pop-made-by-duffybro-2ca2ac61.mp3",
+            "start": 0.9,
+            "volume": 0.6
+        }
+    ],
+    "styles": {
+        "head": {
+            "fontFamily": "Space Grotesk",
+            "fontSize": 96,
+            "fontWeight": 800,
+            "letterSpacing": -2,
+            "lineHeight": 1.02,
+            "type": "text"
+        },
+        "kicker": {
+            "box": {
+                "fill": "$accent/18",
+                "padding": [
+                    28,
+                    12
+                ],
+                "radius": 999
+            },
+            "color": "$accent",
+            "fontSize": 32,
+            "fontWeight": 700,
+            "letterSpacing": 8,
+            "transform": "uppercase",
+            "type": "text"
+        },
+        "note": {
+            "color": "$muted",
+            "fontSize": 28,
+            "fontWeight": 500,
+            "type": "text"
+        }
+    },
+    "theme": "sunset",
+    "title": "CLAUDE — Menara Eiffel Tak Pernah Diam",
+    "width": 1080,
+    "height": 1920,
+    "voices": [],
+    "schema": "orphic/composition@1",
+    "duration": 46
+}
