@@ -168,7 +168,12 @@ class Music
     $meta = self::meta($kind);
     unset($meta[$file]);
     self::saveMeta($meta, $kind);
-    return is_file($path) && unlink($path);
+    if (!is_file($path)) {
+      return false;
+    }
+    @chmod($path, 0666); // Windows: a read-only flag blocks unlink; no warning in the JSON
+    clearstatcache(true, $path);
+    return @unlink($path) || !is_file($path);
   }
 
   /**

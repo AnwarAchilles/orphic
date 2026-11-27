@@ -260,9 +260,12 @@ const Cleanup = {
     return out;
   },
 
+  /** Throws unless the server says the file is gone (Orphic.api does not throw on removed:false). */
   async remove(x) {
-    if (x.kind) return UI.api(`music?file=${encodeURIComponent(x.file)}&kind=${x.kind}`, null, 'DELETE');
-    return UI.api(`assets?src=${encodeURIComponent(x.src)}`, null, 'DELETE');
+    const out = x.kind
+      ? await UI.api(`music?file=${encodeURIComponent(x.file)}&kind=${x.kind}`, null, 'DELETE')
+      : await UI.api(`assets?src=${encodeURIComponent(x.src)}`, null, 'DELETE');
+    if (!out || !out.removed) throw new Error('not deleted — the file may be in use (close the Studio preview / player) or read-only');
   },
 
   GROUPS: [
@@ -339,8 +342,11 @@ const Cleanup = {
             }
           });
           ['cache.assets', 'cache.music', 'cache.sounds'].forEach((k) => Keep.drop(k));
-          body.innerHTML = UI.empty(`Deleted ${done} file(s)${done ? ` · ${UI.size(bytes)} freed` : ''}.`, errors.length ? 'bx-error' : 'bx-check-circle')
-            + (errors.length ? `<div class="note small warn">${errors.map(UI.esc).join('<br>')}</div>` : '');
+          const freed = p.filter((x) => !errors.some((m) => m.startsWith(`${x.file}:`))).reduce((s, x) => s + x.bytes, 0);
+          body.innerHTML = UI.empty(`Deleted ${done} of ${p.length} file(s)${done ? ` · ${UI.size(freed)} freed` : ''}.`, errors.length ? 'bx-error' : 'bx-check-circle')
+            + (errors.length ? `<div class="note small warn">${errors.map(UI.esc).join('<br>')}</div>` : '')
+            + '<div class="row"><button type="button" button="sm" data-act="rescan"><i class=\'bx bx-refresh\'></i> Scan again</button></div>';
+          body.querySelector('[data-act="rescan"]').addEventListener('click', () => { close(); Cleanup.open(); });
         });
         total();
       },

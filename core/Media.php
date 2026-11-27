@@ -196,8 +196,14 @@ class Media
   public static function remove(string $src): bool
   {
     $root = realpath(Orphic::path('dist/assets/media'));
-    $file = realpath(Orphic::path('dist/' . ltrim($src, '/')));
-    return $root && $file && str_starts_with($file, $root) && is_file($file) && unlink($file);
+    $file = realpath(Orphic::path('dist/' . ltrim(str_replace('\\', '/', $src), '/')));
+    // Windows: drive-letter case can differ, a read-only flag blocks unlink, and a warning would break the JSON
+    if (!$root || !$file || !str_starts_with(strtolower($file), strtolower($root . DIRECTORY_SEPARATOR)) || !is_file($file)) {
+      return false;
+    }
+    @chmod($file, 0666);
+    clearstatcache(true, $file);
+    return @unlink($file) || !is_file($file);
   }
 
   private static function key(string $url): string
