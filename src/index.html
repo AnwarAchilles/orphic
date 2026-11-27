@@ -369,16 +369,14 @@
       <div class="story-list" id="story-list">
         <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
       </div>
-      <div class="note small story-tip">Write the idea and the script here, then ask your AI: <i>“make my story into a video”</i> — it reads it, shapes the scenes and builds the composition. Or press <b>Build</b> for a first draft yourself.</div>
+      <div class="note small story-tip">A story is a <b>script</b>, not a video: write what you want here, then ask your AI <i>“make my story into a video”</i> — it reads the script, notes and assets and writes the composition itself.</div>
     </aside>
 
     <section class="panel scenes-panel">
       <div class="panel-head">
         <input class="story-title" id="story-title" placeholder="Story title" aria-label="Title">
         <div class="actions">
-          <select id="story-status" aria-label="Status"><option value="draft">draft</option><option value="ready">ready</option><option value="built">built</option></select>
           <button button="sm" id="story-save" title="Save (Ctrl+S)">Save</button>
-          <button button="primary sm" id="story-build" title="Make a first composition from this story">Build <i class='bx bx-right-arrow-alt'></i></button>
           <button button="sm" id="story-open" title="Open its composition in the Studio">Studio <i class='bx bx-right-arrow-alt'></i></button>
           <button button="sm" class="icon" id="story-delete" title="Delete this story"><i class='bx bx-trash'></i></button>
         </div>
@@ -388,14 +386,10 @@
         <div class="story-brief">
           <label class="field"><span class="muted">Id</span><input id="story-id" placeholder="from the title"></label>
           <label class="field"><span class="muted">For (format)</span><select id="story-format"></select></label>
-          <label class="field"><span class="muted">Theme</span><select id="story-theme"></select></label>
-          <label class="field"><span class="muted">Grade</span><select id="story-grade"></select></label>
-          <label class="field"><span class="muted">Narration language</span><input id="story-lang" placeholder="id-ID"></label>
-          <label class="field"><span class="muted">Voice</span><input id="story-voice" placeholder="id-ID-GadisNeural (empty = default)"></label>
-          <label class="field wide-field"><span class="muted">Music</span><select id="story-music"></select></label>
-          <label class="field wide-field"><span class="muted">Logline — the video in one sentence</span><input id="story-logline"></label>
+          <label class="field"><span class="muted">Voice</span><select id="story-voice"><option value="">any — the AI picks</option><option value="female">female</option><option value="male">male</option></select></label>
           <label class="field wide-field"><span class="muted">Script — write freely; one paragraph per scene works best</span><textarea id="story-script" rows="7"></textarea></label>
           <label class="field wide-field"><span class="muted">Notes for the AI (tone, audience, must-haves)</span><textarea id="story-notes" rows="3"></textarea></label>
+          <div class="field wide-field"><span class="muted">Assets for the whole video (music, logo, footage, … — local or URL)</span><div class="story-assets" id="story-assets"></div></div>
         </div>
         <div class="story-scenes-head">
           <span class="panel-title">Scenes</span> <span class="small faint" id="story-total"></span>

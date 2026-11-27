@@ -172,22 +172,6 @@ Exura::module('POST', 'api/story', function () {
 
 Exura::module('DELETE', 'api/story', fn() => ['data' => ['deleted' => Story::delete((string) ($_GET['id'] ?? Exura::method('id', '')))]]);
 
-// build the first composition from a story (replaces the composition it built before)
-Exura::module('POST', 'api/story/build', function () {
-  $s = Story::get((string) Exura::method('id', ''));
-  if (!$s) {
-    Exura::return(['error' => ['message' => 'Story not found — save it first']], 404);
-  }
-  [$c, $errors] = Store::save(Composition::normalize(Story::build($s)));
-  if ($errors) {
-    Exura::return(['error' => ['message' => 'The story did not make a valid composition', 'errors' => $errors]], 422);
-  }
-  $s['composition'] = $c['id'];
-  $s['status'] = 'built';
-  Story::save($s);
-  return ['data' => ['story' => $s, 'composition' => $c['id']]];
-});
-
 /*
  * M E D I A  —  images / videos / audio of compositions: remote files cached locally, byte ranges for seeking
  */

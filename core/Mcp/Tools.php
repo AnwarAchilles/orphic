@@ -38,11 +38,14 @@ class Tools
     $id = ['type' => 'string', 'description' => 'Composition id (slug)'];
     $storySchema = [
       'type' => 'object',
-      'description' => 'A story: {id, title, format, logline, script, theme, grade, lang, voice, music (a library audio path), notes, status (draft|ready|built), '
-        . 'scenes: [{id, title, narration (what is said), visual (what is seen), media (image/video URL or assets/media/… path), template, duration}]}',
+      'description' => 'A story = a script, not a composition: {id, title, format, voice ("male"|"female"|""), script, notes (for the AI), '
+        . 'assets: [paths / URLs for the whole video], composition (optional: id of the video you made from it), '
+        . 'scenes: [{id, title, duration, narration (what is said), visual (what is seen), assets: [image / video / audio paths or URLs]}]}',
       'properties' => [
         'id' => ['type' => 'string'], 'title' => ['type' => 'string'], 'format' => ['type' => 'string', 'enum' => array_keys(Composition::FORMATS)],
-        'logline' => ['type' => 'string'], 'script' => ['type' => 'string'], 'scenes' => ['type' => 'array', 'items' => ['type' => 'object']],
+        'voice' => ['type' => 'string', 'enum' => Story::VOICES], 'script' => ['type' => 'string'], 'notes' => ['type' => 'string'],
+        'assets' => ['type' => 'array', 'items' => ['type' => 'string']], 'composition' => ['type' => 'string'],
+        'scenes' => ['type' => 'array', 'items' => ['type' => 'object']],
       ],
       'required' => ['title'],
     ];
@@ -61,19 +64,19 @@ class Tools
         'Describe the Orphic composition format (themes, styles, motion presets, elements, backgrounds, camera, overlays, animations) with a style guide and an example. Call this before writing a composition.',
         [], [], true),
       self::tool('orphic_list_stories', 'List stories',
-        'List the stories (pre-production: script, scenes, music, first images) the user is writing on the Story page.',
+        'List the stories (scripts: what the writer wants the video to say and show) on the Story page.',
         [], [], true),
       self::tool('orphic_get_story', 'Get story',
-        'Read one story: the user\'s script and notes, the format, and the scenes so far. Start here when the user asks you to make a video from their story.',
+        'Read one story — a script, not a composition. It tells you the intent: format, voice gender, the script, notes for you, '
+        . 'assets for the whole video and per scene (title, duration, narration, visual, assets). Nothing is built from it automatically: '
+        . 'read it, pick a recipe (orphic_recipes), then write the composition yourself — narration from the scenes, a real voice of the asked gender, '
+        . 'the assets where the writer put them (scene assets in that scene, story assets anywhere fitting: music, logo, b-roll). '
+        . 'Save it with orphic_create_composition, then set the story\'s composition to its id (orphic_save_story).',
         ['id' => ['type' => 'string', 'description' => 'Story id']], ['id'], true),
       self::tool('orphic_save_story', 'Save story',
-        'Create or update a story. Use it to turn the user\'s script into scenes (title, narration, visual, media, template, duration) before any video is made. '
-        . 'Keep the user\'s own script and notes; fill or improve the scenes.',
+        'Create or update a story (a script). Use it to split the user\'s script into scenes (title, duration, narration, visual, assets) '
+        . 'or to link the composition you made from it. Keep the user\'s own script, notes and assets.',
         ['story' => $storySchema], ['story']),
-      self::tool('orphic_build_story', 'Build story',
-        'Make a first composition from a saved story (one scene per story scene, its narration, look and music). Then refine it with orphic_get_composition / '
-        . 'orphic_create_composition (overwrite: true) — templates, motion, grade — and share the Studio link.',
-        ['id' => ['type' => 'string', 'description' => 'Story id']], ['id']),
       self::tool('orphic_list_compositions', 'List compositions',
         'List the saved compositions with their size, fps, duration and scene count.',
         [], [], true),
@@ -160,7 +163,7 @@ class Tools
 
       'orphic_list_stories' => (function () {
         $list = Story::all();
-        $text = $list ? implode("\n", array_map(fn($x) => "- {$x['id']} — {$x['title']} ({$x['format']}, {$x['scenes']} scenes, ~{$x['duration']}s, {$x['status']}"
+        $text = $list ? implode("\n", array_map(fn($x) => "- {$x['id']} — {$x['title']} ({$x['format']}, {$x['scenes']} scenes, ~{$x['duration']}s" . ($x['voice'] ? ", {$x['voice']} voice" : '')
           . ($x['composition'] ? ", composition {$x['composition']}" : '') . ')', $list)) : 'No stories yet.';
         return self::ok($text, ['stories' => $list]);
       })(),
@@ -178,21 +181,6 @@ class Tools
         [$story, $errors] = Story::save($args['story']);
         return $errors ? self::fail("Not saved:\n- " . implode("\n- ", $errors), ['errors' => $errors])
           : self::ok("Story \"{$story['id']}\" saved: " . count($story['scenes']) . ' scenes, ~' . Story::duration($story) . "s.\nStory page: " . Orphic::url() . '/story', ['story' => $story]);
-      })(),
-
-      'orphic_build_story' => (function () use ($args) {
-        $story = Story::get(self::need($args, 'id'));
-        if (!$story) {
-          return self::fail("Story \"{$args['id']}\" not found.");
-        }
-        [$c, $errors] = Store::save(Composition::normalize(Story::build($story)));
-        if ($errors) {
-          return self::fail("The story did not make a valid composition:\n- " . implode("\n- ", $errors), ['errors' => $errors]);
-        }
-        $story['composition'] = $c['id'];
-        $story['status'] = 'built';
-        Story::save($story);
-        return self::saved($c, 'Built from the story');
       })(),
 
       'orphic_list_compositions' => (function () {

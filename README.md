@@ -126,9 +126,9 @@ Open <http://127.0.0.1:8000> (or your public address) — the landing page; the 
 
 ### 4b. Start from a story
 
-The **Story** tab (`/story`) is where a video begins: give it a title and the format it is for, write the logline and the script (one paragraph per scene works best), notes for the AI, pick the music and the first image or video of each scene. **Script → scenes** splits the script into scenes.
+The **Story** tab (`/story`) is where a video begins — as a **script**, not a composition. The header holds the title, the format it is for, the voice (male / female — the AI picks the actual voice), the script (one paragraph per scene works best), notes for the AI and assets for the whole video (music, logo, footage; local or URL, as many as you like). Each scene has a title, a duration, the narration (what is said), the visual (what is seen) and its own assets. **Script → scenes** splits the script into scenes.
 
-Then either ask your AI — *“make my story into a video”* (it reads the story through MCP, shapes the scenes, builds the composition and refines it) — or press **Build →** for a first draft (one scene per story scene, its template, narration, look and music). The composition opens in the Studio; render it, and find every result on the **Movies** tab (`/movies`: open, download, delete).
+Nothing is built from a story automatically. Ask your AI — *“make my story into a video”*: it reads the story through MCP as the brief, picks a recipe, writes the composition itself (using your assets where you put them) and links it back to the story — **Studio →** then opens it. Render it there, and find every result on the **Movies** tab (`/movies`: open, download, delete).
 
 ### 5. Your first video
 
@@ -472,9 +472,8 @@ Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answe
 | Tool | What it does |
 |---|---|
 | `orphic_schema` | Describes the composition format with an example — AI clients call it first |
-| `orphic_list_stories` / `orphic_get_story` | The stories written on the Story page |
-| `orphic_save_story` | Creates or updates a story (the AI shapes the scenes from the script) |
-| `orphic_build_story` | Makes a first composition from a story |
+| `orphic_list_stories` / `orphic_get_story` | The stories (scripts) written on the Story page — the brief for the composition the AI writes |
+| `orphic_save_story` | Creates or updates a story (splits the script into scenes, or links the composition made from it) |
 | `orphic_list_compositions` | Lists saved compositions |
 | `orphic_get_composition` | Reads one composition |
 | `orphic_validate_composition` | Checks a composition without saving |
@@ -515,7 +514,6 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | GET | `/api/stories` · `/api/story?id=` | Stories |
 | POST | `/api/story` | Save a story |
 | DELETE | `/api/story?id=` | Delete a story |
-| POST | `/api/story/build` | Build a composition from a story (`id`) |
 | DELETE | `/api/render?job=` | Delete a render (Movies) |
 | GET | `/api/assets` | Your media (dist/assets/media + cached URLs) |
 | POST | `/api/assets?name=` | Upload a file (raw body) |

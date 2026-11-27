@@ -8,7 +8,7 @@
  *   <exura-narrator-page>   PageNarrator   /voice       voice-over per scene and on the timeline (/narrator too)
  *   <exura-sound-page>      PageSound      /sound       sound effects on the timeline (Openverse)
  *   <exura-music-page>      PageMusic      /music       free background music (Openverse)
- *   <exura-story-page>      PageStory      /story       pre-production: script, scenes, music, first images → Build
+ *   <exura-story-page>      PageStory      /story       a script (not a composition): voice, notes, assets, scenes — the AI's brief
  *   <exura-assets-page>     PageAssets     /assets      your media: upload, preview, add to a scene
  *   <exura-movies-page>     PageMovies     /movies      every rendered video
  * A link is a plain <a href="voice">: the server answers the same page, the matching module
@@ -2837,15 +2837,25 @@ function bootStory() {
   const esc = Exura.escape;
   const api = (route, body, method) => Orphic.api('', route, body, method);
   const S = { story: null, list: [], dirty: false };
-  const TEMPLATES = ['', ...Object.keys(Orphic.TEMPLATES)];
-
   const say = (html, kind = '') => UI.note('#story-note', html, kind);
   const options = UI.options;
   const words = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
   const guess = (t) => (words(t) ? Math.max(3, Math.round((words(t) / 2.5 + 1.2) * 10) / 10) : 4);
 
   function blank() {
-    return { id: '', title: '', format: 'landscape', status: 'draft', logline: '', script: '', notes: '', theme: 'midnight', grade: '', lang: 'id-ID', voice: '', music: '', scenes: [] };
+    return { id: '', title: '', format: 'landscape', voice: '', script: '', notes: '', assets: [], scenes: [] };
+  }
+
+  /** An editable list of assets (local path or URL), for the story or one scene. */
+  const assetRows = (list) => `${(list || []).map((a, j) => `
+    <div class="story-asset">
+      <input data-asset value="${esc(a)}" list="story-media" placeholder="https://… or assets/media/…">
+      <button button="sm" class="icon" data-act="asset-remove" data-j="${j}" title="Remove this asset"><i class='bx bx-x'></i></button>
+    </div>`).join('')}<button button="sm" data-act="asset-add" title="Add an asset (local or URL)"><i class='bx bx-plus'></i> Asset</button>`;
+  const readAssets = (box) => [...box.querySelectorAll('[data-asset]')].map((input) => input.value.trim());
+  function assetAct(b, list) {
+    if (b.dataset.act === 'asset-add') list.push('');
+    if (b.dataset.act === 'asset-remove') list.splice(Number(b.dataset.j), 1);
   }
 
   function dirty(on = true) {
@@ -2861,7 +2871,7 @@ function bootStory() {
     $('#story-list').innerHTML = S.list.length ? S.list.map((x) => `
       <button class="story-item${S.story && S.story.id === x.id ? ' active' : ''}" data-id="${esc(x.id)}">
         <span class="story-item-title">${esc(x.title || x.id)}</span>
-        <span class="small muted">${esc(x.format)} · ${x.scenes} scenes · ~${x.duration}s · <b class="status-${esc(x.status)}">${esc(x.status)}</b></span>
+        <span class="small muted">${esc(x.format)} · ${x.scenes} scenes · ~${x.duration}s${x.voice ? ` · ${esc(x.voice)} voice` : ''}${x.composition ? ' · <b>video</b>' : ''}</span>
       </button>`).join('') : UI.empty('No stories yet — press <b>New story</b>.', 'bx-book-open');
   }
 
@@ -2870,33 +2880,36 @@ function bootStory() {
     const s = S.story;
     $('#story-body').hidden = !s;
     if (!s) return;
+    s.assets = s.assets || [];
     $('#story-title').value = s.title;
     $('#story-id').value = s.id;
-    $('#story-status').value = s.status || 'draft';
     $('#story-format').innerHTML = options(Object.entries(Orphic.FORMATS).map(([k, f]) => [k, `${k} — ${f[0]}×${f[1]} · ${f[3]}`]), s.format);
-    $('#story-theme').innerHTML = options([['', 'default'], ...Object.keys(Orphic.THEMES).map((t) => [t, t])], s.theme);
-    $('#story-grade').innerHTML = options([['', 'none'], ...Object.keys(Orphic.GRADES).map((g) => [g, g])], s.grade);
-    $('#story-lang').value = s.lang || '';
     $('#story-voice').value = s.voice || '';
-    $('#story-logline').value = s.logline || '';
     $('#story-script').value = s.script || '';
     $('#story-notes').value = s.notes || '';
-    paintMusic();
+    paintAssets();
     paintScenes();
+    paintLibrary();
     $('#story-open').disabled = !s.composition;
   }
 
-  async function paintMusic() {
-    const s = S.story;
-    const [music, assets] = await Promise.all([
+  function paintAssets() {
+    $('#story-assets').innerHTML = assetRows(S.story.assets);
+  }
+
+  /** Suggestions for the asset inputs: uploads, music and sounds already in the library. */
+  async function paintLibrary() {
+    const [music, sounds, assets] = await Promise.all([
       Keep.fresh('music', () => api('music', null, 'GET'), 60000).catch(() => []),
+      api('music?kind=sound', null, 'GET').catch(() => []),
       Keep.fresh('assets', () => api('assets', null, 'GET'), 30000).catch(() => []),
     ]);
-    const audio = [...music.map((m) => [m.src, `${m.title || m.file}${m.creator ? ' — ' + m.creator : ''} (music)`]),
-      ...assets.filter((a) => a.kind === 'audio' && a.folder === 'uploads').map((a) => [a.src, `${a.file} (assets)`])];
-    if (s.music && !audio.some(([v]) => v === s.music)) audio.unshift([s.music, s.music]);
-    $('#story-music').innerHTML = options([['', 'none — pick later on the Music page'], ...audio], s.music);
-    $('#story-media').innerHTML = assets.filter((a) => a.kind !== 'audio' && a.folder !== 'proxy').map((a) => `<option value="${esc(a.src)}">${esc(a.kind)} · ${esc(a.file)}</option>`).join('');
+    const rows = [
+      ...assets.filter((a) => a.folder !== 'proxy').map((a) => [a.src, `${a.kind} · ${a.file}`]),
+      ...music.map((m) => [m.src, `music · ${m.title || m.file}`]),
+      ...sounds.map((m) => [m.src, `sound · ${m.title || m.file}`]),
+    ];
+    $('#story-media').innerHTML = rows.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   }
 
   function paintScenes() {
@@ -2907,8 +2920,7 @@ function bootStory() {
       <div class="story-scene" data-i="${i}">
         <header>
           <span class="scene-no">${i + 1}</span>
-          <input data-k="title" value="${esc(x.title || '')}" placeholder="On-screen title (optional)">
-          <select data-k="template" title="Scene template">${options(TEMPLATES.map((t) => [t, t || 'auto']), x.template)}</select>
+          <input data-k="title" value="${esc(x.title || '')}" placeholder="Scene title">
           <input data-k="duration" type="number" min="1" step="0.5" value="${esc(x.duration || '')}" placeholder="${guess(x.narration)}" title="Seconds (empty = from the narration)">
           <span class="actions">
             <button button="sm" data-act="up" title="Move up"><i class='bx bx-up-arrow-alt'></i></button>
@@ -2919,7 +2931,7 @@ function bootStory() {
         <div class="story-scene-body">
           <label class="field"><span class="muted">Narration — what is said</span><textarea data-k="narration" rows="2">${esc(x.narration || '')}</textarea></label>
           <label class="field"><span class="muted">Visual — what is seen</span><textarea data-k="visual" rows="2">${esc(x.visual || '')}</textarea></label>
-          <label class="field wide-field"><span class="muted">First image / video (URL or from Assets)</span><input data-k="media" list="story-media" value="${esc(x.media || '')}" placeholder="https://… or assets/media/…"></label>
+          <div class="field wide-field"><span class="muted">Assets for this scene (local or URL)</span><div class="story-assets">${assetRows(x.assets)}</div></div>
         </div>
       </div>`).join('') : UI.empty('No scenes yet — press <b>Script → scenes</b> or <b>+ Scene</b>, or let your AI write them.', 'bx-layer');
   }
@@ -2930,21 +2942,17 @@ function bootStory() {
     if (!s) return null;
     s.title = $('#story-title').value.trim();
     s.id = Orphic.slug($('#story-id').value.trim() || s.title || 'story');
-    s.status = $('#story-status').value;
     s.format = $('#story-format').value;
-    s.theme = $('#story-theme').value;
-    s.grade = $('#story-grade').value;
-    s.lang = $('#story-lang').value.trim();
-    s.voice = $('#story-voice').value.trim();
-    s.music = $('#story-music').value;
-    s.logline = $('#story-logline').value;
+    s.voice = $('#story-voice').value;
     s.script = $('#story-script').value;
     s.notes = $('#story-notes').value;
+    s.assets = readAssets($('#story-assets'));
     document.querySelectorAll('.story-scene').forEach((card) => {
       const x = s.scenes[Number(card.dataset.i)];
       card.querySelectorAll('[data-k]').forEach((input) => {
         x[input.dataset.k] = input.dataset.k === 'duration' ? (Number(input.value) || '') : input.value;
       });
+      x.assets = readAssets(card);
     });
     return s;
   }
@@ -2956,7 +2964,7 @@ function bootStory() {
     dirty(false);
     fill();
     refreshList();
-    say(`Opened <b>${esc(S.story.title || S.story.id)}</b>.${S.story.composition ? ` Built as <b>${esc(S.story.composition)}</b>.` : ''}`);
+    say(`Opened <b>${esc(S.story.title || S.story.id)}</b>.${S.story.composition ? ` Its video: <b>${esc(S.story.composition)}</b>.` : ''}`);
   }
 
   async function save() {
@@ -2977,25 +2985,6 @@ function bootStory() {
     }
   }
 
-  async function build() {
-    const s = await save();
-    if (!s) return;
-    if (!s.scenes.length) return say('Add at least one scene first (Script → scenes, or + Scene).', 'warn');
-    if (s.composition && !(await UI.confirm(`Changes made to "${s.composition}" in the Studio are replaced.`, { title: 'Rebuild the composition?', ok: 'Rebuild', danger: true }))) return;
-    try {
-      say('Building the composition…');
-      const done = await api('story/build', { id: s.id });
-      S.story = done.story;
-      Keep.use(done.composition);
-      Keep.drop('cache.compositions');
-      fill();
-      await refreshList(true);
-      say(`Built <b>${esc(done.composition)}</b>. <a href="studio">Open it in the Studio <i class='bx bx-right-arrow-alt'></i></a> (then narrate, add music, render).`);
-    } catch (e) {
-      say(`Not built: ${esc(e.message)}`, 'warn');
-    }
-  }
-
   // wiring
   $('#story-new').addEventListener('click', async () => {
     if (S.dirty && !(await UI.confirm('Your changes on this story are not saved.', { title: 'Discard changes?', ok: 'Discard', danger: true }))) return;
@@ -3012,9 +3001,7 @@ function bootStory() {
   });
   $('#story-body').addEventListener('input', () => dirty());
   $('#story-title').addEventListener('input', () => dirty());
-  $('#story-status').addEventListener('change', () => dirty());
   $('#story-save').addEventListener('click', (e) => UI.press(e.currentTarget, save));
-  $('#story-build').addEventListener('click', (e) => UI.press(e.currentTarget, build));
   $('#story-open').addEventListener('click', () => {
     if (!S.story || !S.story.composition) return;
     Keep.use(S.story.composition);
@@ -3033,7 +3020,7 @@ function bootStory() {
   $('#story-add').addEventListener('click', () => {
     if (!S.story) return;
     read();
-    S.story.scenes.push({ id: `scene-${S.story.scenes.length + 1}`, title: '', narration: '', visual: '', media: '', template: '', duration: '' });
+    S.story.scenes.push({ id: `scene-${S.story.scenes.length + 1}`, title: '', narration: '', visual: '', assets: [], duration: '' });
     paintScenes();
     dirty();
   });
@@ -3043,10 +3030,19 @@ function bootStory() {
     const parts = S.story.script.split(/\n\s*\n|\n(?=\S)/).map((p) => p.trim()).filter(Boolean);
     if (!parts.length) return say('Write the script first — one paragraph per scene.', 'warn');
     if (S.story.scenes.length && !(await UI.confirm(`The ${S.story.scenes.length} scene(s) are replaced with ${parts.length} from the script.`, { title: 'Replace the scenes?', ok: 'Replace' }))) return;
-    S.story.scenes = parts.map((p, i) => ({ id: `scene-${i + 1}`, title: '', narration: p, visual: '', media: '', template: i === 0 ? 'title' : '', duration: '' }));
+    S.story.scenes = parts.map((p, i) => ({ id: `scene-${i + 1}`, title: '', narration: p, visual: '', assets: [], duration: '' }));
     paintScenes();
     dirty();
-    say(`${parts.length} scene(s) from the script — add titles, visuals and first images, then <b>Save</b>.`);
+    say(`${parts.length} scene(s) from the script — add titles, visuals and assets, then <b>Save</b>.`);
+  });
+  $('#story-assets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !S.story) return;
+    read();
+    assetAct(b, S.story.assets);
+    paintAssets();
+    if (b.dataset.act === 'asset-add') [...document.querySelectorAll('#story-assets [data-asset]')].pop()?.focus();
+    dirty();
   });
   $('#story-scenes').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
@@ -3054,8 +3050,14 @@ function bootStory() {
     read();
     const i = Number(b.closest('.story-scene').dataset.i);
     const list = S.story.scenes;
+    if (b.dataset.act.startsWith('asset-')) {
+      assetAct(b, list[i].assets);
+      paintScenes();
+      if (b.dataset.act === 'asset-add') [...document.querySelectorAll(`.story-scene[data-i="${i}"] [data-asset]`)].pop()?.focus();
+      return dirty();
+    }
     if (b.dataset.act === 'remove') {
-      if (!(await UI.confirm('Its narration, visual and media go with it.', { title: 'Delete this scene?', ok: 'Delete', danger: true }))) return;
+      if (!(await UI.confirm('Its narration, visual and assets go with it.', { title: 'Delete this scene?', ok: 'Delete', danger: true }))) return;
       list.splice(i, 1);
     }
     if (b.dataset.act === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
