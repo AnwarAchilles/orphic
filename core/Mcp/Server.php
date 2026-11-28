@@ -11,7 +11,7 @@ use Orphic\Orphic;
  * It only turns one message into one answer; the transports carry the bytes:
  *
  *   stdio → `php cast mcp`          (Rune runite, one JSON message per line)
- *   HTTP  → `POST /api/mcp`         (ExuraPHP route, Streamable HTTP with JSON answers)
+ *   HTTP  → `POST /mcp` (= /api/mcp, ExuraPHP route, Streamable HTTP with JSON answers)
  */
 class Server
 {

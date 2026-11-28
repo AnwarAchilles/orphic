@@ -167,7 +167,7 @@ Chanter::cast('serve --host --port --public --url', function () {
   Whisper::echo("{{nl}} ORPHIC {{color-danger}}::{{color-end}} STUDIO {{color-secondary}}v" . Orphic::VERSION . "{{color-end}}");
   Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}$url");
   Whisper::echo("{{nl}} {{color-secondary}}API      {{color-end}}$url/api/status");
-  Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}$url/api/mcp");
+  Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}$url/mcp");
   if (Orphic::url() !== $url) {
     Whisper::echo("{{nl}} {{color-secondary}}Public   {{color-end}}" . Orphic::url());
   }
@@ -205,7 +205,7 @@ Chanter::cast('mcp-config', function () {
   Whisper::echo("{{nl}} {{color-secondary}}Claude Code{{color-end}}{{nl}}");
   echo 'claude mcp add orphic -- ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' mcp' . PHP_EOL;
   Whisper::echo("{{nl}} {{color-secondary}}HTTP (while `php cast serve` runs){{color-end}}{{nl}}");
-  echo 'claude mcp add --transport http orphic ' . Orphic::url() . '/api/mcp' . PHP_EOL;
+  echo 'claude mcp add --transport http orphic ' . Orphic::url() . '/mcp' . PHP_EOL;
 }, 'Print the MCP client configuration');
 
 Chanter::cast('new --id --title --format --width --height --fps', function () {
@@ -393,12 +393,12 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
     $n = escapeshellarg($name);
     exec("$cf tunnel create $n 2>&1", $out); // already existing is fine
     exec("$cf tunnel route dns --overwrite-dns $n " . escapeshellarg($hostname) . ' 2>&1', $out);
-    Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}https://$hostname/api/mcp");
+    Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}https://$hostname/mcp");
     Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}https://$hostname");
     Whisper::echo("{{nl}} {{color-secondary}}Tip: run serve with ORPHIC_URL=https://$hostname so links point here.{{color-end}}{{nl}}{{nl}}");
     passthru("$cf tunnel --no-autoupdate run --url " . escapeshellarg($origin) . " $n");
   } else {
-    Whisper::echo("{{nl}} {{color-secondary}}quick tunnel — look for the https://*.trycloudflare.com address below; MCP lives at <address>/api/mcp{{color-end}}{{nl}}{{nl}}");
+    Whisper::echo("{{nl}} {{color-secondary}}quick tunnel — look for the https://*.trycloudflare.com address below; MCP lives at <address>/mcp{{color-end}}{{nl}}{{nl}}");
     passthru("$cf tunnel --no-autoupdate --url " . escapeshellarg($origin));
   }
 }, 'Expose the Studio + MCP through Cloudflare Tunnel (--install --login --name= --hostname= --token= --port=8000)');
@@ -461,7 +461,7 @@ Chanter::cast('start --port --name --hostname --quick --local --forget', functio
     }
     Specter::cast("{{self}} tunnel --port=$port --name=$name --hostname=$hostname", $window('Orphic - Tunnel'));
     Whisper::echo(" {{color-success}}{{icon-success}}{{color-end}} Tunnel   https://$hostname{{nl}}");
-    Whisper::echo(" {{color-secondary}}MCP      {{color-end}}https://$hostname/api/mcp{{nl}}");
+    Whisper::echo(" {{color-secondary}}MCP      {{color-end}}https://$hostname/mcp{{nl}}");
   } elseif ($mode === 'quick') {
     Specter::cast("{{self}} tunnel --port=$port", $window('Orphic - Tunnel'));
     Whisper::echo(" {{color-success}}{{icon-success}}{{color-end}} Tunnel   see the *.trycloudflare.com address in its window{{nl}}");
@@ -553,7 +553,7 @@ Chanter::cast('check --url --port', function () {
     Whisper::echo(" $mark " . str_pad($label, 13) . "{{color-secondary}}$detail{{color-end}}{{nl}}");
   };
   $rpc = function (int $id, string $method, array $params = []) use ($url) {
-    $r = orphic_http('POST', "$url/api/mcp", json_encode(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params ?: new stdClass()]));
+    $r = orphic_http('POST', "$url/mcp", json_encode(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params ?: new stdClass()]));
     $r['json'] = json_decode($r['body'], true);
     return $r;
   };
@@ -586,25 +586,33 @@ Chanter::cast('check --url --port', function () {
   Whisper::echo("{{nl}} {{color-info}}MCP endpoint{{color-end}}{{nl}}");
   if ($public && $auth['enabled']) {
     // from outside the API answers only with a token: check the OAuth discovery an MCP client follows
-    $mcp = orphic_http('POST', "$url/api/mcp", '{"jsonrpc":"2.0","id":1,"method":"ping"}');
-    $line($mcp['code'] === 401, 'Protected', $mcp['code'] === 401 ? "/api/mcp answers 401 without a token · {$mcp['ms']} ms" : orphic_http_hint($mcp));
-    $prm = json_decode(orphic_http('GET', "$url/.well-known/oauth-protected-resource")['body'], true);
-    $line(($prm['resource'] ?? '') === "$url/api/mcp", 'Resource', $prm ? 'oauth-protected-resource → ' . ($prm['authorization_servers'][0] ?? '?') : 'no answer');
+    $mcp = orphic_http('POST', "$url/mcp", '{"jsonrpc":"2.0","id":1,"method":"ping"}');
+    $line($mcp['code'] === 401, 'Protected', $mcp['code'] === 401 ? "/mcp answers 401 without a token · {$mcp['ms']} ms" : orphic_http_hint($mcp));
+    $prm = json_decode(orphic_http('GET', "$url/.well-known/oauth-protected-resource/mcp")['body'], true);
+    $line(($prm['resource'] ?? '') === "$url/mcp", 'Resource', $prm ? 'oauth-protected-resource → ' . ($prm['authorization_servers'][0] ?? '?') : 'no answer');
     $as = json_decode(orphic_http('GET', "$url/.well-known/oauth-authorization-server")['body'], true);
     $line(!empty($as['registration_endpoint']), 'OAuth server', $as ? 'authorize · token · register (PKCE S256)' : 'no answer');
     Whisper::echo("{{nl}}");
     if ($failed === 0) {
-      Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/api/mcp{{color-end}}{{nl}}");
+      Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/mcp{{color-end}}{{nl}}");
       Whisper::echo(" {{color-secondary}}Claude.ai → Settings → Connectors → Add custom connector → paste the URL → Connect → owner password → Allow.{{color-end}}{{nl}}");
     } else {
       Whisper::echo(" {{color-danger}}{{icon-warning}} $failed problem(s) — fix the ✕ lines above, then run php cast check again.{{color-end}}{{nl}}");
     }
     return;
   }
-  $status = orphic_http('GET', "$url/api/status");
-  $data = json_decode($status['body'], true)['data'] ?? null;
-  $isOrphic = $status['code'] === 200 && ($data['name'] ?? '') === 'orphic';
-  $line($isOrphic, 'API', $isOrphic ? "Orphic {$data['version']} · {$status['ms']} ms · FFmpeg " . ($data['ffmpeg'] ? 'on' : 'off') : orphic_http_hint($status));
+  if ($public) {
+    // from outside only MCP is online (the Studio and /api/status answer 404 there): ask MCP itself
+    $data = null;
+    $ping = $rpc(0, 'ping');
+    $isOrphic = isset($ping['json']['result']);
+    $line($isOrphic, 'MCP', $isOrphic ? "/mcp answers · {$ping['ms']} ms (no Studio from outside)" : orphic_http_hint($ping));
+  } else {
+    $status = orphic_http('GET', "$url/api/status");
+    $data = json_decode($status['body'], true)['data'] ?? null;
+    $isOrphic = $status['code'] === 200 && ($data['name'] ?? '') === 'orphic';
+    $line($isOrphic, 'API', $isOrphic ? "Orphic {$data['version']} · {$status['ms']} ms · FFmpeg " . ($data['ffmpeg'] ? 'on' : 'off') : orphic_http_hint($status));
+  }
 
   if ($isOrphic) {
     $init = $rpc(1, 'initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => new stdClass(), 'clientInfo' => ['name' => 'orphic-check', 'version' => Orphic::VERSION]]);
@@ -624,14 +632,14 @@ Chanter::cast('check --url --port', function () {
     $prompts = $rpc(5, 'prompts/list')['json']['result']['prompts'] ?? null;
     $line(is_array($prompts), 'prompts', is_array($prompts) ? count($prompts) . ' prompt(s)' : 'no answer');
 
-    if ($data && ($data['mcp'] ?? '') !== "$url/api/mcp" && str_starts_with($url, 'https://')) {
-      $line(false, 'Public links', "preview links point to " . dirname($data['mcp'], 2) . " — start with php cast start (it sets --url)", true);
+    if ($data && ($data['mcp'] ?? '') !== "$url/mcp" && str_starts_with($url, 'https://')) {
+      $line(false, 'Public links', "preview links point to " . dirname($data['mcp']) . " — start with php cast start (it sets --url)", true);
     }
   }
 
   Whisper::echo("{{nl}}");
   if ($failed === 0 && $isOrphic) {
-    Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/api/mcp{{color-end}}{{nl}}");
+    Whisper::echo(" {{color-success}}{{icon-success}} Ready.{{color-end}} Connector URL: {{color-info}}$url/mcp{{color-end}}{{nl}}");
     if (str_starts_with($url, 'https://')) {
       Whisper::echo(" {{color-secondary}}Claude.ai → Settings → Connectors → Add custom connector → paste the URL.{{color-end}}{{nl}}");
     } else {
@@ -733,7 +741,7 @@ Chanter::cast('setup --hostname --name --port --password --yes', function () {
   Whisper::echo(" {{color-info}}Next{{color-end}}{{nl}}");
   Whisper::echo("  1. php cast start{{nl}}");
   Whisper::echo("  2. php cast check{{nl}}");
-  Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/api/mcp → Connect → owner password → Allow{{nl}}");
+  Whisper::echo("  3. Claude.ai → Settings → Connectors → Add custom connector → https://$hostname/mcp → Connect → owner password → Allow{{nl}}");
 }, 'Guided first-time setup: FFmpeg, examples, your domain + Cloudflare Tunnel + owner password (--hostname= --password= --yes)');
 
 /**

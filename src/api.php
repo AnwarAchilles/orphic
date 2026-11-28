@@ -68,7 +68,7 @@ Exura::module('GET', 'api/status', function () {
     'ffmpeg'  => Orphic::ffmpeg() !== null,
     'voices'  => \Orphic\EdgeTts::version() !== null, // neural voices (edge-tts) ready
     'formats' => Render::FORMATS,
-    'mcp'     => Orphic::url() . '/api/mcp',
+    'mcp'     => Orphic::url() . '/mcp',
   ]];
 });
 

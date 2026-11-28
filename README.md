@@ -255,7 +255,7 @@ Open the **Assets** tab (`/assets`): drop images, videos or audio on the page (o
 
 1. `php cast start`
 2. `php cast check` — must end with **Ready** and print the connector URL
-3. Claude.ai → **Settings → Connectors → Add custom connector** → paste `https://<your-hostname>/api/mcp` → **Add**
+3. Claude.ai → **Settings → Connectors → Add custom connector** → paste `https://<your-hostname>/mcp` → **Add**
 4. In a chat, enable **Orphic** in the tools menu and ask: *"Make a 10-second video about our coffee launch with 3 scenes, then give me the preview link."*
 5. Open the link and press **Render video** to export it.
 
@@ -299,7 +299,7 @@ Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, local server) a
  ✓ resources    4 resource(s)
  ✓ prompts      1 prompt(s)
 
- [√] Ready. Connector URL: https://orphic.example.com/api/mcp
+ [√] Ready. Connector URL: https://orphic.example.com/mcp
 ```
 
 ---
@@ -467,7 +467,7 @@ Full reference: **[COMPOSITION.md](COMPOSITION.md)**. Examples: [`storage/exampl
 
 ## MCP Reference
 
-Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /api/mcp`, JSON answers). Protocol versions 2025-06-18, 2025-03-26, 2024-11-05.
+Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /mcp`, also `/api/mcp`, JSON answers; through the tunnel only MCP + OAuth are online, the Studio stays on this machine). Protocol versions 2025-06-18, 2025-03-26, 2024-11-05.
 
 | Tool | What it does |
 |---|---|
@@ -526,7 +526,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | GET | `/api/media?src=&h=` | A media file with byte ranges (URLs cached; `h` = video edit proxy) |
 | POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
 | GET | `/api/render/job?job=` · `/api/render/file?job=` · `/api/renders` | Job status · output file · history |
-| POST | `/api/mcp` | MCP (JSON-RPC 2.0) |
+| POST | `/mcp` (= `/api/mcp`) | MCP (JSON-RPC 2.0) |
 
 ---
 
@@ -583,7 +583,7 @@ php cast auth --off                 # remove the password (OPEN again)
 | Who | How they get in |
 |---|---|
 | This machine (`http://127.0.0.1:8000`, `php cast mcp`) | always — no password |
-| Claude.ai and other MCP clients | **OAuth 2.1**, the way MCP specifies it: the client registers itself (dynamic client registration), opens Orphic's authorize page, you type the owner password and press **Allow**; it gets a 1-hour token (PKCE S256, refreshed for 30 days, rotated). `/api/mcp` without a token answers `401` with the discovery header |
+| Claude.ai and other MCP clients | **OAuth 2.1**, the way MCP specifies it: the client registers itself (dynamic client registration), opens Orphic's authorize page, you type the owner password and press **Allow**; it gets a 1-hour token (PKCE S256, refreshed for 30 days, rotated). `/mcp` without a token answers `401` with the discovery header |
 | You in a browser on the public address | the Studio asks for the owner password once (a 14-day session cookie); `/oauth/logout` signs out |
 
 Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/login`, `/oauth/logout`. The password hash is in `.echoes/data.json` (`auth.owner`), clients and the sha256 of codes, tokens and sessions in `.echoes/auth.json` — both git-ignored, never pushed.
@@ -607,7 +607,7 @@ Run `php cast check` first — it names most problems and their fix.
 | `Address already in use` | Use another port: `php cast start --port=8080` |
 | `check` → HTTP 502 / 530 | The tunnel runs but the server does not — `php cast start` |
 | `check` → domain does not resolve | Run `php cast start` once with `--hostname` (it creates the DNS record); the domain must be on Cloudflare |
-| Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/api/mcp` |
+| Claude.ai cannot connect | `php cast check` must say **Ready**; the URL must end with `/mcp` |
 | Narrator: *edge-tts is not set up* / *No module named edge_tts* | `php cast voice --install` |
 | Narrator: *edge-tts failed: … 403* | Update edge-tts (`php cast voice --install`) and check the computer clock; meanwhile use **Browser voice** |
 | Narrator: *recording is silent* | That voice plays through the operating system, outside the tab. Choose a voice that plays in the tab (Chrome: *Google Bahasa Indonesia*) and share this tab with **Share tab audio** |
