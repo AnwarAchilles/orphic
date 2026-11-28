@@ -542,7 +542,7 @@ Full reference: **[COMPOSITION.md](COMPOSITION.md)**. Examples: [`storage/exampl
 
 ## MCP Reference
 
-Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /mcp`, also `/api/mcp`, JSON answers; through the tunnel only MCP + OAuth are online, the Studio stays on this machine). Protocol versions 2025-06-18, 2025-03-26, 2024-11-05.
+Transports: **stdio** (`php cast mcp`) and **HTTP** (`POST /mcp`, JSON answers; through the tunnel only MCP + OAuth are online, the Studio stays on this machine). Protocol versions 2025-06-18, 2025-03-26, 2024-11-05.
 
 | Tool | What it does |
 |---|---|
@@ -601,7 +601,7 @@ Built with ExuraPHP; answers are JSON with a `data` key.
 | GET | `/api/media?src=&h=` | A media file with byte ranges (URLs cached; `h` = video edit proxy) |
 | POST | `/api/render/start` → `/api/render/frame` → `/api/render/finish` | Render job |
 | GET | `/api/render/job?job=` · `/api/render/file?job=` · `/api/renders` | Job status · output file · history |
-| POST | `/mcp` (= `/api/mcp`) | MCP (JSON-RPC 2.0) |
+| POST | `/mcp` | MCP (JSON-RPC 2.0) |
 
 ---
 
