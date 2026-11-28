@@ -7,7 +7,7 @@ namespace Orphic;
  *
  * Who may use Orphic from outside this machine. Orphic is its own OAuth 2.1 authorization server and the
  * resource server of its MCP endpoint, the way the MCP specification describes it:
- *   GET  /.well-known/oauth-protected-resource      RFC 9728 — where to get a token for /mcp
+ *   GET  /.well-known/oauth-protected-resource      RFC 9728 — where to get a token for /mcp (…/api/mcp names /api/mcp)
  *   GET  /.well-known/oauth-authorization-server    RFC 8414 — the endpoints below
  *   POST /oauth/register                             RFC 7591 — dynamic client registration (Claude.ai, …)
  *   GET  /oauth/authorize  → owner password → code   authorization code + PKCE S256 only
@@ -97,18 +97,24 @@ class Auth
     return in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true) && !$forwarded;
   }
 
-  /** From outside only the MCP way is online (/mcp, OAuth and its login page, the brand files; not /api/mcp); this machine reaches everything. */
+  /** From outside only the MCP way is online (the endpoint, OAuth and its login page, the brand files); this machine reaches everything. */
   public static function reachable(string $path): bool
   {
     if (self::isLocal()) {
       return true;
     }
-    foreach (['/mcp', '/.well-known/', '/oauth/', '/assets/brand/', '/favicon'] as $open) {
+    foreach (['/api/mcp', '/.well-known/', '/oauth/', '/assets/brand/', '/favicon'] as $open) {
       if ($path === rtrim($open, '/') || str_starts_with($path, $open)) {
         return true;
       }
     }
     return false;
+  }
+
+  /** The MCP path the client used: /mcp (the connector URL) or the older /api/mcp. */
+  public static function mcpPath(): string
+  {
+    return ($_SERVER['ORPHIC_MCP_PATH'] ?? '') === '/mcp' ? '/mcp' : '/api/mcp';
   }
 
   private static function bearer(): ?string
@@ -148,7 +154,7 @@ class Auth
   {
     if (str_starts_with($path, '/api/') || str_starts_with(ltrim($_SERVER['QUERY_STRING'] ?? '', '/'), 'api/')) {
       http_response_code(401);
-      header('WWW-Authenticate: Bearer resource_metadata="' . self::base() . '/.well-known/oauth-protected-resource/mcp", scope="' . self::SCOPE . '"');
+      header('WWW-Authenticate: Bearer resource_metadata="' . self::base() . '/.well-known/oauth-protected-resource' . self::mcpPath() . '", scope="' . self::SCOPE . '"');
       self::json(['error' => ['message' => 'Unauthorized — sign in through OAuth (MCP clients do it for you) or open the Studio and log in']], 401);
       return;
     }
@@ -180,7 +186,9 @@ class Auth
     switch (true) {
       case str_starts_with($path, '/.well-known/oauth-protected-resource'):
         self::cors();
-        self::json(['resource' => self::base() . '/mcp', 'authorization_servers' => [self::base()],
+        // RFC 9728 path-specific metadata: …/oauth-protected-resource/api/mcp names /api/mcp, everything else /mcp
+        $resource = str_ends_with(rtrim($path, '/'), '/api/mcp') ? '/api/mcp' : '/mcp';
+        self::json(['resource' => self::base() . $resource, 'authorization_servers' => [self::base()],
           'scopes_supported' => [self::SCOPE], 'bearer_methods_supported' => ['header'], 'resource_name' => 'Orphic']);
         return true;
       case str_starts_with($path, '/.well-known/oauth-authorization-server'):
