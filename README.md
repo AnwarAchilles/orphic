@@ -11,7 +11,7 @@
 
 <h1 align="center">Orphic</h1>
 
-<p align="center"><b>Agentic video studio — video as code.</b><br>Write a video as JSON, preview it in the browser, export it with FFmpeg — or let Claude write it through MCP.</p>
+<p align="center"><b>An Agentic System for Video Creation.</b><br>Write a video as JSON, preview it in the browser, export it with FFmpeg — or let Claude write it through MCP.</p>
 
 ---
 
