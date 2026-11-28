@@ -2220,6 +2220,15 @@ function bootNarrator() {
     summary.state.set('busy', '1');
     try {
       if (N.dirty) await save();
+      if (!only && !voices) {
+        // "Generate missing" makes exactly what the cards show as not ready (same check as the chips)
+        only = N.status.map((st, i) => (st === 'pending' ? i : -1)).filter((i) => i >= 0);
+        voices = N.vstatus.map((st, k) => (st === 'pending' ? String(N.raw.voices[k].id) : null)).filter(Boolean);
+        if (!only.length && !voices.length) {
+          summary.say('<span class="ok">All voices are up to date.</span>');
+          return;
+        }
+      }
       const c = N.raw;
       c.narrator = narratorOf();
       const out = await Orphic.Narrator.generate(c, {

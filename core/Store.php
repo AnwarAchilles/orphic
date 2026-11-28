@@ -50,7 +50,7 @@ class Store
       return null;
     }
     $c = json_decode((string) file_get_contents($file), true);
-    return is_array($c) ? $c : null;
+    return is_array($c) ? Composition::withoutGoneVoices($c) : null;
   }
 
   /** Notes of the last save (links that could not be imported), for the API and MCP answers. */

@@ -609,7 +609,36 @@ class Composition
     if (isset($n['src']) && ($n['hash'] ?? '') !== self::narrationHash(self::voiceOf($n, $narrator))) {
       unset($n['src'], $n['hash'], $n['length'], $n['lead']); // the text or the voice changed: generate it again
     }
+    if (isset($n['src']) && self::voiceGone((string) $n['src'])) {
+      unset($n['src'], $n['hash'], $n['length'], $n['lead']); // the file is not on this machine (copied example, deleted): make it again
+    }
     return $n;
+  }
+
+  /** A local voice file (assets/narration/…) that does not exist under dist/. Links and data URLs count as present. */
+  public static function voiceGone(string $src): bool
+  {
+    if ($src === '' || preg_match('#^(https?:|data:|blob:)#i', $src)) {
+      return false;
+    }
+    return !is_file(Orphic::path('dist/' . ltrim(str_replace('\\', '/', $src), '/')));
+  }
+
+  /** Drop src / hash / length / lead of voices whose file is missing, so the Voice page and the agent see them as not made. */
+  public static function withoutGoneVoices(array $c): array
+  {
+    foreach ($c['scenes'] ?? [] as $i => $scene) {
+      $n = $scene['narration'] ?? null;
+      if (is_array($n) && isset($n['src']) && self::voiceGone((string) $n['src'])) {
+        unset($c['scenes'][$i]['narration']['src'], $c['scenes'][$i]['narration']['hash'], $c['scenes'][$i]['narration']['length'], $c['scenes'][$i]['narration']['lead']);
+      }
+    }
+    foreach ($c['voices'] ?? [] as $k => $v) {
+      if (is_array($v) && isset($v['src']) && self::voiceGone((string) $v['src'])) {
+        unset($c['voices'][$k]['src'], $c['voices'][$k]['hash'], $c['voices'][$k]['length'], $c['voices'][$k]['lead']);
+      }
+    }
+    return $c;
   }
 
   /** The settings a narration is spoken with: its own, else the composition narrator's. */
