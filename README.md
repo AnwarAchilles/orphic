@@ -14,6 +14,11 @@
 <p align="center"><b>An Agentic System for Video Creation.</b><br>Write a video as JSON, preview it in the browser, export it with FFmpeg — or let Claude write it through MCP.</p>
 
 ---
+<p align="center">
+  <a href="https://youtu.be/8bs4P534Ya8">
+    <img src="https://img.youtube.com/vi/8bs4P534Ya8/maxresdefault.jpg" alt="Orphic v1.0.0 Launch Video" width="800">
+  </a>
+</p>
 
 Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Orphic is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
