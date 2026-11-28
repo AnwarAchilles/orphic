@@ -1118,6 +1118,7 @@
       this.buffers = [];
       this.guides = false;     // Studio preview: draw the safe area (never exported)
       this.scale = 1;          // preview quality: the canvas is drawn at scale × the composition size (export = 1)
+      this.profile = null;     // Studio ⏱: { ms: {part: total ms}, frames } while measuring; null = no cost at all
       this.safe = null;
       this.paths = new Map();
       this.grain = [];
@@ -1413,6 +1414,26 @@
 
     /** Draw the picture at `time` seconds. */
     renderTime(time) {
+      if (this.profile) return this.measure('frame (total)', () => this.renderFrameAt(time), true);
+      return this.renderFrameAt(time);
+    }
+
+    /**
+     * Profiling (Studio ⏱): `fn` timed, the canvas flushed afterwards (a 1-pixel read waits for the GPU),
+     * so each part shows what it really costs. Only while `engine.profile` is set.
+     */
+    measure(part, fn, frame = false) {
+      const P = this.profile;
+      if (!P) return fn();
+      const t0 = performance.now();
+      const out = fn();
+      try { this.ctx.getImageData(0, 0, 1, 1); } catch (e) { /* tainted canvas: CPU time only */ }
+      P.ms[part] = (P.ms[part] || 0) + performance.now() - t0;
+      if (frame) P.frames++;
+      return out;
+    }
+
+    renderFrameAt(time) {
       const c = this.composition;
       const ctx = this.ctx;
       if (!c) return;
@@ -1435,9 +1456,15 @@
       } else {
         this.drawScene(entry.scene, local);
       }
-      this.drawLens({ ...(c.lens || {}), ...(entry.scene.lens || {}) }, time);
-      this.applyGrade(gradeOf(c.grade, entry.scene.grade));
-      this.drawOverlay({ ...(c.overlay || {}), ...(entry.scene.overlay || {}) }, time);
+      if (this.profile) {
+        this.measure('lens', () => this.drawLens({ ...(c.lens || {}), ...(entry.scene.lens || {}) }, time));
+        this.measure('grade', () => this.applyGrade(gradeOf(c.grade, entry.scene.grade)));
+        this.measure('overlay', () => this.drawOverlay({ ...(c.overlay || {}), ...(entry.scene.overlay || {}) }, time));
+      } else {
+        this.drawLens({ ...(c.lens || {}), ...(entry.scene.lens || {}) }, time);
+        this.applyGrade(gradeOf(c.grade, entry.scene.grade));
+        this.drawOverlay({ ...(c.overlay || {}), ...(entry.scene.overlay || {}) }, time);
+      }
       if (this.guides) this.drawGuides();
     }
 
@@ -1659,6 +1686,20 @@
       const ctx = this.ctx, { width: W, height: H } = this.composition;
       ctx.save();
       this.applyCamera(scene.camera, local, scene.duration);
+      if (this.profile) {
+        // the same work as below, each part timed (Studio ⏱)
+        this.measure('background', () => this.paintBackground(scene.background, W, H, local));
+        this.measure('gsap (scene timelines)', () => { for (const p of PLUGINS) if (p.scene) p.scene(this, scene, local); });
+        for (const el of scene.elements) {
+          if (local < el.start) continue;
+          if (el.duration != null && local >= el.start + el.duration) continue;
+          const name = `${el.type} · ${el.id}`;
+          const props = this.measure(`values (anim + gsap) · ${el.id}`, () => this.evaluate(el, local));
+          this.measure(name, () => { ctx.save(); this.drawElement(el, props, local); ctx.restore(); });
+        }
+        ctx.restore();
+        return;
+      }
       this.paintBackground(scene.background, W, H, local);
       for (const p of PLUGINS) if (p.scene) p.scene(this, scene, local);
       for (const el of scene.elements) {
@@ -2693,8 +2734,10 @@
     const guides = engine.guides, scale = engine.scale;
     engine.guides = false;
     engine.setScale(1); // export is always full size
+    const profile = engine.profile;
+    engine.profile = null; // never measure (and flush) during an export
     engine.playVideos(0, false);
-    try { return await run(); } finally { engine.guides = guides; engine.setScale(scale); }
+    try { return await run(); } finally { engine.guides = guides; engine.setScale(scale); engine.profile = profile; }
   }
 
   const Exporter = {

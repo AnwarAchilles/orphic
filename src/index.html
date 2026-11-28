@@ -84,6 +84,7 @@
     <section class="stage-wrap" id="stage-wrap">
       <div class="stage is-loading" id="stage">
         <canvas id="canvas" width="1280" height="720"></canvas>
+        <div class="perf-hud" id="perf-hud" hidden></div>
       </div>
 
       <div class="transport">
@@ -103,6 +104,7 @@
             <option value="0.5">Half</option>
             <option value="0.25">Quarter</option>
           </select>
+          <button button="sm" class="icon" id="btn-perf" title="Measure: what each part of the frame costs (ms) — play to see it live"><i class='bx bx-tachometer'></i></button>
           <button button="sm" class="icon" id="btn-guides" title="Show the safe area (preview only, never exported)"><i class='bx bx-border-outer'></i></button>
           <button button="sm" class="icon" id="btn-full" title="Full screen (F)"><i class='bx bx-fullscreen'></i></button>
         </div>

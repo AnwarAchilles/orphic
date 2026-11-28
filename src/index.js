@@ -1707,6 +1707,35 @@ function bootStudio() {
       Studio.engine.setScale(Number(quality.value));
       Studio.engine.renderExact(Studio.player.frame);
     });
+    // ⏱ profiler: the engine times every part of the frame (flushing the canvas after each), the HUD lists the heaviest
+    const hud = $('#perf-hud');
+    let perfTimer = null;
+    const perfPaint = () => {
+      const P = Studio.engine.profile;
+      if (!P) return;
+      const frames = P.frames || 0;
+      const rows = Object.entries(P.ms).filter(([k]) => k !== 'frame (total)').map(([k, ms]) => [k, frames ? ms / frames : 0])
+        .sort((a, b) => b[1] - a[1]).slice(0, 12);
+      const total = frames ? (P.ms['frame (total)'] || 0) / frames : 0;
+      const seconds = (performance.now() - P.since) / 1000;
+      const budget = 1000 / Math.min(Studio.engine.fps, 60);
+      hud.innerHTML = frames
+        ? `<div class="perf-head"><b>${total.toFixed(1)} ms</b> / frame · budget ${budget.toFixed(1)} ms · ${(frames / Math.max(seconds, 1e-3)).toFixed(0)} fps drawn</div>
+          ${rows.map(([k, ms]) => `<div class="perf-row${ms > budget / 2 ? ' hot' : ''}"><span class="perf-bar" style="width:${Math.min(100, (ms / Math.max(total, 1e-3)) * 100)}%"></span><span class="perf-name">${esc(k)}</span><span class="perf-ms">${ms.toFixed(2)}</span></div>`).join('')}
+          <div class="perf-foot">average of the last second · measuring flushes the GPU, so play is a little slower now</div>`
+        : '<div class="perf-head">Play or scrub to measure…</div>';
+      // a rolling window: start counting again
+      Studio.engine.profile = { ms: {}, frames: 0, since: performance.now() };
+    };
+    $('#btn-perf').addEventListener('click', (e) => {
+      const on = !Studio.engine.profile;
+      Studio.engine.profile = on ? { ms: {}, frames: 0, since: performance.now() } : null;
+      e.currentTarget.classList.toggle('on', on);
+      hud.hidden = !on;
+      clearInterval(perfTimer);
+      if (on) { perfPaint(); perfTimer = setInterval(perfPaint, 1000); Studio.engine.renderFrame(Studio.player.frame); }
+    });
+
     $('#btn-guides').addEventListener('click', (e) => {
       Studio.engine.guides = !Studio.engine.guides;
       e.currentTarget.classList.toggle('on', Studio.engine.guides);

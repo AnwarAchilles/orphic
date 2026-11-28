@@ -714,3 +714,16 @@ body[data-page="home"] #app-bar { display: none; }
 h1:not(.home-title), h2, h3, .panel-title {
   background-image: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+
+/* ── Studio ⏱ profiler HUD (over the preview, never exported) ── */
+#stage-wrap .transport #btn-perf.on { border-color: var(--primary); color: var(--primary); }
+.perf-hud { position: absolute; top: 10px; left: 10px; z-index: 2; width: min(380px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(0, 0, 0, .82); backdrop-filter: blur(6px); font-family: var(--font-code); font-size: 11px; color: var(--text); pointer-events: none; }
+.perf-head { margin-bottom: 6px; color: var(--muted); }
+.perf-head b { color: var(--text); font-size: 13px; }
+.perf-row { position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 2px 4px; }
+.perf-bar { position: absolute; left: 0; top: 1px; bottom: 1px; background: var(--primary-2); border-radius: 3px; }
+.perf-row.hot .perf-bar { background: rgba(242, 119, 122, .35); }
+.perf-name, .perf-ms { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perf-ms { flex: none; color: var(--muted); }
+.perf-row.hot .perf-ms { color: var(--error); }
+.perf-foot { margin-top: 6px; color: var(--faint); font-size: 10px; }
