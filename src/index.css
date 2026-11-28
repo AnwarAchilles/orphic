@@ -727,3 +727,13 @@ h1:not(.home-title), h2, h3, .panel-title {
 .perf-ms { flex: none; color: var(--muted); }
 .perf-row.hot .perf-ms { color: var(--error); }
 .perf-foot { margin-top: 6px; color: var(--faint); font-size: 10px; }
+
+/* ── Studio side: Measure (replaces the old settings panel) ── */
+.measure-precise { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); cursor: pointer; }
+.measure-precise input { margin: 0; }
+.measure-body { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; font-family: var(--font-code); font-size: 11px; color: var(--text); }
+.measure-body .note { font-family: inherit; }
+.measure-sum { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.measure-sum b { font-size: 18px; color: var(--ok); }
+.measure-sum.over b { color: var(--error); }
+.measure-sum span { color: var(--muted); }

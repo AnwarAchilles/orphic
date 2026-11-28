@@ -84,7 +84,6 @@
     <section class="stage-wrap" id="stage-wrap">
       <div class="stage is-loading" id="stage">
         <canvas id="canvas" width="1280" height="720"></canvas>
-        <div class="perf-hud" id="perf-hud" hidden></div>
       </div>
 
       <div class="transport">
@@ -104,7 +103,6 @@
             <option value="0.5">Half</option>
             <option value="0.25">Quarter</option>
           </select>
-          <button button="sm" class="icon" id="btn-perf" title="Measure: what each part of the frame costs (ms) — play to see it live"><i class='bx bx-tachometer'></i></button>
           <button button="sm" class="icon" id="btn-guides" title="Show the safe area (preview only, never exported)"><i class='bx bx-border-outer'></i></button>
           <button button="sm" class="icon" id="btn-full" title="Full screen (F)"><i class='bx bx-fullscreen'></i></button>
         </div>
@@ -121,10 +119,13 @@
         <span class="muted small">Saved in <code>storage/compositions/</code> · Ctrl+S</span>
         <button button="primary sm" onclick="UI.press(this, editor.save)" title="Save to storage (Ctrl+S)"><i class='bx bx-save'></i> Save</button>
       </div>
-      <exura-inspector>
-        <div class="panel-head"><span class="panel-title"><i class='bx bx-slider-alt'></i> {{name}}</span><span class="faint small">settings</span></div>
-        {{{facts}}}
-      </exura-inspector>
+      <section class="measure">
+        <div class="panel-head">
+          <span class="panel-title"><i class='bx bx-tachometer'></i> Measure</span>
+          <label class="measure-precise small" title="Wait for the GPU after each part: exact costs, but play gets slower while it is on"><input type="checkbox" id="measure-precise"> Precise</label>
+        </div>
+        <div class="measure-body" id="measure"><div class="note small">Play or scrub — every part of the frame is timed here.</div></div>
+      </section>
 
       <exura-narrator>
         <div class="panel-head"><span class="panel-title"><i class='bx bx-microphone'></i> Voice &amp; Sound</span><span class="small faint">{{count}}</span></div>

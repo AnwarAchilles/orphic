@@ -1419,15 +1419,16 @@
     }
 
     /**
-     * Profiling (Studio ⏱): `fn` timed, the canvas flushed afterwards (a 1-pixel read waits for the GPU),
-     * so each part shows what it really costs. Only while `engine.profile` is set.
+     * Profiling (Studio Measure): `fn` timed. Light by default (CPU time of the draw calls); with
+     * `profile.precise` the canvas is flushed afterwards (a 1-pixel read waits for the GPU), so each part
+     * shows what it really costs on the GPU too. Only while `engine.profile` is set.
      */
     measure(part, fn, frame = false) {
       const P = this.profile;
       if (!P) return fn();
       const t0 = performance.now();
       const out = fn();
-      try { this.ctx.getImageData(0, 0, 1, 1); } catch (e) { /* tainted canvas: CPU time only */ }
+      if (P.precise) { try { this.ctx.getImageData(0, 0, 1, 1); } catch (e) { /* tainted canvas: CPU time only */ } }
       P.ms[part] = (P.ms[part] || 0) + performance.now() - t0;
       if (frame) P.frames++;
       return out;

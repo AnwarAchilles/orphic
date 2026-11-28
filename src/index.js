@@ -520,7 +520,7 @@ function bootStudio() {
 /*
  * O R P H I C — Studio
  * The web UI around the engine, organized as ExuraJS modules:
- *   health · library · editor · inspector · timeline · exporter
+ *   health · library · editor · timeline · exporter (+ the Measure panel, the Form)
  * The transport (play, seek, scrub) talks to the Orphic.Player directly.
  */
 (function () {
@@ -573,7 +573,6 @@ function bootStudio() {
     Studio.player.prepareAudio();
     Studio.player.seek(keepFrame ? frame : 0);
     $('#scrubber').max = Math.max(Studio.engine.totalFrames - 1, 0);
-    inspector.show(c);
     timeline.show(c);
     narrator.show(c);
     return c;
@@ -812,62 +811,21 @@ function bootStudio() {
     });
   });
 
-  Exura.module(function inspector() {
-    inspector.state.set('name', '–');
-    inspector.state.set('facts', '');
-    inspector.effect(() => inspector.render());
-
-    const FPS = [24, 25, 30, 50, 60];
-    const options = (list, current) => list.map(([v, label]) => `<option value="${esc(v)}"${String(v) === String(current ?? '') ? ' selected' : ''}>${esc(label)}</option>`).join('');
-
-    inspector.show = (c) => {
-      const raw = c; // the loaded composition keeps theme and format as written
-      const format = raw.format && Orphic.FORMATS[raw.format] ? raw.format : '';
-      inspector.state.set('name', c.title);
-      inspector.state.set('facts', `
-        <dl class="facts">
-          <dt>Title</dt><dd><input data-key="title" value="${esc(c.title)}" aria-label="Title"></dd>
-          <dt>Grade</dt><dd><select data-key="grade" aria-label="Color grade">${options([['', 'none'], ...Object.keys(Orphic.GRADES).map((g) => [g, g])], typeof raw.grade === 'string' ? raw.grade : raw.grade ? raw.grade.preset : '')}</select></dd>
-          <dt>Fonts</dt><dd><input data-key="fonts" value="${esc((raw.fonts || []).filter((f) => f.google).map((f) => f.google).join(', '))}" placeholder="Google Fonts, e.g. Bebas Neue, Inter" aria-label="Google Fonts"></dd>
-          <dt>Safe area</dt><dd><select data-key="safe" aria-label="Safe area">${options([['on', 'on (margins)'], ['off', 'off']], raw.safe === false ? 'off' : 'on')}</select></dd>
-          <dt>Theme</dt><dd><select data-key="theme" aria-label="Theme">${options([['', 'none'], ...Object.keys(Orphic.THEMES).map((t) => [t, t])], typeof raw.theme === 'string' ? raw.theme : raw.theme ? raw.theme.base : '')}</select></dd>
-          <dt>Frame rate</dt><dd><select data-key="fps" aria-label="Frame rate">${options([...new Set([...FPS, c.fps])].sort((a, b) => a - b).map((f) => [f, `${f} fps`]), c.fps)}</select></dd>
-          <dt>Format</dt><dd>${format ? esc(format) : 'custom'} · ${c.width} × ${c.height}</dd>
-          <dt>Duration</dt><dd>${c.duration} s</dd>
-          <dt>Frames</dt><dd>${Math.ceil(c.duration * c.fps)}</dd>
-          <dt>Scenes</dt><dd>${c.scenes.length}</dd>
-          <dt>Audio</dt><dd>${c.audio.length ? `${c.audio.length} track(s)` : 'none'}</dd>
-          <dt>Voices</dt><dd>${(c.voices || []).length + c.scenes.filter((s) => s.narration && String(s.narration.text || '').trim()).length || 'none'}</dd>
-          <dt>Sounds</dt><dd>${(c.sounds || []).length || 'none'}</dd>
-        </dl>`);
-    };
-
-    // a setting changed: write it into the JSON and preview (Save keeps it)
-    document.querySelector('exura-inspector').addEventListener('change', async (e) => {
-      const key = e.target.dataset && e.target.dataset.key;
-      if (!key) return;
-      const c = editor.read();
-      if (!c) return;
-      const value = e.target.value;
-      if (key === 'fps') c.fps = Number(value);
-      else if (key === 'theme') { if (value) c.theme = value; else delete c.theme; }
-      else if (key === 'grade') {
-        if (!value) delete c.grade;
-        else if (c.grade && typeof c.grade === 'object') c.grade.preset = value;
-        else c.grade = value;
-      }
-      else if (key === 'fonts') {
-        const files = (c.fonts || []).filter((f) => typeof f === 'object' && f.src);
-        const google = value.split(',').map((v) => v.trim()).filter(Boolean);
-        c.fonts = [...files, ...google];
-        if (!c.fonts.length) delete c.fonts;
-      }
-      else if (key === 'safe') { if (value === 'off') c.safe = false; else delete c.safe; }
-      else c[key] = value;
-      editor.setSource(c);
-      if (await editor.apply()) editor.say(`${key === 'fps' ? 'Frame rate' : key[0].toUpperCase() + key.slice(1)} changed — <b>Save</b> to keep it.`, 'ok');
-    });
-  });
+  /** A composition setting (Form header): the same rules the old settings panel had. */
+  function applySetting(c, key, value) {
+    if (key === 'fps') c.fps = Number(value);
+    else if (key === 'theme') { if (value) c.theme = value; else delete c.theme; }
+    else if (key === 'grade') {
+      if (!value) delete c.grade;
+      else if (c.grade && typeof c.grade === 'object') c.grade.preset = value;
+      else c.grade = value;
+    } else if (key === 'fonts') {
+      const files = (c.fonts || []).filter((f) => typeof f === 'object' && f.src);
+      const google = String(value).split(',').map((v) => v.trim()).filter(Boolean);
+      c.fonts = [...files, ...google];
+      if (!c.fonts.length) delete c.fonts;
+    } else if (key === 'safe') { if (value === 'off') c.safe = false; else delete c.safe; }
+  }
 
 
   /* ───────────────────── form view (Form | JSON) ─────────────────────
@@ -1063,6 +1021,11 @@ function bootStudio() {
             ${field('Title', 'title', c.title, { wide: true })}
             ${field('Background', 'background', c.background, { hint: '$bg' })}
             <div class="ff"><span>Size</span><div class="ff-static">${esc(c.format || 'custom')} · ${esc(c.width || '')}${c.width ? '×' : ''}${esc(c.height || '')}</div></div>
+            ${field('Theme', 'theme', typeof c.theme === 'string' ? c.theme : c.theme ? c.theme.base : '', { type: 'setting', options: [['', 'none'], ...Object.keys(Orphic.THEMES)] })}
+            ${field('Grade', 'grade', typeof c.grade === 'string' ? c.grade : c.grade ? c.grade.preset : '', { type: 'setting', options: [['', 'none'], ...Object.keys(Orphic.GRADES)] })}
+            ${field('Frame rate', 'fps', c.fps || 30, { type: 'setting', options: [...new Set([24, 25, 30, 50, 60, Number(c.fps) || 30])].sort((x, y) => x - y).map((f) => [f, `${f} fps`]) })}
+            ${field('Safe area', 'safe', c.safe === false ? 'off' : 'on', { type: 'setting', options: [['on', 'on (margins)'], ['off', 'off']] })}
+            ${field('Google Fonts', 'fonts', (c.fonts || []).map((f) => (typeof f === 'string' ? f : f && f.google) || '').filter(Boolean).join(', '), { type: 'setting', wide: true, hint: 'Bebas Neue, Inter' })}
           </div>
         </section>
         <div class="fsec-title">Scenes <span class="faint">${scenes.length}</span></div>
@@ -1095,6 +1058,7 @@ function bootStudio() {
       const last = keys.pop();
       const o = keys.reduce((x, k) => (x == null ? x : x[k]), c);
       if (o == null) return;
+      if (type === 'setting') return applySetting(c, path, raw);
       const cur = o[last];
       let v = raw;
       if (type === 'number') v = raw === '' ? undefined : Number(raw);
@@ -1707,34 +1671,29 @@ function bootStudio() {
       Studio.engine.setScale(Number(quality.value));
       Studio.engine.renderExact(Studio.player.frame);
     });
-    // ⏱ profiler: the engine times every part of the frame (flushing the canvas after each), the HUD lists the heaviest
-    const hud = $('#perf-hud');
-    let perfTimer = null;
-    const perfPaint = () => {
+    // Measure (side panel, on from the start): the engine times every part of the frame; the panel lists the heaviest.
+    // Light mode = CPU time of the draw calls (cheap); Precise = waits for the GPU after each part (exact, slower).
+    const measureEl = $('#measure');
+    const precise = $('#measure-precise');
+    const fresh = () => ({ ms: {}, frames: 0, since: performance.now(), precise: precise.checked });
+    Studio.engine.profile = fresh();
+    precise.addEventListener('change', () => { Studio.engine.profile = fresh(); });
+    setInterval(() => {
       const P = Studio.engine.profile;
-      if (!P) return;
+      if (!P || document.hidden) return;
       const frames = P.frames || 0;
-      const rows = Object.entries(P.ms).filter(([k]) => k !== 'frame (total)').map(([k, ms]) => [k, frames ? ms / frames : 0])
-        .sort((a, b) => b[1] - a[1]).slice(0, 12);
-      const total = frames ? (P.ms['frame (total)'] || 0) / frames : 0;
-      const seconds = (performance.now() - P.since) / 1000;
+      if (!frames) return; // keep the last numbers while nothing is drawn (paused)
+      const total = (P.ms['frame (total)'] || 0) / frames;
       const budget = 1000 / Math.min(Studio.engine.fps, 60);
-      hud.innerHTML = frames
-        ? `<div class="perf-head"><b>${total.toFixed(1)} ms</b> / frame · budget ${budget.toFixed(1)} ms · ${(frames / Math.max(seconds, 1e-3)).toFixed(0)} fps drawn</div>
-          ${rows.map(([k, ms]) => `<div class="perf-row${ms > budget / 2 ? ' hot' : ''}"><span class="perf-bar" style="width:${Math.min(100, (ms / Math.max(total, 1e-3)) * 100)}%"></span><span class="perf-name">${esc(k)}</span><span class="perf-ms">${ms.toFixed(2)}</span></div>`).join('')}
-          <div class="perf-foot">average of the last second · measuring flushes the GPU, so play is a little slower now</div>`
-        : '<div class="perf-head">Play or scrub to measure…</div>';
-      // a rolling window: start counting again
-      Studio.engine.profile = { ms: {}, frames: 0, since: performance.now() };
-    };
-    $('#btn-perf').addEventListener('click', (e) => {
-      const on = !Studio.engine.profile;
-      Studio.engine.profile = on ? { ms: {}, frames: 0, since: performance.now() } : null;
-      e.currentTarget.classList.toggle('on', on);
-      hud.hidden = !on;
-      clearInterval(perfTimer);
-      if (on) { perfPaint(); perfTimer = setInterval(perfPaint, 1000); Studio.engine.renderFrame(Studio.player.frame); }
-    });
+      const seconds = (performance.now() - P.since) / 1000;
+      const rows = Object.entries(P.ms).filter(([k]) => k !== 'frame (total)').map(([k, ms]) => [k, ms / frames])
+        .sort((x, y) => y[1] - x[1]).slice(0, 14);
+      measureEl.innerHTML = `
+        <div class="measure-sum${total > budget ? ' over' : ''}"><b>${total.toFixed(1)} ms</b><span>per frame · budget ${budget.toFixed(1)} ms · ${(frames / Math.max(seconds, 1e-3)).toFixed(0)} fps drawn</span></div>
+        ${rows.map(([k, ms]) => `<div class="perf-row${ms > budget / 2 ? ' hot' : ''}"><span class="perf-bar" style="width:${Math.min(100, (ms / Math.max(total, 1e-3)) * 100)}%"></span><span class="perf-name" title="${esc(k)}">${esc(k)}</span><span class="perf-ms">${ms.toFixed(2)}</span></div>`).join('')}
+        <div class="perf-foot">${P.precise ? 'Precise: GPU time included (play is slower now)' : 'CPU time of the draw calls — tick Precise for GPU time'} · last second</div>`;
+      Studio.engine.profile = fresh(); // a rolling one-second window
+    }, 1000);
 
     $('#btn-guides').addEventListener('click', (e) => {
       Studio.engine.guides = !Studio.engine.guides;
@@ -1778,7 +1737,6 @@ function bootStudio() {
     health();
     library();
     editor();
-    inspector();
     timeline();
     narrator();
     exporter();
