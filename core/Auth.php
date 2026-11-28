@@ -395,7 +395,7 @@ class Auth
     header('X-Frame-Options: DENY');
     header('Cache-Control: no-store');
     echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-      . '<title>' . self::esc($title) . '</title><style>'
+      . '<link rel="icon" href="/assets/brand/orphic.svg" type="image/svg+xml"><title>' . self::esc($title) . '</title><style>'
       . 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#e8e8ea;font:15px/1.5 system-ui,sans-serif}'
       . 'main{width:min(380px,90vw);padding:28px;border:1px solid #222;border-radius:14px;background:#0b0b0d}'
       . 'h1{margin:0 0 12px;font-size:1.15rem;letter-spacing:.06em}.mark{color:#5DA6E0}'

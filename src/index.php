@@ -9,6 +9,11 @@
  */
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
+// the logo, favicons and the link preview image are public (login page, browsers, link crawlers)
+if (PHP_SAPI === 'cli-server' && str_starts_with($path, '/assets/brand/') && is_file(__DIR__ . $path)) {
+  return false;
+}
+
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 if (\Orphic\Auth::route($path)) {
   return;

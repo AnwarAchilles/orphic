@@ -17,7 +17,7 @@
   },
   "format": "landscape",
   "fps": 30,
-  "theme": "midnight",
+  "theme": { "base": "midnight", "colors": { "accent": "#5DE0B7", "primary": "#5DA6E0" } },
   "background": "#000000",
   "grade": { "preset": "teal-orange", "amount": 0.6 },
   "lens": { "bloom": 0.25, "leak": 0.2 },

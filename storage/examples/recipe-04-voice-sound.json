@@ -17,7 +17,7 @@
   },
   "format": "landscape",
   "fps": 30,
-  "theme": "neon",
+  "theme": { "base": "neon", "colors": { "accent": "#5DE0B7", "primary": "#5DA6E0" } },
   "background": "$bg",
   "overlay": { "grain": 0.05, "vignette": 0.45 },
   "narrator": { "engine": "edge", "lang": "en-US", "voice": "en-US-AriaNeural", "rate": 1, "pitch": 1, "volume": 1, "delay": 0.4 },

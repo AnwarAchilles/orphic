@@ -17,7 +17,7 @@
   },
   "format": "landscape",
   "fps": 30,
-  "theme": "midnight",
+  "theme": { "base": "midnight", "colors": { "accent": "#5DE0B7", "primary": "#5DA6E0" } },
   "background": "$bg",
   "overlay": { "grain": 0.03, "vignette": 0.35 },
   "scenes": [

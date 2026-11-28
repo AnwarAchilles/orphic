@@ -16,7 +16,7 @@
   },
   "format": "landscape",
   "fps": 30,
-  "theme": "neon",
+  "theme": { "base": "neon", "colors": { "accent": "#5DE0B7", "primary": "#5DA6E0" } },
   "background": "$bg",
   "overlay": { "grain": 0.04, "vignette": 0.5 },
   "lens": { "bloom": 0.35 },

@@ -17,7 +17,7 @@
   },
   "format": "portrait",
   "fps": 30,
-  "theme": "midnight",
+  "theme": { "base": "midnight", "colors": { "accent": "#5DE0B7", "primary": "#5DA6E0" } },
   "background": "$bg",
   "fonts": ["Space Grotesk"],
   "grade": { "preset": "cinema", "amount": 0.3 },

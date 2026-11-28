@@ -16,7 +16,7 @@
   },
   "format": "landscape",
   "fps": 30,
-  "theme": "ocean",
+  "theme": { "base": "ocean", "colors": { "accent": "#5DE0B7", "primary": "#5DA6E0" } },
   "background": "$bg",
   "overlay": { "grain": 0.04, "vignette": 0.38 },
   "scenes": [

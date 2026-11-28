@@ -867,7 +867,7 @@ class Composition
           . 'maxWidth = cell width; shapes/media: cell size unless width/height are set) or "place": ' . implode('|', self::PLACES),
         'common' => 'id, style, x, y, cell, place, start, duration, opacity (0-1), rotation (deg), scale, scaleX, scaleY, blur (px), '
           . 'shadow {color, blur, x, y}, glow (px or {blur, color}), anchor ("center"|"top-left"), in, out, loop, animation',
-        'paint' => 'fill / color / stroke take a color, a token, {gradient: [colors], angle} or {radial: [colors]}',
+        'paint' => 'fill / color / stroke take a color, a token, {gradient: [colors], angle} (a stop may carry a position: "$accent 15%") or {radial: [colors]}',
         'text' => 'content, color, fontSize, fontFamily, fontWeight, align (left|center|right), lineHeight, maxWidth (wraps), letterSpacing, '
           . 'transform (uppercase|lowercase), stroke, strokeWidth, fill: "none" (outline only), box {fill, padding, radius, stroke} (a pill/label behind), '
           . 'counter {from, to, duration, delay, decimals, prefix, suffix, separator, decimal, easing} (counts up instead of content)',

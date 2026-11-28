@@ -250,7 +250,7 @@ Media (`image`, `video`, audio) can be a URL: the Orphic server downloads it onc
 | `video` | `src` (URL or path), `width`, `height` (default: the frame), `fit`, `radius`, `trim` (seconds into the file), `speed` (0.5 = slow motion), `loop` (repeat the file), `volume` (0 = muted, the default; > 0 mixes its sound into the export) |
 | `particles` | `mode` (`float` `snow` `sparkle` `bokeh` `stars`), `count`, `colors` or `fill`, `size` `[min, max]`, `speed`, `seed`, `blend`, `width`/`height` (region around `x`,`y`; default the frame) |
 
-**Paint** — `fill`, `color` and `stroke` take a color, a token, `{ "gradient": [...], "angle": 90 }` or `{ "radial": [...] }`; gradients are laid over the element.
+**Paint** — `fill`, `color` and `stroke` take a color, a token, `{ "gradient": [...], "angle": 90 }` (a stop may carry its position like CSS: `["$accent 15%", "$primary 85%"]`) or `{ "radial": [...] }`; gradients are laid over the element.
 
 **Text box** — `"box": { "fill": "$surface", "padding": [40, 22], "radius": 999, "stroke": "$primary/40" }` draws a pill/label behind the text (`"box": "$surface"` for short).
 

@@ -728,6 +728,12 @@
   /** Replace "$token" strings with theme values, everywhere except text content. */
   function applyTokens(value, theme, key) {
     if (typeof value === 'string') {
+      // a gradient stop with a position: "$accent 15%", "#5DE0B7 15%" → the color resolved, the position kept
+      const st = value.match(/^(\S.*?)\s+(-?\d+(?:\.\d+)?)%$/);
+      if (st) {
+        const inner = applyTokens(st[1], theme, key);
+        if (parseColor(inner) || /^[a-zA-Z]+$/.test(inner)) return `${inner} ${st[2]}%`;
+      }
       // "#02040A/30", "rgb(…)/50", "white/40": any color with a /NN alpha, like the "$token/NN" form (AI clients write it,
       // and a canvas ignores a color it cannot read — it would paint with the previous, opaque one)
       const a = value.match(/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)|[a-zA-Z]+)\s*\/\s*(\d{1,3})$/);
@@ -1690,8 +1696,13 @@
     paintOf(spec, x, y, w, h) {
       if (!spec || typeof spec === 'string') return spec;
       const ctx = this.ctx;
+      // stops spread evenly, or at their own position: ["#5DE0B7 15%", "#5DA6E0 85%"] (like CSS)
       const stops = (g, list) => {
-        list.forEach((color, i) => g.addColorStop(i / Math.max(list.length - 1, 1), color));
+        list.forEach((color, i) => {
+          const at = typeof color === 'string' ? color.match(/^(.*\S)\s+(-?\d+(?:\.\d+)?)%$/) : null;
+          const pos = at ? +at[2] / 100 : i / Math.max(list.length - 1, 1);
+          try { g.addColorStop(Math.min(Math.max(pos, 0), 1), at ? at[1] : color); } catch (e) { /* a color the canvas cannot read */ }
+        });
         return g;
       };
       if (Array.isArray(spec.gradient) && spec.gradient.length) {

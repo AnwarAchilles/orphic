@@ -133,7 +133,7 @@ exura-story-page, exura-movies-page { display: contents; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; flex: none; }
 .brand:hover { text-decoration: none; }
 .brand-name { font-size: .82rem; font-weight: 700; letter-spacing: .22em; }
-.brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: .9rem; }
+.brand-mark { display: block; width: 28px; height: 28px; border-radius: 7px; }
 .bar-spacer { flex: 1; }
 /* a page's composition picker: the top of its left (or right) panel */
 .side-pick { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
@@ -605,8 +605,7 @@ body[data-page="home"] #app-bar { display: none; }
 
 /* centre: the title block */
 .home-hero { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 24px; max-width: 720px; }
-.home-mark { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(180deg, #ffffff, #b3b7bd);
-  color: #0b0d10; font-size: 1.6rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .9); }
+.home-mark { display: block; width: 72px; height: 72px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .08); overflow:hidden; }
 
 /* ORPHIC: a grey gradient running down each letter (white at the top, darker grey at the foot), letters arriving
    one by one out of a blur, a faint light sweep across now and then */
@@ -678,3 +677,40 @@ body[data-page="home"] #app-bar { display: none; }
 .ace-host .ace_variable { color: #8fc3ee; }
 .ace-host .ace_string { color: #b5d99c; }
 .ace-host .ace_constant.ace_numeric, .ace-host .ace_constant.ace_language { color: #f0b37e; }
+
+/* ───────── brand gradient (the logo: #5DE0B7 15% → #5DA6E0 85%) and the metallic white of headings ───────── */
+:root {
+  --brand-a: #5DE0B7;
+  --brand-b: #5DA6E0;
+  --brand: linear-gradient(135deg, var(--brand-a) 15%, var(--brand-b) 85%);
+  --brand-hover: linear-gradient(135deg, #7DEBC8 15%, #7AB8E8 85%);
+  --metal: linear-gradient(180deg, #ffffff 0%, #eef1f4 38%, #b9c0c8 72%, #8d949c 100%);
+}
+
+/* buttons: the gradient fill (hover / press = lighter / darker of the same) */
+[button~="primary"] { background-image: var(--brand); border-color: transparent; }
+[button~="primary"]:hover { background-image: var(--brand-hover); box-shadow: 0 6px 22px -8px rgba(93, 224, 183, .7); }
+[button~="primary"]:active { background-image: var(--brand); filter: brightness(.92); }
+[button~="primary"].danger, [button~="primary"].danger:hover { background-image: none; }
+
+/* primary text → gradient text */
+.results a, .tabs a.active, .scene-no, .asset-kind.image, .asset-kind.voice, .asset-kind.text, .moods button:hover {
+  background-image: var(--brand); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+/* small icons: one solid color, the logo's mint */
+.comp-row.on .bx, .panel-title > .bx, .clip > .bx, .comp-pick:hover > .bx, .home-feat > .bx, .now-icon > .bx,
+.scene-no > .bx { color: var(--brand-a); }
+.results a:hover { background-image: var(--brand-hover); color: transparent; }
+/* elements that also had a soft fill: the fill moves to a layer underneath */
+.tabs a.active, .scene-no { position: relative; isolation: isolate; }
+.tabs a.active::after, .scene-no::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--primary-soft); }
+.fs.active .scene-no { background-image: var(--brand); -webkit-background-clip: border-box; background-clip: border-box; color: var(--on-primary); }
+.fs.active .scene-no::after { display: none; }
+
+/* solid primary bars → the gradient */
+.progress-fill, .fit-bar, .playhead, .track .play.on, .track .play.on:hover { background-image: var(--brand); }
+
+/* headings: white with a metallic sheen */
+h1:not(.home-title), h2, h3, .panel-title {
+  background-image: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
