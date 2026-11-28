@@ -1,6 +1,19 @@
-# Orphic
+<p align="center">
+  <a href="https://github.com/AnwarAchilles/orphic/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-3fb950"></a>
+  <img alt="php" src="https://img.shields.io/badge/php-8.2%2B-777bb4">
+  <img alt="mcp" src="https://img.shields.io/badge/MCP-server-5DA6E0">
+  <img alt="export" src="https://img.shields.io/badge/export-MP4%20%C2%B7%20WebM%20%C2%B7%20MOV%20%C2%B7%20GIF-555">
+</p>
 
-**An Agentic System for Video Creation** — create videos through code, or let an AI agent create them.
+<p align="center">
+  <img src="dist/assets/brand/orphic-512.png" alt="Orphic" width="160">
+</p>
+
+<h1 align="center">Orphic</h1>
+
+<p align="center"><b>Agentic video studio — video as code.</b><br>Write a video as JSON, preview it in the browser, export it with FFmpeg — or let Claude write it through MCP.</p>
+
+---
 
 Write a video as JSON (scenes, elements, animations), preview it live in the browser, and export it to **MP4, WebM, MOV, GIF or PNG frames**. Orphic is also an **MCP server**, so an AI such as Claude can write videos for you — from your own machine, on your own domain — and you export them in the Studio.
 
@@ -38,22 +51,20 @@ JSON composition ──► Studio preview ──► Render video ──► FFmpe
 
 ## Requirements
 
-| Requirement | For | Get it |
+| Requirement | For | Notes |
 |---|---|---|
-| **Git** | Everything | [git-scm.com](https://git-scm.com/) |
-| **PHP 8.2+** with `curl` | Everything | [php.net](https://www.php.net/downloads) |
-| **Composer** | Installing Rune | [getcomposer.org](https://getcomposer.org/) |
-| **A public domain configured with Cloudflare** | MCP / Orphic integration | [cloudflare.com](https://www.cloudflare.com/) |
+| **PHP 8.2 or newer** (8.2+ is required) with `curl`, `openssl`, `mbstring`, `zip`, `fileinfo` | Everything | Step-by-step below — no installer needed on Windows |
+| **Composer** | Installing Rune (once) | Can run as a single file, `composer.phar` — no install needed |
+| Git | Optional | Or just **Download ZIP** from GitHub |
+| A domain on Cloudflare (free plan) | Optional — Claude.ai on your own address | Without one: `php cast start --quick` gives a temporary `https://….trycloudflare.com` |
 
-Everything else is handled by **Rune Liberation**:
+Everything else is fetched by **Rune Liberation** when needed: **FFmpeg** (video export), **cloudflared** (the tunnel) and a portable **Python** + edge-tts (`php cast voice --install`, neural voices).
 
-- **FFmpeg** — downloaded when needed for video exporting.
-- **cloudflared** — downloaded and configured for MCP tunneling through Cloudflare.
-
-> **Note:** A public domain with DNS managed by Cloudflare is required for MCP integration and Orphic usage with Claude.ai. Cloudflare's free plan is sufficient.
 ---
 
 ## Quick Start
+
+Already have PHP 8.2+ and Composer:
 
 ```bash
 git clone https://github.com/AnwarAchilles/orphic
@@ -65,19 +76,83 @@ php cast start
 
 Open <http://127.0.0.1:8000>, choose **Orphic Intro**, press **Render video**. The file appears in the Export panel and in `storage/renders/`.
 
+Starting from zero (no Git, Composer or PHP)? Follow [1. Install](#1-install) below.
+
 ---
 
 ## Guide
 
 ### 1. Install
 
+**a. Get Orphic.** With Git: `git clone https://github.com/AnwarAchilles/orphic`. Without Git: on the GitHub page press **Code → Download ZIP** and extract it (e.g. to `C:\orphic`).
+
+**b. Get PHP 8.2 or newer.** Older PHP (8.1, 7.x) does not work.
+
+<details open>
+<summary><b>Windows</b> (portable, no installer)</summary>
+
+1. Open <https://windows.php.net/download>, download the **PHP 8.2 (or newer) VS16 x64 Non Thread Safe** zip.
+2. Extract it, e.g. to `C:\php`.
+3. In that folder copy `php.ini-development` to `php.ini`, open `php.ini` and remove the `;` in front of these lines:
+   ```ini
+   extension_dir = "ext"
+   extension=curl
+   extension=fileinfo
+   extension=mbstring
+   extension=openssl
+   extension=zip
+   ```
+4. HTTPS certificates: download [cacert.pem](https://curl.se/ca/cacert.pem) into `C:\php` and set in `php.ini`:
+   ```ini
+   curl.cainfo = "C:\php\cacert.pem"
+   openssl.cafile = "C:\php\cacert.pem"
+   ```
+5. Add `C:\php` to your **PATH** (Start → "Edit the system environment variables" → Environment Variables → Path → New), then open a new terminal.
+   No PATH? Use the full path instead of `php`, e.g. `C:\php\php.exe cast start`.
+
+</details>
+
+<details>
+<summary><b>macOS</b></summary>
+
 ```bash
-git clone https://github.com/AnwarAchilles/orphic
-cd orphic
-composer install
+brew install php
 ```
 
-Run `php cast` at any time to see every command with a short note.
+</details>
+
+<details>
+<summary><b>Linux</b> (Debian / Ubuntu)</summary>
+
+```bash
+sudo apt install php-cli php-curl php-mbstring php-zip php-xml unzip
+```
+
+Your distribution must ship PHP 8.2+ (Ubuntu 24.04, Debian 12 do); older ones: the `ondrej/php` PPA.
+
+</details>
+
+Check it — the first line must say **PHP 8.2** or higher:
+
+```bash
+php -v
+```
+
+**c. Install Rune with Composer.** Open a terminal **inside the orphic folder**. Composer installed already? Run `composer install`. Not installed — run Composer as one file, nothing to install:
+
+```bash
+php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+```
+
+```bash
+php composer-setup.php
+```
+
+```bash
+php composer.phar install
+```
+
+When it ends, the folder has a `vendor/` directory. Run `php cast` at any time to see every command with a short note.
 
 ### 2. Setup
 
@@ -101,7 +176,7 @@ The tunnel and its DNS record are created on the first `php cast start`. Run `ph
 php cast start
 ```
 
-Opens two windows — **Orphic - Serve** (Studio + API + MCP) and **Orphic - Tunnel** (your public address) — and prints the URLs. Close both windows to stop.
+Opens two windows — **Orphic - Serve** (Studio + API + MCP) and **Orphic - Tunnel** (your public address, **MCP only**: `/mcp` + its OAuth login; the Studio stays on this computer) — and prints the URLs. Close both windows to stop.
 
 | You want | Command |
 |---|---|
@@ -111,7 +186,7 @@ Opens two windows — **Orphic - Serve** (Studio + API + MCP) and **Orphic - Tun
 
 ### 4. The Studio
 
-Open <http://127.0.0.1:8000> (or your public address) — the landing page; the Studio is at `/studio`.
+Open <http://127.0.0.1:8000> on this computer (the public address serves MCP only) — the landing page; the Studio is at `/studio`.
 
 | Area | What it does |
 |---|---|
@@ -584,11 +659,11 @@ php cast auth --off                 # remove the password (OPEN again)
 |---|---|
 | This machine (`http://127.0.0.1:8000`, `php cast mcp`) | always — no password |
 | Claude.ai and other MCP clients | **OAuth 2.1**, the way MCP specifies it: the client registers itself (dynamic client registration), opens Orphic's authorize page, you type the owner password and press **Allow**; it gets a 1-hour token (PKCE S256, refreshed for 30 days, rotated). `/mcp` without a token answers `401` with the discovery header |
-| You in a browser on the public address | the Studio asks for the owner password once (a 14-day session cookie); `/oauth/logout` signs out |
+| You in a browser on the public address | nothing — the Studio is not online (404); only `/mcp` and the OAuth login answer there |
 
 Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/login`, `/oauth/logout`. The password hash is in `.echoes/data.json` (`auth.owner`), clients and the sha256 of codes, tokens and sessions in `.echoes/auth.json` — both git-ignored, never pushed.
 
-Without a password the public address is **open**: anyone who knows it can open the Studio and call the API, including creating, deleting and rendering compositions — `php cast check` says so. Run `php cast start` only while you use it, or `--local` when you do not need Claude.ai. Set `php cast echoes --set=server.mode=production` to hide the request trace (file paths) in API answers.
+Without a password the public `/mcp` is **open**: anyone who knows the address can call the MCP tools, including creating and deleting compositions — `php cast check` says so. Run `php cast start` only while you use it, or `--local` when you do not need Claude.ai. Set `php cast echoes --set=server.mode=production` to hide the request trace (file paths) in API answers.
 
 ---
 

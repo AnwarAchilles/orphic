@@ -394,7 +394,7 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
     exec("$cf tunnel create $n 2>&1", $out); // already existing is fine
     exec("$cf tunnel route dns --overwrite-dns $n " . escapeshellarg($hostname) . ' 2>&1', $out);
     Whisper::echo("{{nl}} {{color-secondary}}MCP      {{color-end}}https://$hostname/mcp");
-    Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}https://$hostname");
+    Whisper::echo("{{nl}} {{color-secondary}}Studio   {{color-end}}this computer only — $origin");
     Whisper::echo("{{nl}} {{color-secondary}}Tip: run serve with ORPHIC_URL=https://$hostname so links point here.{{color-end}}{{nl}}{{nl}}");
     passthru("$cf tunnel --no-autoupdate run --url " . escapeshellarg($origin) . " $n");
   } else {
