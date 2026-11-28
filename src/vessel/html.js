@@ -31,6 +31,33 @@
   const hosts = new Map(); // element id → host
   const KEEP = 6;          // snapshots kept per element
 
+  /* modern-screenshot (jsDelivr, version locked, ES module, loaded on first use — like GSAP and three):
+   * it clones the live DOM with only the styles that differ from the defaults, embeds fonts/images and
+   * rasterises into a canvas. A context per element is reused frame after frame. If the CDN is not reachable,
+   * the built-in copy below is used. Either way the result is a bitmap: drawing it each frame is cheap
+   * (an SVG image was re-rasterised by the browser on every drawImage). */
+  const Shot = {
+    src: 'https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.mjs',
+    lib: null,
+    load() {
+      Shot.lib = Shot.lib || import(/* webpackIgnore: true */ Shot.src).catch((e) => {
+        console.warn(`Orphic html: modern-screenshot could not be loaded from ${Shot.src} — using the built-in copy (${e.message})`);
+        return null;
+      });
+      return Shot.lib;
+    },
+  };
+  const still = (node) => { if (node && node.style) { node.style.animation = 'none'; node.style.transition = 'none'; } };
+
+  /** A canvas of w × h at `scale` with `img` drawn in it (fallback path). */
+  function raster(img, w, h, scale) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
   const XHTML = 'http://www.w3.org/1999/xhtml';
   const tag = (name) => '<' + name; // tag literals stay out of the source (the bundler strips some of them)
 
@@ -140,8 +167,8 @@
     return out;
   }
 
-  /** The image of a host at t seconds (since the element start). */
-  async function snapshot(h0, t) {
+  /** The picture of a host at t seconds (since the element start), as a bitmap of w × h × scale. */
+  async function snapshot(h0, t, scale) {
     const ms = Math.max(0, t * 1000);
     for (const fn of h0.hooks) {
       try { fn(t); } catch (e) { console.warn(`Orphic html: onFrame of "${h0.el.id}" failed`, e); }
@@ -149,6 +176,20 @@
     for (const a of h0.doc.getAnimations()) {
       a.pause();
       a.currentTime = ms;
+    }
+    const lib = await Shot.load();
+    if (lib) {
+      if (!h0.shot || h0.shotScale !== scale) {
+        if (h0.shot) lib.destroyContext(h0.shot);
+        h0.shot = await lib.createContext(h0.doc.body, {
+          width: h0.w, height: h0.h, scale, backgroundColor: null, autoDestruct: false, timeout: 30000,
+          drawImageInterval: 0,                                   // no wait between draws (a Safari workaround)
+          font: h0.fonts ? { cssText: h0.fonts } : false,         // the Google Fonts already inlined for this host
+          onCloneEachNode: still,                                 // the copy is a still of this moment
+        });
+        h0.shotScale = scale;
+      }
+      return lib.domToCanvas(h0.shot);
     }
     const root = document.createElementNS(XHTML, 'div');
     const bs = h0.win.getComputedStyle(h0.doc.body);
@@ -163,18 +204,20 @@
     const img = new Image();
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     await img.decode();
-    return img;
+    return raster(img, h0.w, h0.h, scale);
   }
 
-  const keyOf = (t) => Math.round(Math.max(0, t) * 1000);
+  /** The preview quality (export runs at 1): snapshots are made at that size. */
+  const scaleOf = (engine) => Math.min(1, Math.max(0.1, Number(engine.scale) || 1));
+  const keyOf = (t, scale) => `${Math.round(Math.max(0, t) * 1000)}@${scale}`;
 
   /** Make (or reuse) the snapshot at t; one at a time per host. */
-  async function ready(h0, t) {
-    const key = keyOf(t);
+  async function ready(h0, t, scale) {
+    const key = keyOf(t, scale);
     if (h0.cache.has(key)) return h0.cache.get(key);
     while (h0.busy) await h0.busy;
     if (h0.cache.has(key)) return h0.cache.get(key);
-    h0.busy = snapshot(h0, t).then((img) => {
+    h0.busy = snapshot(h0, t, scale).then((img) => {
       h0.cache.set(key, img);
       h0.last = img;
       if (h0.cache.size > KEEP) h0.cache.delete(h0.cache.keys().next().value);
@@ -206,7 +249,10 @@
 
   const Html = {
     async load(engine, c) {
-      hosts.forEach((h0) => h0.frame.remove());
+      hosts.forEach((h0) => {
+        if (h0.shot && Shot.lib) Shot.lib.then((lib) => lib && lib.destroyContext(h0.shot)).catch(() => {});
+        h0.frame.remove();
+      });
       hosts.clear();
       const els = c.scenes.flatMap((s) => s.elements.filter((e) => e.type === 'html'));
       await Promise.all(els.map(async (el) => {
@@ -220,7 +266,8 @@
 
     /** Export / paused preview: the exact snapshots of this frame first. */
     async exact(engine, time) {
-      await Promise.all(visible(engine, time).map(([el, t]) => hosts.has(el.id) && ready(hosts.get(el.id), t)));
+      const scale = scaleOf(engine);
+      await Promise.all(visible(engine, time).map(([el, t]) => hosts.has(el.id) && ready(hosts.get(el.id), t, scale)));
     },
 
     draw(engine, el, p, t) {
@@ -229,12 +276,13 @@
       const w = Number(p.width) || (h0 ? h0.w : 0), h = Number(p.height) || (h0 ? h0.h : 0);
       if (!h0 || !w || !h) return true;
       const local = t - (el.start || 0);
-      let img = h0.cache.get(keyOf(local));
+      const scale = scaleOf(engine);
+      let img = h0.cache.get(keyOf(local, scale));
       if (!img) {
         // live preview: draw the latest snapshot now, the right one is made and drawn when it is ready
         img = h0.last;
         const shown = engine.shown;
-        ready(h0, local).then((made) => { if (made && engine.shown === shown) engine.renderFrame(shown); });
+        ready(h0, local, scale).then((made) => { if (made && engine.shown === shown) engine.renderFrame(shown); });
       }
       if (!img) return true;
       const [x, y] = engine.box(p, w, h);
