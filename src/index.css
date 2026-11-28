@@ -471,6 +471,10 @@ audio.preview-media { width: 100%; background: transparent; }
 .editor .panel-head .segmented button { height: 28px; padding: 0 12px; gap: 6px; }
 .editor[data-mode="form"] #source, .editor[data-mode="form"] .json-only, .editor[data-mode="form"] .ace-host { display: none; }
 .editor[data-mode="json"] .form-view { display: none; }
+/* the Form view is retired: the left panel is Measure | JSON */
+.editor .form-view, .editor [data-mode="form"] { display: none !important; }
+.editor:not([data-mode="measure"]) .measure-view { display: none; }
+.editor[data-mode="measure"] :is(#source, .json-only, .ace-host) { display: none; }
 .form-view { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .fsec { padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .fsec-title { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: .7rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -728,10 +732,11 @@ h1:not(.home-title), h2, h3, .panel-title {
 .perf-row.hot .perf-ms { color: var(--error); }
 .perf-foot { margin-top: 6px; color: var(--faint); font-size: 10px; }
 
-/* ── Studio side: Measure (replaces the old settings panel) ── */
+/* ── Studio left panel: Measure tab ── */
+.measure-view { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .measure-precise { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); cursor: pointer; }
 .measure-precise input { margin: 0; }
-.measure-body { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; font-family: var(--font-code); font-size: 11px; color: var(--text); }
+.measure-body { display: flex; flex-direction: column; gap: 2px; font-family: var(--font-code); font-size: 11px; color: var(--text); }
 .measure-body .note { font-family: inherit; }
 .measure-sum { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .measure-sum b { font-size: 18px; color: var(--ok); }

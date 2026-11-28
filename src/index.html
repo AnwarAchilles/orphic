@@ -65,13 +65,17 @@
       </div>
       <div class="panel-head">
         <div class="segmented" id="editor-mode" role="tablist" aria-label="Editor view">
-          <button data-mode="form" title="Edit with fields — the JSON stays the source"><i class='bx bx-list-ul'></i><span class="lbl">Form</span></button>
+          <button data-mode="measure" title="What each part of the frame costs — on from the start"><i class='bx bx-tachometer'></i><span class="lbl">Measure</span></button>
           <button data-mode="json" title="Edit the raw JSON"><i class='bx bx-code-curly'></i><span class="lbl">JSON</span></button>
         </div>
         <div class="actions">
           <button button="sm" class="icon json-only" onclick="editor.format()" title="Format JSON"><i class='bx bx-align-left'></i></button>
           <button button="sm" class="json-only" onclick="UI.press(this, editor.apply)" title="Apply (Ctrl+Enter)">Apply</button>
         </div>
+      </div>
+      <div class="measure-view">
+        <label class="measure-precise small" title="Wait for the GPU after each part: exact costs, but play gets slower while it is on"><input type="checkbox" id="measure-precise"> Precise (GPU time)</label>
+        <div class="measure-body" id="measure"><div class="note small">Play or scrub — every part of the frame is timed here.</div></div>
       </div>
       <div class="form-view" id="form-view"></div>
       <textarea id="source" spellcheck="false" aria-label="Composition JSON"></textarea>
@@ -119,13 +123,10 @@
         <span class="muted small">Saved in <code>storage/compositions/</code> · Ctrl+S</span>
         <button button="primary sm" onclick="UI.press(this, editor.save)" title="Save to storage (Ctrl+S)"><i class='bx bx-save'></i> Save</button>
       </div>
-      <section class="measure">
-        <div class="panel-head">
-          <span class="panel-title"><i class='bx bx-tachometer'></i> Measure</span>
-          <label class="measure-precise small" title="Wait for the GPU after each part: exact costs, but play gets slower while it is on"><input type="checkbox" id="measure-precise"> Precise</label>
-        </div>
-        <div class="measure-body" id="measure"><div class="note small">Play or scrub — every part of the frame is timed here.</div></div>
-      </section>
+      <exura-inspector>
+        <div class="panel-head"><span class="panel-title"><i class='bx bx-slider-alt'></i> {{name}}</span><span class="faint small">settings</span></div>
+        {{{facts}}}
+      </exura-inspector>
 
       <exura-narrator>
         <div class="panel-head"><span class="panel-title"><i class='bx bx-microphone'></i> Voice &amp; Sound</span><span class="small faint">{{count}}</span></div>

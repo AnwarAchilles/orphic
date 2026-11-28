@@ -1419,9 +1419,8 @@
     }
 
     /**
-     * Profiling (Studio Measure): `fn` timed. Light by default (CPU time of the draw calls); with
-     * `profile.precise` the canvas is flushed afterwards (a 1-pixel read waits for the GPU), so each part
-     * shows what it really costs on the GPU too. Only while `engine.profile` is set.
+     * Profiling (Studio Measure tab): `fn` timed — CPU time of the draw calls; with `profile.precise` the canvas
+     * is flushed afterwards (a 1-pixel read waits for the GPU) so GPU time is included. Only while `engine.profile` is set.
      */
     measure(part, fn, frame = false) {
       const P = this.profile;
