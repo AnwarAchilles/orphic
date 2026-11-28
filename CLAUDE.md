@@ -94,5 +94,8 @@ Timeline items (`voices`, `sounds` at the composition root): `start` seconds, op
 ## Workflow
 Code in `src/` / `core/`, `php cast build`, `php cast lint`, commit (dist/index.php + dist/api.php are git-ignored), push to `main`. Keep README (tutorial + cast reference) and `COMPOSITION.md` (root) in sync with features. Testing in this VM is optional (owner tests on Windows); outbound to Microsoft/HF/downloads is blocked here.
 
+## Tasks (owner, later)
+- MCP-only tunnel (small, front door `src/index.php` only, no new API): alias `/mcp` → same handler as `/api/mcp`; requests via tunnel (Cf-Connecting-IP) allowed only to `/mcp`, `/.well-known/oauth-*`, `/oauth/*`, else 404; localhost keeps the full Studio. Without a domain: `cast start --quick` (trycloudflare, URL changes each run).
+
 ## Open ideas
 subtitles from narration text · DOM/SVG elements in the engine · Windows SAPI fallback voice.
