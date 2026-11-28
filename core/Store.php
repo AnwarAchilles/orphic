@@ -68,6 +68,7 @@ class Store
     if ($errors) {
       return [$c, $errors];
     }
+    $c = self::order($c);
     if (!is_dir(self::root())) {
       mkdir(self::root(), 0775, true);
     }
@@ -76,6 +77,24 @@ class Store
       json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"
     );
     return [$c, []];
+  }
+
+  /**
+   * The standard key order, at every level: plain values first, then objects, then lists.
+   * Keys keep their order inside each group; nothing is added or dropped. Same rule as UI.order in index.js.
+   */
+  public static function order(array $v): array
+  {
+    if (array_is_list($v)) {
+      return array_map(fn($x) => is_array($x) ? self::order($x) : $x, $v);
+    }
+    $group = [[], [], []];
+    foreach ($v as $k => $x) {
+      if (!is_array($x)) $group[0][$k] = $x;
+      elseif ($x && !array_is_list($x)) $group[1][$k] = self::order($x);
+      else $group[2][$k] = self::order($x);
+    }
+    return $group[0] + $group[1] + $group[2];
   }
 
   public static function delete(string $id): bool

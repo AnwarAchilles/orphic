@@ -81,6 +81,7 @@ Timeline items (`voices`, `sounds` at the composition root): `start` seconds, op
 ## Key decisions / gotchas
 - **Determinism**: engine draws frame N on canvas; export = Studio sends PNG frames → `/api/render/frame` → FFmpeg (`/api/render/finish`). Formats mp4/webm/mov/gif/png(zip). Audio + narration tracks mixed by FFmpeg (`Composition::narrationTracks`).
 - **Windows**: never `escapeshellarg` a `%` (becomes space) — run tools with `Render::run([...args])` (proc_open array, no shell). In `cast`, `use Orphic\Orphic;` makes `Orphic\X` resolve wrong → import classes (`use Orphic\Render;`) or write `\Orphic\X`.
+- **Key order** (standard JSON layout, every level): plain values → objects → arrays, original order inside each group, nothing dropped. PHP `Store::order` on save (files + API answer), JS `UI.order` when the JSON editor shows a composition (setSource / Format).
 - Composition schema mirrored in PHP (`core/Composition.php`) and JS (`normalize`, `voiceOf`, `narrationHash` = sha256 of `engine|text|voice|lang|rate|pitch`, 16 hex — must stay identical). A narration `src` is dropped server-side when its hash no longer matches.
 - Literal `\\n` in text content / narration (AI clients escape twice) → real newline in both normalizers (`Composition::newlines`, JS `newlines`).
 - `Composition::validate` blocks saving; non-blocking issues go to `Composition::warnings` (e.g. voice longer than scene).

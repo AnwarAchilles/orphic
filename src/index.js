@@ -92,6 +92,16 @@ const UI = {
     return `<div class="empty"><i class='bx ${icon}'></i><div>${html}</div></div>`;
   },
 
+  /** Standard JSON key order at every level: plain values, then objects, then arrays (same rule as Store::order). */
+  order(v) {
+    if (Array.isArray(v)) return v.map((x) => UI.order(x));
+    if (!v || typeof v !== 'object') return v;
+    const kind = (x) => (x && typeof x === 'object' ? (Array.isArray(x) ? 2 : 1) : 0);
+    const out = {};
+    for (const g of [0, 1, 2]) for (const k in v) if (kind(v[k]) === g) out[k] = UI.order(v[k]);
+    return out;
+  },
+
   async press(button, fn, ...args) {
     if (!button) return fn(...args); // no button (e.g. e.currentTarget read after an await): still do the work
     if (button.dataset.loading) return undefined;
@@ -746,7 +756,7 @@ function bootStudio() {
       const clean = { ...c };
       delete clean.schema; // filled by normalize, no need to show it
       delete clean.duration;
-      source.value = JSON.stringify(clean, null, 2);
+      source.value = JSON.stringify(UI.order(clean), null, 2);
       form.schedule();
     };
 
@@ -761,7 +771,7 @@ function bootStudio() {
 
     editor.format = () => {
       const c = editor.read();
-      if (c) source.value = JSON.stringify(c, null, 2);
+      if (c) source.value = JSON.stringify(UI.order(c), null, 2);
     };
 
     editor.apply = async () => {
