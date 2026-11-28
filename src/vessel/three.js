@@ -23,8 +23,22 @@
   const Orphic = global.Orphic;
   if (!Orphic || typeof document === 'undefined') return;
 
-  const views = new Map(); // element id → { renderer, scene, camera, update, w, h }
+  /* Speed (the picture is the same as before):
+   *   · the WebGL canvas follows the preview quality (engine.scale): Quarter renders 1/16 of the pixels;
+   *     export / snapshot run at scale 1, so the file is rendered full size as always
+   *   · no preserveDrawingBuffer: the frame is copied into a small 2D cache right after render(), and
+   *     every redraw of the same moment (pause, late images, exact frames) reuses that copy — no new render
+   *   · a view survives Apply / form edits when its setup, size and options did not change (no new
+   *     WebGL context, no shader compile); shaders are compiled once right after setup
+   */
+  const views = new Map(); // element id → { key, renderer, scene, camera, update, w, h, ratio, cache, at }
   let three = null;
+
+  const keyOf = (el, w, h, colors) => JSON.stringify([el.setup || '', w, h, el.fov ?? 45, el.lights !== false, el.background || '', colors]);
+  const drop = (v) => { try { v.renderer.dispose(); v.renderer.forceContextLoss(); } catch (e) { /* already gone */ } };
+
+  /** Device pixels per composition pixel for the 3D canvas: the preview quality, never above 1. */
+  const ratioOf = (engine) => Math.min(1, Math.max(0.1, Number(engine.scale) || 1));
 
   const Three = {
     src: 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
@@ -39,19 +53,31 @@
     },
 
     async load(engine, c) {
-      views.forEach((v) => { v.renderer.dispose(); v.renderer.forceContextLoss(); });
-      views.clear();
       const els = c.scenes.flatMap((s) => s.elements.filter((e) => e.type === 'three'));
+      const wanted = new Map();
+      const colors = { ...engine.theme.colors };
+      for (const el of els) {
+        const w = Math.max(2, Math.round(Number(Orphic.resolve('width', el.width, c)) || c.width));
+        const h = Math.max(2, Math.round(Number(Orphic.resolve('height', el.height, c)) || c.height));
+        if (el.width == null) el.width = w;
+        if (el.height == null) el.height = h;
+        wanted.set(el.id, { el, w, h, key: keyOf(el, w, h, colors) });
+      }
+      // keep the views whose element did not change; drop the rest
+      views.forEach((v, id) => {
+        const next = wanted.get(id);
+        if (!next || next.key !== v.key) { drop(v); views.delete(id); } else v.at = null; // redraw once after a load
+      });
       if (!els.length) return;
       const THREE = await Three.library();
-      for (const el of els) {
+      for (const [id, { el, w, h, key }] of wanted) {
+        if (views.has(id)) continue;
         try {
-          const w = Math.max(2, Math.round(Number(Orphic.resolve('width', el.width, c)) || c.width));
-          const h = Math.max(2, Math.round(Number(Orphic.resolve('height', el.height, c)) || c.height));
-          if (el.width == null) el.width = w;
-          if (el.height == null) el.height = h;
-          const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-          renderer.setPixelRatio(1);
+          const renderer = new THREE.WebGLRenderer({
+            antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', stencil: false,
+          });
+          const ratio = ratioOf(engine);
+          renderer.setPixelRatio(ratio);
           renderer.setSize(w, h, false);
           renderer.outputColorSpace = THREE.SRGBColorSpace;
           if (el.background) renderer.setClearColor(new THREE.Color(String(el.background)), 1);
@@ -67,8 +93,9 @@
           }
           // eslint-disable-next-line no-new-func
           const setup = new Function('THREE', 'scene', 'camera', 'renderer', 'width', 'height', 'theme', String(el.setup || ''));
-          const update = setup(THREE, scene, camera, renderer, w, h, { ...engine.theme.colors });
-          views.set(el.id, { renderer, scene, camera, update: typeof update === 'function' ? update : null, w, h });
+          const update = setup(THREE, scene, camera, renderer, w, h, colors);
+          try { renderer.compile(scene, camera); } catch (e) { /* compiled on the first render instead */ }
+          views.set(id, { key, renderer, scene, camera, update: typeof update === 'function' ? update : null, w, h, ratio, cache: document.createElement('canvas'), at: null });
         } catch (e) {
           console.warn(`Orphic three: "${el.id}" could not be set up`, e);
         }
@@ -80,15 +107,32 @@
       const v = views.get(el.id);
       const w = Number(p.width) || (v ? v.w : 0), h = Number(p.height) || (v ? v.h : 0);
       if (!v || !w || !h) return true;
-      try {
-        if (v.update) v.update(Math.max(0, t - (el.start || 0)));
-        v.renderer.render(v.scene, v.camera);
-      } catch (e) {
-        console.warn(`Orphic three: update of "${el.id}" failed`, e);
-        v.update = null; // do not throw on every frame
+      const local = Math.max(0, t - (el.start || 0));
+      const ratio = ratioOf(engine);
+      if (ratio !== v.ratio) { // preview quality changed, or export (scale 1) started / ended
+        v.renderer.setPixelRatio(ratio);
+        v.renderer.setSize(v.w, v.h, false);
+        v.ratio = ratio;
+        v.at = null;
+      }
+      const cache = v.cache;
+      if (v.at !== local) { // a new moment: update + render, then keep a copy (the WebGL buffer is not preserved)
+        try {
+          if (v.update) v.update(local);
+          v.renderer.render(v.scene, v.camera);
+          const gl = v.renderer.domElement;
+          if (cache.width !== gl.width || cache.height !== gl.height) { cache.width = gl.width; cache.height = gl.height; }
+          const g = cache.getContext('2d');
+          g.clearRect(0, 0, cache.width, cache.height);
+          g.drawImage(gl, 0, 0);
+          v.at = local;
+        } catch (e) {
+          console.warn(`Orphic three: update of "${el.id}" failed`, e);
+          v.update = null; // do not throw on every frame
+        }
       }
       const [x, y] = engine.box(p, w, h);
-      engine.ctx.drawImage(v.renderer.domElement, x, y, w, h);
+      if (cache.width) engine.ctx.drawImage(cache, x, y, w, h);
       return true;
     },
   };
