@@ -229,6 +229,22 @@
     return h0.busy;
   }
 
+  /**
+   * Live preview: never queue. While a snapshot is being made, only the newest wanted moment is remembered;
+   * when it finishes, that one is made next (frames in between are skipped — the picture catches up, the page
+   * stays free). The frame on screen is redrawn when its own snapshot arrives (paused preview).
+   */
+  function live(engine, h0, local, scale) {
+    if (h0.busy) { h0.want = { local, scale }; return; }
+    const shown = engine.shown;
+    ready(h0, local, scale).then((made) => {
+      if (made && engine.shown === shown) engine.renderFrame(shown);
+      const next = h0.want;
+      h0.want = null;
+      if (next && !h0.cache.has(keyOf(next.local, next.scale))) live(engine, h0, next.local, next.scale);
+    });
+  }
+
   /** The html elements on screen at `time`, with their own time (the scene before too, during a transition). */
   function visible(engine, time) {
     const out = [];
@@ -281,8 +297,7 @@
       if (!img) {
         // live preview: draw the latest snapshot now, the right one is made and drawn when it is ready
         img = h0.last;
-        const shown = engine.shown;
-        ready(h0, local, scale).then((made) => { if (made && engine.shown === shown) engine.renderFrame(shown); });
+        live(engine, h0, local, scale);
       }
       if (!img) return true;
       const [x, y] = engine.box(p, w, h);

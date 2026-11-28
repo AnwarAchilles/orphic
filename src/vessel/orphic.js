@@ -2556,6 +2556,31 @@
   /* ───────────────────────────── P L A Y E R ───────────────────────────── */
 
   /** Real-time playback of an Engine, with the audio tracks played alongside. */
+  /* Preview audio through Howler.js (Web Audio: the sound is scheduled on the audio thread, so it stays smooth
+   * while the page is busy, and its position comes from the audio clock — no re-seek because currentTime lagged).
+   * jsDelivr, version locked, loaded once by script tag on first use (like GSAP); <audio> elements are the fallback.
+   * Preview only: the export is mixed by FFmpeg (and the WebM recorder by its own Web Audio graph). */
+  const Sound = {
+    src: 'https://cdn.jsdelivr.net/npm/howler@2.2.4/dist/howler.min.js',
+    loading: null,
+    load() {
+      if (global.Howl) return Promise.resolve(global.Howl);
+      if (typeof document === 'undefined') return Promise.resolve(null);
+      Sound.loading = Sound.loading || new Promise((done) => {
+        const tag = document.createElement('script');
+        tag.src = Sound.src;
+        tag.async = true;
+        tag.onload = () => done(global.Howl || null);
+        tag.onerror = () => {
+          console.warn(`Orphic: Howler.js could not be loaded from ${Sound.src} — preview audio uses <audio> elements`);
+          done(null);
+        };
+        document.head.appendChild(tag);
+      });
+      return Sound.loading;
+    },
+  };
+
   class Player {
     constructor(engine) {
       this.engine = engine;
@@ -2565,6 +2590,8 @@
       this.listeners = new Set();
       this.audio = [];
       this.raf = null;
+      // once Howler is there, rebuild the tracks with it (only while stopped: never cut a playing preview)
+      Sound.load().then((Howl) => { if (Howl && this.engine.composition && !this.playing) this.prepareAudio(); });
     }
 
     onFrame(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -2573,18 +2600,32 @@
 
     /** Prepare the audio elements of the loaded composition (preview only; export mixes with FFmpeg). */
     prepareAudio() {
-      this.audio.forEach(({ el }) => el.pause());
+      // stop the old tracks now; unload them only after the new ones exist, so Howler keeps the decoded
+      // buffer of a file that stays (no download + decode again on every Apply)
+      const old = this.audio;
+      old.forEach((a) => { if (a.howl) a.howl.stop(); else a.el.pause(); });
       const c = this.engine.composition;
       this.spoken = new Set();
       this.starts = null;
       this.spans = c ? narrationSpans(c) : [];
+      const Howl = global.Howl;
       this.audio = (c ? audioTracks(c) : []).map((track) => {
+        if (Howl) {
+          // the media proxy URL has no extension: tell Howler the format from the original src
+          const ext = (String(track.src).split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i) || [])[1];
+          const howl = new Howl({
+            src: [mediaSrc(track.src, 'audio')], format: [ext ? ext.toLowerCase() : 'mp3'],
+            html5: false, preload: true, loop: !!track.loop, volume: clamp01(track.volume ?? 1),
+          });
+          return { track, howl, id: null };
+        }
         const el = new Audio(mediaSrc(track.src, 'audio'));
         el.preload = 'auto';
         el.loop = !!track.loop;
         el.volume = clamp01(track.volume ?? 1);
         return { track, el };
       });
+      old.forEach((a) => { if (a.howl) a.howl.unload(); });
     }
 
     /** Voices with text but no file yet (scene narrations and timeline voices): speak them live with the browser voice (preview only). */
@@ -2615,7 +2656,10 @@
 
     syncAudio(time, play) {
       this.liveNarration(time, play);
-      for (const { track, el } of this.audio) {
+      for (const a of this.audio) {
+        const { track } = a;
+        if (a.howl) { this.syncHowl(a, time, play); continue; }
+        const el = a.el;
         let at = time - track.start + (track.trim ?? 0);
         if (track.loop && el.duration > 0) at %= el.duration;
         // a track with an end (video sound, a sound cut after its duration) stops there
@@ -2628,6 +2672,27 @@
         }
       }
       if (!play) Narrator.stop();
+    }
+
+    /** One Howler track: start it at the right offset, re-seek only on a real drift (audio clock), fades/ducking. */
+    syncHowl(a, time, play) {
+      const { track, howl } = a;
+      const dur = howl.duration(); // 0 until loaded
+      let at = time - track.start + (track.trim ?? 0);
+      if (track.loop && dur > 0) at %= dur;
+      const inside = play && at >= 0 && (track.end == null || time < track.end) && (!(dur > 0) || at < dur);
+      if (!inside) {
+        if (a.id != null && howl.playing(a.id)) howl.pause(a.id);
+        return;
+      }
+      if (howl.state() !== 'loaded') return; // it starts on a later tick, at the right offset
+      if (a.id == null || !howl.playing(a.id)) {
+        a.id = howl.play(a.id == null ? undefined : a.id);
+        howl.seek(at, a.id);
+      } else if (Math.abs(Number(howl.seek(a.id)) - at) > 0.3) {
+        howl.seek(at, a.id);
+      }
+      howl.volume(clamp01(this.levelAt(track, time)), a.id);
     }
 
     /** Track volume at a time: fades and ducking under the narration. */
@@ -2675,7 +2740,7 @@
           }
           this.origin = now;
           frame = 0;
-          this.audio.forEach(({ el }) => { el.currentTime = 0; });
+          this.audio.forEach((a) => { if (a.el) a.el.currentTime = 0; }); // Howler tracks re-seek in syncAudio
           this.spoken = new Set();
           Narrator.stop();
         }
