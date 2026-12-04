@@ -26,7 +26,7 @@ class Orphic
   /** Base URL of the Studio, used in links handed to MCP clients: ORPHIC_URL, else .echoes/data.json server.url, else local. */
   public static function url(): string
   {
-    return rtrim((string) Echoes::setting('server.url', 'ORPHIC_URL', 'http://127.0.0.1:' . (Echoes::get('server.port') ?: 8000)), '/');
+    return rtrim((string) Echoes::setting('server.url', 'ORPHIC_URL', 'http://127.0.0.1:' . (Echoes::get('server.port') ?: 8082)), '/');
   }
 
   public static function ffmpeg(): ?string

@@ -24,6 +24,9 @@
   <div class="loadbar" id="loadbar" aria-hidden="true"></div>
 </header>
 
+<!-- the documents: a small ⓘ in the bottom-left corner, out of the way -->
+<a class="docs-fab" href="docs" title="Documents: README, Composition, Changelog, Journey" aria-label="Documents"><i class='bx bx-info-circle'></i></a>
+
 <exura-home-page>
   <main class="home">
     <!-- backdrop: a slow moving gradient, then the small movie windows and the feature cards around the title -->
@@ -425,6 +428,20 @@
   </main>
   <datalist id="story-media"></datalist>
 </exura-story-page>
+
+<exura-docs-page>
+  <main class="docs-page">
+    <article class="panel docs-body md" id="docs-body"><div class="skeleton"></div></article>
+    <nav class="panel docs-nav" id="docs-nav" aria-label="Documents">
+      <span class="panel-title">Documents</span>
+      <a href="docs?name=readme" data-doc="readme"><i class='bx bx-file'></i><span><b>README</b><small>start, tools, commands</small></span></a>
+      <a href="docs?name=composition" data-doc="composition"><i class='bx bx-code-curly'></i><span><b>Composition</b><small>the JSON format</small></span></a>
+      <a href="docs?name=changelog" data-doc="changelog"><i class='bx bx-history'></i><span><b>Changelog</b><small>what changed</small></span></a>
+      <a href="docs?name=journey" data-doc="journey"><i class='bx bx-map-alt'></i><span><b>Journey</b><small>how Orphic was built</small></span></a>
+      <small class="faint" id="docs-meta"></small>
+    </nav>
+  </main>
+</exura-docs-page>
 
 <exura-movies-page>
   <main class="movies-page">

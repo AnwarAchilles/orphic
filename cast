@@ -101,7 +101,7 @@ Chanter::cast('build', function () {
  *   php cast setup                     guided first-time setup (FFmpeg, examples, your domain)
  *   php cast check                     check the tools and the MCP endpoint
  *   php cast start                     serve + tunnel in their own windows (Specter)
- *   php cast serve                     Studio + HTTP API (+ MCP over HTTP) on http://127.0.0.1:8000
+ *   php cast serve                     Studio + HTTP API (+ MCP over HTTP) on http://127.0.0.1:8082
  *   php cast mcp                       MCP server over stdio (for Claude Desktop, Claude Code, ...)
  *   php cast mcp-config                print the MCP client configuration for this machine
  *   php cast new --id=my-video         create a composition from the starter example
@@ -145,7 +145,7 @@ function orphic_remember(int $port, ?string $hostname, ?string $name): void
 
 Chanter::cast('serve --host --port --public --url', function () {
   $host = Chanter::spell('public') ? '0.0.0.0' : (Chanter::spell('host') ?: '127.0.0.1');
-  $port = (int) (Chanter::spell('port') ?: 8000);
+  $port = (int) (Chanter::spell('port') ?: (orphic_saved()['port'] ?? 8082));
   $url = 'http://' . ($host === '0.0.0.0' ? '127.0.0.1' : $host) . ':' . $port;
   // the public address (tunnel / domain) is what links handed to MCP clients should use
   $public = Chanter::spell('url');
@@ -174,7 +174,7 @@ Chanter::cast('serve --host --port --public --url', function () {
   Whisper::echo("{{nl}} {{color-secondary}}FFmpeg   {{color-end}}" . (Orphic::ffmpeg() ?: '{{color-danger}}not found — run: php cast ffmpeg --install{{color-end}}'));
   Whisper::echo("{{nl}} {{color-secondary}}Stop with [{{color-danger}}Ctrl+C{{color-secondary}}].{{color-end}}{{nl}}{{nl}}");
   passthru($command);
-}, 'Run the Studio, the HTTP API and the MCP HTTP endpoint (--port=8000 --host= --public --url=<public address>)');
+}, 'Run the Studio, the HTTP API and the MCP HTTP endpoint (--port=8082 --host= --public --url=<public address>)');
 
 Chanter::cast('mcp', function () {
   // stdout belongs to the protocol: one JSON-RPC message per line; notes go to stderr
@@ -355,7 +355,7 @@ Chanter::cast('ffmpeg --install', function () {
 }, 'Show the FFmpeg in use, or fetch one with --install');
 
 Chanter::cast('tunnel --install --login --name --hostname --token --port', function () {
-  $port = (int) (Chanter::spell('port') ?: 8000);
+  $port = (int) (Chanter::spell('port') ?: (orphic_saved()['port'] ?? 8082));
   $origin = "http://127.0.0.1:$port";
 
   if (Chanter::spell('install') || !orphic_cloudflared()) {
@@ -401,7 +401,7 @@ Chanter::cast('tunnel --install --login --name --hostname --token --port', funct
     Whisper::echo("{{nl}} {{color-secondary}}quick tunnel — look for the https://*.trycloudflare.com address below; MCP lives at <address>/mcp{{color-end}}{{nl}}{{nl}}");
     passthru("$cf tunnel --no-autoupdate --url " . escapeshellarg($origin));
   }
-}, 'Expose the Studio + MCP through Cloudflare Tunnel (--install --login --name= --hostname= --token= --port=8000)');
+}, 'Expose the Studio + MCP through Cloudflare Tunnel (--install --login --name= --hostname= --token= --port=8082)');
 
 /**
  * S T A R T  —  serve + tunnel, each in its own window (Specter)
@@ -420,7 +420,7 @@ Chanter::cast('start --port --name --hostname --quick --local --forget', functio
   $saved = orphic_saved();
   $spell = fn($key) => (($v = Chanter::spell($key)) && $v !== '1') ? $v : null;
 
-  $port = (int) ($spell('port') ?? $saved['port'] ?? 8000);
+  $port = (int) ($spell('port') ?? $saved['port'] ?? 8082);
   $hostname = $spell('hostname') ?? $saved['hostname'] ?? null;
   $name = $spell('name') ?? $saved['name'] ?? 'orphic';
   $mode = Chanter::spell('local') ? 'local' : (Chanter::spell('quick') ? 'quick' : ($hostname ? 'named' : 'local'));
@@ -539,7 +539,7 @@ function orphic_cloudflared_cert(): string
 
 Chanter::cast('check --url --port', function () {
   $saved = orphic_saved();
-  $port = (int) ((Chanter::spell('port') && Chanter::spell('port') !== '1') ? Chanter::spell('port') : ($saved['port'] ?? 8000));
+  $port = (int) ((Chanter::spell('port') && Chanter::spell('port') !== '1') ? Chanter::spell('port') : ($saved['port'] ?? 8082));
   $url = Chanter::spell('url');
   $url = ($url && $url !== '1') ? $url : (!empty($saved['hostname']) ? 'https://' . $saved['hostname'] : "http://127.0.0.1:$port");
   $url = rtrim(preg_match('#^https?://#', $url) ? $url : 'https://' . $url, '/');
@@ -694,7 +694,7 @@ Chanter::cast('setup --hostname --name --port --password --yes', function () {
   Whisper::echo(" {{color-info}}Public address{{color-end}} {{color-secondary}}(needed for Claude.ai; your domain must use Cloudflare DNS){{color-end}}{{nl}}");
   $hostname = $spell('hostname') ?? $ask(' Hostname, e.g. orphic.example.com (empty = local only)', $saved['hostname'] ?? '');
   $hostname = strtolower(trim(preg_replace('#^https?://#', '', $hostname), '/ '));
-  $port = (int) ($spell('port') ?? $saved['port'] ?? 8000);
+  $port = (int) ($spell('port') ?? $saved['port'] ?? 8082);
 
   if ($hostname === '') {
     Whisper::echo(" {{color-secondary}}Local only. Run it with: php cast start --local{{color-end}}{{nl}}");

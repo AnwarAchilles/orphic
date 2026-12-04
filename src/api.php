@@ -75,6 +75,19 @@ Exura::module('GET', 'api/status', function () {
 Exura::module('GET', 'api/schema', fn() => ['data' => Composition::describe()]);
 
 /*
+ * D O C S  —  the project's documents as Markdown (the ⓘ button, bottom left: /docs?name=…)
+ */
+Exura::module('GET', 'api/docs', function () {
+  $files = ['readme' => 'README.md', 'composition' => 'COMPOSITION.md', 'changelog' => 'CHANGELOG.md', 'journey' => 'JOURNEY.md'];
+  $name = strtolower((string) ($_GET['name'] ?? 'readme'));
+  $file = Orphic::path($files[$name] ?? '');
+  if (!isset($files[$name]) || !is_file($file)) {
+    Exura::return(['error' => ['message' => 'Document not found']], 404);
+  }
+  return ['data' => ['name' => $name, 'file' => $files[$name], 'text' => (string) file_get_contents($file), 'updatedAt' => date('c', (int) filemtime($file))]];
+});
+
+/*
  * C O M P O S I T I O N S
  */
 Exura::module('GET', 'api/compositions', fn() => ['data' => Store::all()]);

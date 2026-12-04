@@ -79,7 +79,7 @@ php cast setup
 php cast start
 ```
 
-Open <http://127.0.0.1:8000>, choose **Orphic Intro**, press **Render video**. The file appears in the Export panel and in `storage/renders/`.
+Open <http://127.0.0.1:8082>, choose **Orphic Intro**, press **Render video**. The file appears in the Export panel and in `storage/renders/`.
 
 Starting from zero (no Git, Composer or PHP)? Follow [1. Install](#1-install) below.
 
@@ -191,7 +191,7 @@ Opens two windows — **Orphic - Serve** (Studio + API + MCP) and **Orphic - Tun
 
 ### 4. The Studio
 
-Open <http://127.0.0.1:8000> on this computer (the public address serves MCP only) — the landing page; the Studio is at `/studio`.
+Open <http://127.0.0.1:8082> on this computer (the public address serves MCP only) — the landing page; the Studio is at `/studio`.
 
 | Area | What it does |
 |---|---|
@@ -258,7 +258,7 @@ php cast voice --install
 php cast voice --test
 ```
 
-Then open the **Voice** tab (top bar), or <http://127.0.0.1:8000/voice> (the old `/narrator` address still works):
+Then open the **Voice** tab (top bar), or <http://127.0.0.1:8082/voice> (the old `/narrator` address still works):
 
 1. **Choose the voice** (left):
    - **Neural voice (edge-tts)** — natural Microsoft voices such as *Gadis* and *Ardi* (Indonesian), also Javanese, Sundanese, Malay and English. The Orphic server makes the MP3 (needs internet).
@@ -369,7 +369,7 @@ Checks this machine (PHP, FFmpeg, cloudflared, Cloudflare login, local server) a
  ✓ FFmpeg       …\@liberation\ffmpeg@latest\bin\ffmpeg.exe
  ✓ cloudflared  cloudflared@latest
  ✓ Cloudflare   authorized
- ✓ Local server http://127.0.0.1:8000
+ ✓ Local server http://127.0.0.1:8082
 
  MCP endpoint
  ✓ API          Orphic 1.0.0 · 84 ms · FFmpeg on
@@ -397,7 +397,7 @@ Guided first-time setup: PHP, FFmpeg, example compositions, hostname + Cloudflar
 |---|---|
 | `--hostname=orphic.example.com` | Skip the question and use this hostname |
 | `--name=orphic` | Tunnel name in your Cloudflare account (default: first part of the hostname) |
-| `--port=8000` | Local port |
+| `--port=8082` | Local port |
 | `--yes` | Accept the defaults, ask nothing |
 
 #### `php cast start`
@@ -408,7 +408,7 @@ Starts the server and the tunnel, each in its own window (Rune Specter). Waits u
 | `--hostname=orphic.example.com` | Use (and remember) this hostname |
 | `--quick` | Random `trycloudflare.com` address, no account needed |
 | `--local` | Server only, no tunnel |
-| `--port=8000` | Local port |
+| `--port=8082` | Local port |
 | `--name=orphic` | Tunnel name |
 | `--forget` | Forget the remembered settings |
 
@@ -420,7 +420,7 @@ Diagnoses this machine and the MCP endpoint (see [Guide § 9](#9-check)).
 | Option | Meaning |
 |---|---|
 | `--url=https://orphic.example.com` | Address to check (default: remembered hostname, else `http://127.0.0.1:<port>`) |
-| `--port=8000` | Local port |
+| `--port=8082` | Local port |
 
 ### Running pieces by hand
 
@@ -429,7 +429,7 @@ Runs the Studio, HTTP API and MCP endpoint in the current window.
 
 | Option | Meaning |
 |---|---|
-| `--port=8000` | Port |
+| `--port=8082` | Port |
 | `--host=127.0.0.1` | Interface to listen on |
 | `--public` | Listen on all interfaces (other devices on your network) |
 | `--url=https://orphic.example.com` | Public address used in links given to AI clients |
@@ -444,7 +444,7 @@ Cloudflare Tunnel with `cloudflared` (fetched through Rune Liberation on first u
 | `php cast tunnel --name=orphic --hostname=orphic.example.com` | Named tunnel on your domain (creates the tunnel and its DNS record) |
 | `php cast tunnel --token=<token>` | Run a tunnel made in the Cloudflare dashboard |
 | `php cast tunnel --install` | Fetch / refresh `cloudflared` |
-| `--port=8000` | Local port to expose |
+| `--port=8082` | Local port to expose |
 
 ### Video
 
@@ -621,7 +621,7 @@ php cast echoes --forget=server.hostname          # remove one value
 ```
 
 ```json
-{ "server": { "hostname": "orphic.example.com", "port": 8000, "tunnel": "orphic", "url": "https://orphic.example.com", "mode": "production" },
+{ "server": { "hostname": "orphic.example.com", "port": 8082, "tunnel": "orphic", "url": "https://orphic.example.com", "mode": "production" },
   "tools":  { "ffmpeg": "C:/tools/ffmpeg.exe", "python": null } }
 ```
 
@@ -630,7 +630,7 @@ An environment variable still wins over the file:
 | Key in `.echoes/data.json` | Environment variable | Default | Meaning |
 |---|---|---|---|
 | `server.url` | `ORPHIC_URL` | `https://<hostname>`, else local | Public address used in preview links |
-| `server.hostname` · `server.port` · `server.tunnel` | — | — · `8000` · — | Your domain, the local port and the Cloudflare tunnel name (`start`, `check`, `setup`) |
+| `server.hostname` · `server.port` · `server.tunnel` | — | — · `8082` · — | Your domain, the local port and the Cloudflare tunnel name (`start`, `check`, `setup`) |
 | `server.mode` | `ORPHIC_MODE` | `development` | `production` hides the API trace block |
 | `tools.ffmpeg` | `ORPHIC_FFMPEG` | auto | Path to an FFmpeg binary |
 | `tools.python` | `ORPHIC_PYTHON` | auto | Python with edge-tts (default: `@liberation/python@latest`, then the system one) |
@@ -662,7 +662,7 @@ php cast auth --off                 # remove the password (OPEN again)
 
 | Who | How they get in |
 |---|---|
-| This machine (`http://127.0.0.1:8000`, `php cast mcp`) | always — no password |
+| This machine (`http://127.0.0.1:8082`, `php cast mcp`) | always — no password |
 | Claude.ai and other MCP clients | **OAuth 2.1**, the way MCP specifies it: the client registers itself (dynamic client registration), opens Orphic's authorize page, you type the owner password and press **Allow**; it gets a 1-hour token (PKCE S256, refreshed for 30 days, rotated). `/mcp` without a token answers `401` with the discovery header |
 | You in a browser on the public address | nothing — the Studio is not online (404); only `/mcp` and the OAuth login answer there |
 

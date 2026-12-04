@@ -4,6 +4,14 @@ All notable changes to Orphic are written here, newest first.
 Versions follow [Semantic Versioning](https://semver.org): **MAJOR** breaks the composition format or the MCP tools,
 **MINOR** adds features, **PATCH** fixes bugs.
 
+## Unreleased
+
+### Added
+- **Documents page** (`/docs?name=readme|composition|changelog|journey`): README, COMPOSITION, CHANGELOG and JOURNEY rendered as Markdown (marked + DOMPurify from jsDelivr), with the list on the right. Opened from a small ⓘ in the bottom-left corner, out of the way. `GET api/docs?name=`.
+
+### Changed
+- Orphic serves on `http://127.0.0.1:8082` (was 8000), so it runs beside Headquarters (8081). The saved port in `.echoes` moved too; restart `php cast start` (the tunnel follows the saved port).
+
 ## [1.0.0] — 2026-11-28
 
 The first stable release: Orphic — An Agentic System for Video Creation.

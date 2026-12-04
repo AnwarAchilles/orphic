@@ -11,6 +11,7 @@
  *   <exura-story-page>      PageStory      /story       a script (not a composition): voice, notes, assets, scenes — the AI's brief
  *   <exura-assets-page>     PageAssets     /assets      your media: upload, preview, add to a scene
  *   <exura-movies-page>     PageMovies     /movies      every rendered video
+ *   <exura-docs-page>       PageDocs       /docs        README, COMPOSITION, CHANGELOG, JOURNEY (?name=); the ⓘ button bottom left
  * A link is a plain <a href="voice">: the server answers the same page, the matching module
  * boots, the others are removed (so their ids never clash).
  */
@@ -3582,6 +3583,48 @@ class PageStory {
 }
 Exura.module(PageStory);
 
+// the documents (README, COMPOSITION, CHANGELOG, JOURNEY) as Markdown: marked + DOMPurify from jsDelivr
+function bootDocs() {
+  'use strict';
+
+  const name = new URLSearchParams(location.search).get('name') || 'readme';
+  const body = document.getElementById('docs-body');
+  const libs = ['https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', 'https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js'];
+  const load = (src) => new Promise((resolve, reject) => {
+    const tag = document.createElement('script');
+    tag.src = src;
+    tag.crossOrigin = 'anonymous';
+    tag.onload = resolve;
+    tag.onerror = reject;
+    document.head.append(tag);
+  });
+  document.querySelectorAll('#docs-nav [data-doc]').forEach((a) => a.classList.toggle('active', a.dataset.doc === name));
+  document.querySelector('.docs-fab')?.classList.add('active');
+  (async () => {
+    let doc;
+    try { doc = await Orphic.api('', 'docs?name=' + encodeURIComponent(name), undefined, 'GET'); } catch (err) {
+      body.innerHTML = `<p class="muted">${Exura.escape(err.message)}</p>`;
+      return;
+    }
+    document.title = doc.file + ' · Orphic';
+    document.getElementById('docs-meta').textContent = `${doc.file} · ${new Date(doc.updatedAt).toLocaleString()}`;
+    body.innerHTML = `<pre>${Exura.escape(doc.text)}</pre>`;
+    try {
+      await Promise.all(libs.map(load));
+      body.innerHTML = window.DOMPurify.sanitize(window.marked.parse(doc.text, { gfm: true }), { USE_PROFILES: { html: true } });
+      body.querySelectorAll('a[href^="http"]').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+    } catch (e) {
+      // offline: the plain text stays
+    }
+  })();
+}
+
+class PageDocs {
+  static name = 'docs-page';
+  static async start() { routed(this, ['/docs', '/docs/'], bootDocs); }
+}
+Exura.module(PageDocs);
+
 class PageMovies {
   static name = 'movies-page';
   static async start() { routed(this, ['/movies', '/movies/'], bootMovies); }
@@ -3608,7 +3651,7 @@ class Pages {
     const clean = UI.$('#app-clean');
     if (clean) clean.addEventListener('click', () => Cleanup.open());
     const known = ['/', '/index.php', '/studio', '/studio/', '/story', '/story/', '/voice', '/voice/', '/narrator', '/narrator/', '/sound', '/sound/',
-      '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/'];
+      '/music', '/music/', '/assets', '/assets/', '/movies', '/movies/', '/docs', '/docs/'];
     if (!known.includes(location.pathname)) history.replaceState(null, '', '/' + location.search);
     // an old link to a composition (/?composition=…, from MCP) still opens it in the Studio
     if (location.pathname === '/' && new URLSearchParams(location.search).has('composition')) history.replaceState(null, '', '/studio' + location.search);
@@ -3620,6 +3663,7 @@ class Pages {
     PageAssets.start();
     PageStory.start();
     PageMovies.start();
+    PageDocs.start();
     // composition pickers (not on the Studio: it has its own card): the Studio look, repainted when a page fills its <select>
     let pickTimer = null;
     if (!location.pathname.startsWith("/studio")) new MutationObserver(() => { clearTimeout(pickTimer); pickTimer = setTimeout(() => UI.pickers(), 30); })
